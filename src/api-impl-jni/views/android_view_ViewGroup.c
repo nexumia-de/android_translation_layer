@@ -46,6 +46,18 @@ JNIEXPORT void JNICALL Java_android_view_ViewGroup_native_1addView(JNIEnv *env, 
 		wrapper_widget_update_overflow(WRAPPER_WIDGET(child_wrapper));
 }
 
+JNIEXPORT void JNICALL Java_android_view_ViewGroup_native_1reorderChild(JNIEnv *env, jobject this, jlong widget, jlong child, jlong next)
+{
+	GtkWidget *child_wrapper = gtk_widget_get_parent(GTK_WIDGET(_PTR(child)));
+	GtkWidget *next_wrapper = next ? gtk_widget_get_parent(GTK_WIDGET(_PTR(next))) : NULL;
+	if (gtk_widget_get_parent(child_wrapper) != GTK_WIDGET(_PTR(widget)))
+		return;
+	if (next_wrapper && gtk_widget_get_parent(next_wrapper) != GTK_WIDGET(_PTR(widget)))
+		return;
+	/* moves the child, which is already in the parent, so that it is drawn just below next */
+	gtk_widget_insert_before(child_wrapper, GTK_WIDGET(_PTR(widget)), next_wrapper);
+}
+
 JNIEXPORT void JNICALL Java_android_view_ViewGroup_native_1removeView(JNIEnv *env, jobject this, jlong widget, jlong child)
 {
 	gtk_widget_unparent(gtk_widget_get_parent(GTK_WIDGET(_PTR(child))));

@@ -287,6 +287,14 @@ JNIEXPORT void JNICALL Java_android_view_ViewGroup_native_1removeView
 
 /*
  * Class:     android_view_ViewGroup
+ * Method:    native_reorderChild
+ * Signature: (JJJ)V
+ */
+JNIEXPORT void JNICALL Java_android_view_ViewGroup_native_1reorderChild
+  (JNIEnv *, jobject, jlong, jlong, jlong);
+
+/*
+ * Class:     android_view_ViewGroup
  * Method:    native_drawChildren
  * Signature: (JJ)V
  */
