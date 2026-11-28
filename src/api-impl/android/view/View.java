@@ -1175,6 +1175,9 @@ public class View implements Drawable.Callback {
 			setStateListAnimator(AnimatorInflater.loadStateListAnimator(context, resId));
 		}
 		duplicateParentState = a.getBoolean(com.android.internal.R.styleable.View_duplicateParentState, false);
+		/* the parent orders its children by Z, e.g. a toolbar with elevation above a list declared after it */
+		elevation = a.getDimension(com.android.internal.R.styleable.View_elevation, 0);
+		translationZ = a.getDimension(com.android.internal.R.styleable.View_translationZ, 0);
 		a.recycle();
 	}
 
@@ -2545,8 +2548,13 @@ public class View implements Drawable.Callback {
 	}
 
 	private float elevation;
+	private float translationZ;
 	public void setElevation(float elevation) {
+		if (this.elevation == elevation)
+			return;
 		this.elevation = elevation;
+		if (parent instanceof ViewGroup)
+			((ViewGroup)parent).onChildZChanged(this);
 	}
 	public float getElevation() {
 		return elevation;
@@ -2770,7 +2778,7 @@ public class View implements Drawable.Callback {
 	public void setLayerType(int layerType, Paint paint) {}
 
 	public float getZ() {
-		return elevation;
+		return elevation + translationZ;
 	}
 
 	public void setZ(float z) {
@@ -2906,9 +2914,15 @@ public class View implements Drawable.Callback {
 	public float getPivotX() { return 0.f; }
 	public float getPivotY() { return 0.f; }
 
-	public float getTranslationZ() { return 0.f; }
+	public float getTranslationZ() { return translationZ; }
 
-	public void setTranslationZ(float translationZ) {}
+	public void setTranslationZ(float translationZ) {
+		if (this.translationZ == translationZ)
+			return;
+		this.translationZ = translationZ;
+		if (parent instanceof ViewGroup)
+			((ViewGroup)parent).onChildZChanged(this);
+	}
 
 	public int getWindowSystemUiVisibility() {
 		return 0;
