@@ -79,6 +79,7 @@ class ViewDump {
 		if (v.getBackground() != null) s.append(" bgd=").append(descr(v.getBackground()));
 		if (!v.isClickable() && v.hasOnClickListeners()) s.append(" LISTENER-NOTCLICKABLE");
 		if (v.isClickable()) s.append(" clk");
+		if (v.getZ() != 0) s.append(" Z=").append(v.getZ());
 		s.append(" pad=").append(v.getPaddingLeft()).append(',').append(v.getPaddingTop()).append(',').append(v.getPaddingRight()).append(',').append(v.getPaddingBottom());
 		if (v.getBackground() != null) s.append(" bg=").append(v.getBackground().getClass().getSimpleName());
 		if (v instanceof TextView) {
