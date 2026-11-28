@@ -562,6 +562,16 @@ public class TextView extends View {
 		return new BoringLayout(leadingMarginPrefix + getText(), getPaint(), width, Layout.Alignment.ALIGN_NORMAL, 1, 0, new BoringLayout.Metrics(), false);
 	}
 
+	/* As on Android: top padding plus the first line's baseline. View's default (-1) made
+	 * LinearLayout.getBaseline throw for a baseline-aligned TextView (mydealz deal cards). */
+	@Override
+	public int getBaseline() {
+		Layout layout = getLayout();
+		if (layout.getLineCount() == 0)
+			return getPaddingTop() - getPaint().getFontMetricsInt().ascent;
+		return getPaddingTop() + layout.getLineBaseline(0);
+	}
+
 	/* the colour last set; before any, the theme's primary text colour */
 	public int getCurrentTextColor() {
 		if (has_text_color)
