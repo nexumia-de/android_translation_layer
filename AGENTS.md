@@ -35,6 +35,9 @@ the separate user `claude` without sudo or doas.
 - Build and install ATL and its dependencies into `~/.local`.
 - Test apps in an own headless Wayland compositor, never in the owner's
   Phosh session; judge results from logs and screenshots.
+- Never test with the owner's app data or logins (copies of
+  `~/.var/app/<id>/data`, keyrings) unless the owner explicitly allows it
+  for that app in the current session; use an empty app data directory.
 - Builds are heavy: say before a long build so the owner can plug the
   phone in.
 - Setup and test steps: [docs/dev-environment.md](docs/dev-environment.md).
