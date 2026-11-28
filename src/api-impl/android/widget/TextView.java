@@ -162,9 +162,8 @@ public class TextView extends View {
 		leadingMarginPrefix = makeLeadingMarginPrefix(leadingMargin);
 		native_setText(text != null ? leadingMarginPrefix + text : null);
 		showHintIfEmpty();
-
-		if (text instanceof android.text.Spanned)
-			native_set_markup(1);
+		/* the label shows the plain text: Html.fromHtml parses the markup, and a Spanned's
+		 * text (URLs with '&', a literal '<') is no Pango markup */
 		requestLayout();
 	}
 
