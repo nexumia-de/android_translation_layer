@@ -7,6 +7,38 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+#undef android_media_MediaDrm_KEY_TYPE_STREAMING
+#define android_media_MediaDrm_KEY_TYPE_STREAMING 1L
+#undef android_media_MediaDrm_KEY_TYPE_OFFLINE
+#define android_media_MediaDrm_KEY_TYPE_OFFLINE 2L
+#undef android_media_MediaDrm_KEY_TYPE_RELEASE
+#define android_media_MediaDrm_KEY_TYPE_RELEASE 3L
+#undef android_media_MediaDrm_EVENT_PROVISION_REQUIRED
+#define android_media_MediaDrm_EVENT_PROVISION_REQUIRED 1L
+#undef android_media_MediaDrm_EVENT_KEY_REQUIRED
+#define android_media_MediaDrm_EVENT_KEY_REQUIRED 2L
+#undef android_media_MediaDrm_EVENT_KEY_EXPIRED
+#define android_media_MediaDrm_EVENT_KEY_EXPIRED 3L
+#undef android_media_MediaDrm_EVENT_VENDOR_DEFINED
+#define android_media_MediaDrm_EVENT_VENDOR_DEFINED 4L
+#undef android_media_MediaDrm_EVENT_SESSION_RECLAIMED
+#define android_media_MediaDrm_EVENT_SESSION_RECLAIMED 5L
+#undef android_media_MediaDrm_SECURITY_LEVEL_UNKNOWN
+#define android_media_MediaDrm_SECURITY_LEVEL_UNKNOWN 0L
+#undef android_media_MediaDrm_SECURITY_LEVEL_SW_SECURE_CRYPTO
+#define android_media_MediaDrm_SECURITY_LEVEL_SW_SECURE_CRYPTO 1L
+#undef android_media_MediaDrm_SECURITY_LEVEL_SW_SECURE_DECODE
+#define android_media_MediaDrm_SECURITY_LEVEL_SW_SECURE_DECODE 2L
+#undef android_media_MediaDrm_SECURITY_LEVEL_HW_SECURE_CRYPTO
+#define android_media_MediaDrm_SECURITY_LEVEL_HW_SECURE_CRYPTO 3L
+#undef android_media_MediaDrm_SECURITY_LEVEL_HW_SECURE_DECODE
+#define android_media_MediaDrm_SECURITY_LEVEL_HW_SECURE_DECODE 4L
+#undef android_media_MediaDrm_SECURITY_LEVEL_HW_SECURE_ALL
+#define android_media_MediaDrm_SECURITY_LEVEL_HW_SECURE_ALL 5L
+#undef android_media_MediaDrm_HDCP_LEVEL_UNKNOWN
+#define android_media_MediaDrm_HDCP_LEVEL_UNKNOWN 0L
+#undef android_media_MediaDrm_HDCP_NONE
+#define android_media_MediaDrm_HDCP_NONE 1L
 /*
  * Class:     android_media_MediaDrm
  * Method:    native_isAvailable

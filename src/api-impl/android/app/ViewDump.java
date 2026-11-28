@@ -60,6 +60,11 @@ class ViewDump {
 		s.append(" [").append(x).append(',').append(y).append(' ').append(v.getWidth()).append('x').append(v.getHeight()).append(']');
 		if (v.getVisibility() != View.VISIBLE) s.append(v.getVisibility() == View.GONE ? " GONE" : " INVISIBLE");
 		if (v.getAlpha() != 1) s.append(" a=").append(v.getAlpha());
+		if (v.getTranslationX() != 0 || v.getTranslationY() != 0) s.append(" t=").append(v.getTranslationX()).append(',').append(v.getTranslationY());
+		if (v.getScaleX() != 1 || v.getScaleY() != 1) s.append(" sc=").append(v.getScaleX()).append(',').append(v.getScaleY());
+		if (v.getBackground() != null) s.append(" bgd=").append(descr(v.getBackground()));
+		if (!v.isClickable() && v.hasOnClickListeners()) s.append(" LISTENER-NOTCLICKABLE");
+		if (v.isClickable()) s.append(" clk");
 		s.append(" pad=").append(v.getPaddingLeft()).append(',').append(v.getPaddingTop()).append(',').append(v.getPaddingRight()).append(',').append(v.getPaddingBottom());
 		if (v.getBackground() != null) s.append(" bg=").append(v.getBackground().getClass().getSimpleName());
 		if (v instanceof TextView) {
