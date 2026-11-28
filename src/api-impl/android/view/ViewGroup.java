@@ -123,26 +123,53 @@ public class ViewGroup extends View implements ViewParent, ViewManager {
 			index = children.size();
 		children.add(index, child);
 		int sortedIndex = index;
-		for (View v : children) {
-			if (v.getZ() != 0.0f) {
-				// sort children by z-order
-				ArrayList<View> sortedChildren = new ArrayList<View>(children);
-				sortedChildren.sort(new Comparator<View>() {
-					@Override
-					public int compare(View o1, View o2) {
-						return (int)(o1.getZ() - o2.getZ());
-					}
-				});
-				sortedIndex = sortedChildren.indexOf(child);
-				break;
-			}
-		}
+		ArrayList<View> sortedChildren = childrenByZ();
+		if (sortedChildren != children)
+			sortedIndex = sortedChildren.indexOf(child);
 		native_addView(widget, child.widget, sortedIndex, params);
 		if (callOnViewAdded) {
 			onViewAdded(child);
 			if (onHierarchyChangeListener != null)
 				onHierarchyChangeListener.onChildViewAdded(this, child);
 		}
+	}
+
+	/* Android draws and dispatches touches in the order of the children's Z (elevation +
+	 * translationZ), keeping the order of children with the same Z. Returns the children
+	 * themselves when all have the same Z. */
+	private ArrayList<View> childrenByZ() {
+		float z = 0;
+		boolean sameZ = true;
+		for (int i = 0; i < children.size(); i++) {
+			float childZ = children.get(i).getZ();
+			if (i == 0)
+				z = childZ;
+			else if (childZ != z) {
+				sameZ = false;
+				break;
+			}
+		}
+		if (sameZ)
+			return children;
+		ArrayList<View> sortedChildren = new ArrayList<View>(children);
+		sortedChildren.sort(new Comparator<View>() {
+			@Override
+			public int compare(View o1, View o2) {
+				return Float.compare(o1.getZ(), o2.getZ());
+			}
+		});
+		return sortedChildren;
+	}
+
+	/* called by a child whose Z changed: move its widget to its place in the drawing order */
+	void onChildZChanged(View child) {
+		if (!children.contains(child))
+			return;
+		ArrayList<View> sortedChildren = childrenByZ();
+		int index = sortedChildren.indexOf(child);
+		View next = index + 1 < sortedChildren.size() ? sortedChildren.get(index + 1) : null;
+		native_reorderChild(widget, child.widget, next != null ? next.widget : 0);
+		invalidate();
 	}
 
 	private View touchTarget;
@@ -206,8 +233,9 @@ public class ViewGroup extends View implements ViewParent, ViewManager {
 			handled = dispatchTransformedTouchEvent(event, false, touchTarget);
 		} else if (!intercepting_touch && action == MotionEvent.ACTION_DOWN) {
 			// Find a child that handles the gesture, trying siblings front to back.
-			for (int i = children.size() - 1; i >= 0; i--) {
-				View child = children.get(i);
+			ArrayList<View> sortedChildren = childrenByZ();
+			for (int i = sortedChildren.size() - 1; i >= 0; i--) {
+				View child = sortedChildren.get(i);
 				if (!isTouchPointInView(event.getX(), event.getY(), child))
 					continue;
 				handled = dispatchTransformedTouchEvent(event, false, child);
@@ -335,6 +363,7 @@ public class ViewGroup extends View implements ViewParent, ViewManager {
 
 	protected native void native_addView(long widget, long child, int index, LayoutParams params);
 	protected native void native_removeView(long widget, long child);
+	private native void native_reorderChild(long widget, long child, long next);
 	@Override
 	protected native void native_drawChildren(long widget, long snapshot);
 	protected native void native_drawChild(long widget, long child, long snapshot);
