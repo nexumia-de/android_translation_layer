@@ -479,7 +479,12 @@ root):
 - Headless: `tools/headless-shot.sh -- flatpak run --user <app id>`;
   `flatpak run` starts the portals in the test's own session bus.
 - Headless with the owner's logged-in app (agent running as the owner,
-  2026-11-15): copy the contents of
+  2026-11-15). **Only with the owner's explicit permission for that app
+  in the current session** (owner, 2026-11-29): the owner's data puts
+  personal data (names, addresses, messages, logins) into screenshots,
+  logs and dumps, and so into the agent's context. Without permission,
+  and always for regression checks of other apps, use an empty
+  `ANDROID_APP_DATA_DIR` or skip the app. With permission: copy the contents of
   `~/.var/app/<id>/data/android_translation_layer` to `<copy>/data` and
   `~/.var/app/<id>/data/keyrings` to `<copy>/keyrings`, and run
   `flatpak run --user --filesystem=<copy> --env=ANDROID_APP_DATA_DIR=<copy>/data/
