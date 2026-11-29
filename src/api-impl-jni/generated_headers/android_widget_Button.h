@@ -265,14 +265,6 @@ JNIEXPORT void JNICALL Java_android_widget_Button_native_1setCompoundDrawables
 
 /*
  * Class:     android_widget_Button
- * Method:    native_cancelPress
- * Signature: (J)V
- */
-JNIEXPORT void JNICALL Java_android_widget_Button_native_1cancelPress
-  (JNIEnv *, jobject, jlong);
-
-/*
- * Class:     android_widget_Button
  * Method:    getText
  * Signature: ()Ljava/lang/CharSequence;
  */

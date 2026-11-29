@@ -81,21 +81,6 @@ JNIEXPORT void JNICALL Java_android_widget_Button_nativeSetOnClickListener(JNIEn
 	g_signal_connect(button, "clicked", G_CALLBACK(clicked_cb), NULL);
 }
 
-/* a parent took over the touch (e.g. a list that starts to scroll): GTK's button still
- * holds the press of the sequence and ignored the next touches */
-JNIEXPORT void JNICALL Java_android_widget_Button_native_1cancelPress(JNIEnv *env, jobject this, jlong widget_ptr)
-{
-	GtkWidget *button = GTK_WIDGET(_PTR(widget_ptr));
-	GListModel *controllers = gtk_widget_observe_controllers(button);
-	for (guint i = 0; i < g_list_model_get_n_items(controllers); i++) {
-		GtkEventController *controller = g_list_model_get_item(controllers, i);
-		if (GTK_IS_GESTURE(controller))
-			gtk_event_controller_reset(controller);
-		g_object_unref(controller);
-	}
-	g_object_unref(controllers);
-}
-
 JNIEXPORT jobject JNICALL Java_android_widget_Button_getText(JNIEnv *env, jobject this)
 {
 	GtkButton *button = GTK_BUTTON(_PTR(_GET_LONG_FIELD(this, "widget")));

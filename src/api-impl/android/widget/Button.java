@@ -42,17 +42,12 @@ public class Button extends TextView {
 	@Override
 	protected native void nativeSetOnClickListener(long widget);
 	protected native void native_setCompoundDrawables(long widget, Drawable drawable);
-	private native void native_cancelPress(long widget);
 
 	@Override
 	public boolean onTouchEvent(MotionEvent event) {
 		/* the GtkButton would not get the event: do the click in Java */
 		if (isCoveredForGtk(event.getX(), event.getY()))
 			return super.onTouchEvent(event);
-		/* a parent intercepted the touch, e.g. a list scrolled by a swipe that started on
-		 * the button: GTK's button would keep the press and ignore the next touches */
-		if (event.getActionMasked() == MotionEvent.ACTION_CANCEL)
-			native_cancelPress(widget);
 		return native_gtkEventPropagation();
 	}
 
