@@ -506,6 +506,13 @@ root):
   `--filesystem=<dir> --env=RUN_FROM_BUILDDIR=<dir>`. dex2oat then writes
   its output for that directory into the app's real
   `~/.var/app/<id>/cache/art/`; delete those files afterwards.
+  **Does not work with current engine Flatpaks** (2026-11-29, engine of
+  2026-11-29): their ART boot jars carry no dex (it lives only in the
+  boot image), and with another `api-impl.jar` the boot image no longer
+  matches, so ART falls back to imageless running, finds no dex in
+  `core-oj-hostdex.jar` and aborts (`Failed to return pre-allocated
+  NoClassDefFoundError`). Test the engine the pull request's CI builds
+  instead.
 
 # ATL for the owner
 
