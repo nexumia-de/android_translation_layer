@@ -137,7 +137,7 @@ public class ViewGroup extends View implements ViewParent, ViewManager {
 	/* Android draws and dispatches touches in the order of the children's Z (elevation +
 	 * translationZ), keeping the order of children with the same Z. Returns the children
 	 * themselves when all have the same Z. */
-	private ArrayList<View> childrenByZ() {
+	ArrayList<View> childrenByZ() {
 		float z = 0;
 		boolean sameZ = true;
 		for (int i = 0; i < children.size(); i++) {
