@@ -163,6 +163,8 @@ public final class ContextImpl extends Context {
 				return new android.hardware.biometrics.BiometricManager();
 			case "phone":
 				return new TelephonyManager();
+			case "telephony_subscription_service":
+				return new android.telephony.SubscriptionManager();
 			case "audio":
 				return new AudioManager();
 			case "activity":
