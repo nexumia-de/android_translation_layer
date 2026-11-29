@@ -161,6 +161,7 @@ public class TextView extends View {
 		leadingMargin = getLeadingMargin();
 		leadingMarginPrefix = makeLeadingMarginPrefix(leadingMargin);
 		native_setText(text != null ? leadingMarginPrefix + text : null);
+		cutText = null;
 		showHintIfEmpty();
 		/* the label shows the plain text: Html.fromHtml parses the markup, and a Spanned's
 		 * text (URLs with '&', a literal '<') is no Pango markup */
@@ -202,8 +203,46 @@ public class TextView extends View {
 			leadingMargin = margin;
 			leadingMarginPrefix = makeLeadingMarginPrefix(margin);
 			native_setText(leadingMarginPrefix + text);
+			cutText = null;
 		}
+		cutToMaxLines(widthMeasureSpec);
 		super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+	}
+
+	/* the text the label shows when cutToMaxLines shortened it, else null */
+	private String cutText;
+
+	/* GtkLabel (Pango) limits the lines of each paragraph, not of the whole text: a text
+	 * with line breaks showed all its paragraphs. With maxLines, the label gets the text
+	 * up to the end of the last allowed line and an ellipsis. mydealz collapses a deal's
+	 * description to 9 lines and puts its "Show more" row under it. */
+	private void cutToMaxLines(int widthMeasureSpec) {
+		int width = MeasureSpec.getSize(widthMeasureSpec) - getPaddingLeft() - getPaddingRight();
+		String full = leadingMarginPrefix + text;
+		String shown = full;
+		/* Button and EditText have no label of their own (see native_setMaxLines) */
+		if (maxLines > 0 && width > 0 && !(this instanceof EditText) && !(this instanceof Button)
+		    && MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED
+		    && TextUtils.indexOf(text, '\n') >= 0) {
+			Layout layout = new BoringLayout(full, getPaint(), width, Layout.Alignment.ALIGN_NORMAL, 1, 0, new BoringLayout.Metrics(), false);
+			if (layout.getLineCount() > maxLines) {
+				/* Pango counts characters, Java UTF-16 units */
+				int codePoints = Math.min(layout.getLineEnd(maxLines - 1), full.codePointCount(0, full.length()));
+				int end = full.offsetByCodePoints(0, codePoints);
+				while (end > 0 && Character.isWhitespace(full.charAt(end - 1)))
+					end--;
+				shown = full.substring(0, end) + "\u2026";
+			}
+		}
+		if (shown != full) {
+			if (!shown.equals(cutText)) {
+				native_setText(shown);
+				cutText = shown;
+			}
+		} else if (cutText != null) {
+			native_setText(full);
+			cutText = null;
+		}
 	}
 
 	public void setText(char[] text, int start, int len) {
@@ -425,6 +464,7 @@ public class TextView extends View {
 	public void setMaxLines(int maxLines) {
 		this.maxLines = maxLines;
 		native_setMaxLines(widget, maxLines);
+		requestLayout();
 	}
 
 	public int getMaxLines() {
