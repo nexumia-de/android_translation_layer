@@ -238,6 +238,16 @@ public class Notification implements Parcelable {
 		public Builder setShortCriticalText(String shortCriticalText) { return this; }
 
 		public Notification build() {
+			if (notification.style instanceof MessagingStyle) {
+				MessagingStyle style = (MessagingStyle)notification.style;
+				if (notification.title == null && style.conversationTitle != null)
+					notification.title = style.conversationTitle.toString();
+				if (notification.text == null && !style.messages.isEmpty()) {
+					MessagingStyle.Message last = style.messages.get(style.messages.size() - 1);
+					CharSequence sender = last.getSenderPerson() != null ? last.getSenderPerson().getName() : last.getSender();
+					notification.text = (sender != null && style.isGroupConversation ? sender + ": " : "") + last.getText();
+				}
+			}
 			return notification;
 		}
 	}
@@ -316,6 +326,128 @@ public class Notification implements Parcelable {
 		public MediaStyle setShowActionsInCompactView(int... viewActions) { return this; }
 
 		public MediaStyle setMediaSession(MediaSession.Token token) { return this; }
+	}
+
+	public static class MessagingStyle extends Style {
+
+		CharSequence conversationTitle;
+		boolean isGroupConversation;
+		List<Message> messages = new ArrayList<Message>();
+		List<Message> historicMessages = new ArrayList<Message>();
+		Person user;
+
+		public MessagingStyle(CharSequence userDisplayName) {
+			user = new Person.Builder().setName(userDisplayName).build();
+		}
+
+		public MessagingStyle(Person user) {
+			this.user = user;
+		}
+
+		public Person getUser() { return user; }
+
+		public CharSequence getUserDisplayName() { return user != null ? user.getName() : null; }
+
+		public MessagingStyle setConversationTitle(CharSequence conversationTitle) {
+			this.conversationTitle = conversationTitle;
+			return this;
+		}
+
+		public CharSequence getConversationTitle() { return conversationTitle; }
+
+		public MessagingStyle setGroupConversation(boolean isGroupConversation) {
+			this.isGroupConversation = isGroupConversation;
+			return this;
+		}
+
+		public boolean isGroupConversation() { return isGroupConversation; }
+
+		public MessagingStyle addMessage(CharSequence text, long timestamp, CharSequence sender) {
+			return addMessage(new Message(text, timestamp, sender));
+		}
+
+		public MessagingStyle addMessage(CharSequence text, long timestamp, Person sender) {
+			return addMessage(new Message(text, timestamp, sender));
+		}
+
+		public MessagingStyle addMessage(Message message) {
+			messages.add(message);
+			return this;
+		}
+
+		public MessagingStyle addHistoricMessage(Message message) {
+			historicMessages.add(message);
+			return this;
+		}
+
+		public List<Message> getMessages() { return messages; }
+
+		public List<Message> getHistoricMessages() { return historicMessages; }
+
+		public static final class Message {
+
+			private CharSequence text;
+			private long timestamp;
+			private CharSequence sender;
+			private Person senderPerson;
+			private String dataMimeType;
+			private Uri dataUri;
+			private Bundle extras = new Bundle();
+
+			public Message(CharSequence text, long timestamp, CharSequence sender) {
+				this.text = text;
+				this.timestamp = timestamp;
+				this.sender = sender;
+			}
+
+			public Message(CharSequence text, long timestamp, Person sender) {
+				this.text = text;
+				this.timestamp = timestamp;
+				this.senderPerson = sender;
+				this.sender = sender != null ? sender.getName() : null;
+			}
+
+			public Message setData(String dataMimeType, Uri dataUri) {
+				this.dataMimeType = dataMimeType;
+				this.dataUri = dataUri;
+				return this;
+			}
+
+			public CharSequence getText() { return text; }
+
+			public long getTimestamp() { return timestamp; }
+
+			public Bundle getExtras() { return extras; }
+
+			public CharSequence getSender() { return sender; }
+
+			public Person getSenderPerson() { return senderPerson; }
+
+			public String getDataMimeType() { return dataMimeType; }
+
+			public Uri getDataUri() { return dataUri; }
+		}
+	}
+
+	public static class CallStyle extends Style {
+
+		private CallStyle() {}
+
+		public static CallStyle forIncomingCall(Person person, PendingIntent declineIntent, PendingIntent answerIntent) { return new CallStyle(); }
+
+		public static CallStyle forOngoingCall(Person person, PendingIntent hangUpIntent) { return new CallStyle(); }
+
+		public static CallStyle forScreeningCall(Person person, PendingIntent hangUpIntent, PendingIntent answerIntent) { return new CallStyle(); }
+
+		public CallStyle setIsVideo(boolean isVideo) { return this; }
+
+		public CallStyle setVerificationText(CharSequence verificationText) { return this; }
+
+		public CallStyle setVerificationIcon(Icon verificationIcon) { return this; }
+
+		public CallStyle setAnswerButtonColorHint(int color) { return this; }
+
+		public CallStyle setDeclineButtonColorHint(int color) { return this; }
 	}
 
 	public static class BigTextStyle extends Style {
