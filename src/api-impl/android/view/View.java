@@ -1487,8 +1487,10 @@ public class View implements Drawable.Callback {
 					continue;
 				float siblingX = x - sibling.getLeft() - sibling.getTranslationX();
 				float siblingY = y - sibling.getTop() - sibling.getTranslationY();
-				if (siblingX >= 0 && siblingX < sibling.getWidth() && siblingY >= 0 && siblingY < sibling.getHeight())
+				if (siblingX >= 0 && siblingX < sibling.getWidth() && siblingY >= 0 && siblingY < sibling.getHeight()) {
+					System.err.println("ATLDBG covered by " + sibling + " z=" + sibling.getZ() + " idx=" + group.indexOfChild(sibling) + " in " + group + " over " + view + " z=" + view.getZ() + " idx=" + group.indexOfChild(view));
 					return true;
+				}
 			}
 			view = group;
 		}
