@@ -46,9 +46,10 @@ public class Button extends TextView {
 	@Override
 	public boolean onTouchEvent(MotionEvent event) {
 		/* the GtkButton would not get the event: do the click in Java */
-		if (isCoveredForGtk(event.getX(), event.getY()))
-			return super.onTouchEvent(event);
-		return native_gtkEventPropagation();
+		boolean covered = isCoveredForGtk(event.getX(), event.getY());
+		boolean r = covered ? super.onTouchEvent(event) : native_gtkEventPropagation();
+		System.err.println("ATLDBG Button.onTouchEvent " + getText() + " action=" + event.getAction() + " covered=" + covered + " ret=" + r + " clickable=" + isClickable() + " enabled=" + isEnabled());
+		return r;
 	}
 
 	@Override

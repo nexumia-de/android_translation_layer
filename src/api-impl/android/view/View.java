@@ -2473,6 +2473,7 @@ public class View implements Drawable.Callback {
 
 	@Export
 	public boolean performClick() {
+		System.err.println("ATLDBG performClick " + this);
 		return callOnClick();
 	}
 
@@ -3549,6 +3550,7 @@ public class View implements Drawable.Callback {
 	}
 
 	public boolean callOnClick() {
+		System.err.println("ATLDBG callOnClick " + this + " listener=" + on_click_listener);
 		if (on_click_listener != null) {
 			on_click_listener.onClick(this);
 			return true;
