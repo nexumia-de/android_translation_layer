@@ -1478,11 +1478,8 @@ public class View implements Drawable.Callback {
 			ViewGroup group = (ViewGroup)view.parent;
 			x += view.getLeft() + view.getTranslationX() - group.getScrollX();
 			y += view.getTop() + view.getTranslationY() - group.getScrollY();
-			/* the GTK widgets are stacked in Z order (ViewGroup.childrenByZ): a sibling
-			 * with a lower index but a higher elevation is on top of this view */
-			java.util.ArrayList<View> siblings = group.childrenByZ();
-			for (int i = siblings.indexOf(view) + 1; i < siblings.size(); i++) {
-				View sibling = siblings.get(i);
+			for (int i = group.indexOfChild(view) + 1; i < group.getChildCount(); i++) {
+				View sibling = group.getChildAt(i);
 				if (sibling.getVisibility() != VISIBLE || sibling.getAlpha() == 0.0f)
 					continue;
 				float siblingX = x - sibling.getLeft() - sibling.getTranslationX();
