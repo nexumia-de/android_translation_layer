@@ -35,7 +35,18 @@ JNIEXPORT void JNICALL Java_android_widget_ProgressBar_native_1setIndeterminate(
 	GtkProgressBar *progress_bar = GTK_PROGRESS_BAR(gtk_widget_get_first_child(box));
 	GtkSpinner *spinner = GTK_SPINNER(gtk_widget_get_last_child(box));
 
+	if (g_object_get_data(G_OBJECT(box), "atl-draws-itself"))
+		return;
 	gtk_spinner_set_spinning(spinner, indeterminate);
 	gtk_widget_set_visible(GTK_WIDGET(progress_bar), !indeterminate);
 	gtk_widget_set_visible(GTK_WIDGET(spinner), indeterminate);
+}
+
+/* the subclass draws itself in onDraw: GTK's progress bar and spinner stay hidden */
+JNIEXPORT void JNICALL Java_android_widget_ProgressBar_native_1hideGtk(JNIEnv *env, jobject this, jlong widget_ptr)
+{
+	GtkWidget *box = GTK_WIDGET(_PTR(widget_ptr));
+	g_object_set_data(G_OBJECT(box), "atl-draws-itself", GINT_TO_POINTER(1));
+	for (GtkWidget *child = gtk_widget_get_first_child(box); child; child = gtk_widget_get_next_sibling(child))
+		gtk_widget_set_visible(child, FALSE);
 }

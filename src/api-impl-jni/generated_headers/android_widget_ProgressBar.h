@@ -257,6 +257,14 @@ JNIEXPORT void JNICALL Java_android_widget_ProgressBar_native_1setProgress
 
 /*
  * Class:     android_widget_ProgressBar
+ * Method:    native_hideGtk
+ * Signature: (J)V
+ */
+JNIEXPORT void JNICALL Java_android_widget_ProgressBar_native_1hideGtk
+  (JNIEnv *, jobject, jlong);
+
+/*
+ * Class:     android_widget_ProgressBar
  * Method:    native_setIndeterminate
  * Signature: (Z)V
  */
