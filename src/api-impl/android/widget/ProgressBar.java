@@ -97,6 +97,14 @@ public class ProgressBar extends View {
 		dw = Math.max(dw, getSuggestedMinimumWidth()) + getPaddingLeft() + getPaddingRight();
 		dh = Math.max(dh, getSuggestedMinimumHeight()) + getPaddingTop() + getPaddingBottom();
 		setMeasuredDimension(resolveSizeAndState(dw, widthMeasureSpec, 0), resolveSizeAndState(dh, heightMeasureSpec, 0));
+		android.util.Log.w("ATLDBG", getClass().getName() + " measure " + getMeasuredWidth() + "x" + getMeasuredHeight() + " d=" + d + " ind=" + indeterminate + " minH=" + getSuggestedMinimumHeight());
+	}
+
+	@Override
+	protected void onLayout(boolean changed, int l, int t, int r, int b) {
+		super.onLayout(changed, l, t, r, b);
+		if (draws_itself)
+			android.util.Log.w("ATLDBG", getClass().getName() + " layout " + l + "," + t + "," + r + "," + b + " vis=" + getVisibility());
 	}
 
 	public Drawable getProgressDrawable() {
