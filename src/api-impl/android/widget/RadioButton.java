@@ -28,9 +28,14 @@ public class RadioButton extends CompoundButton {
 	@Override
 	public native void setText(CharSequence text);
 
-	// following methods are overridden to prevent calling incompatible methods from superclasses
+	/* as on Android: a click checks a radio button but never unchecks it */
 	@Override
-	public void setOnClickListener(final OnClickListener l) {}
+	public void toggle() {
+		if (!isChecked())
+			setChecked(true);
+	}
+
+	// following methods are overridden to prevent calling incompatible methods from superclasses
 	@Override
 	public void setTextColor(int color) {}
 	@Override

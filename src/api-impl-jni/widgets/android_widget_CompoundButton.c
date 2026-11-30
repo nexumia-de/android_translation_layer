@@ -57,6 +57,43 @@ JNIEXPORT void JNICALL Java_android_widget_CompoundButton_setOnCheckedChangeList
 	}
 }
 
+static gboolean gtk_click_idle(gpointer data)
+{
+	WrapperWidget *wrapper = data;
+	JNIEnv *env = get_jni_env();
+	if (wrapper->jobj) {
+		J__CompoundButton__onGtkClick(env, wrapper->jobj);
+		if ((*env)->ExceptionCheck(env))
+			atl_callback_exception(env);
+	}
+	g_object_unref(wrapper);
+	return G_SOURCE_REMOVE;
+}
+
+/* watches clicks in the capture phase without claiming them, so the GTK check button or switch
+ * still toggles itself; the click listener runs after that, as on Android */
+static void on_gtk_click_released(GtkGestureClick *gesture, int n_press, double x, double y, gpointer user_data)
+{
+	GtkWidget *widget = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(gesture));
+	if (!gtk_widget_contains(widget, x, y))
+		return;
+	g_idle_add(gtk_click_idle, g_object_ref(gtk_widget_get_parent(widget)));
+}
+
+/* CheckBox and RadioButton are a GtkCheckButton, the others a box with a GtkSwitch */
+JNIEXPORT void JNICALL Java_android_widget_CompoundButton_nativeSetOnClickListener(JNIEnv *env, jobject this, jlong widget_ptr)
+{
+	GtkWidget *widget = GTK_WIDGET(_PTR(widget_ptr));
+	if (g_object_get_data(G_OBJECT(widget), "atl-compound-click"))
+		return;
+	wrapper_widget_consume_touch_events(WRAPPER_WIDGET(gtk_widget_get_parent(widget)));
+	GtkGesture *gesture = gtk_gesture_click_new();
+	gtk_event_controller_set_propagation_phase(GTK_EVENT_CONTROLLER(gesture), GTK_PHASE_CAPTURE);
+	g_signal_connect(gesture, "released", G_CALLBACK(on_gtk_click_released), NULL);
+	gtk_widget_add_controller(widget, GTK_EVENT_CONTROLLER(gesture));
+	g_object_set_data(G_OBJECT(widget), "atl-compound-click", gesture);
+}
+
 JNIEXPORT void JNICALL Java_android_widget_CompoundButton_native_1setText(JNIEnv *env, jobject this, jlong widget_ptr, jstring text)
 {
 	GtkLabel *label = GTK_LABEL(gtk_widget_get_first_child(_PTR(widget_ptr)));
