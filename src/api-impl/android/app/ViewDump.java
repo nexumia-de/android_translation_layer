@@ -25,6 +25,11 @@ class ViewDump {
 		Thread t = new Thread(new Runnable() { public void run() {
 			while (true) {
 				try { Thread.sleep(500); } catch (InterruptedException e) {}
+				File bmp = new File(base + ".bmp");
+				if (bmp.exists()) {
+					bmp.delete();
+					android.atl.GskCanvas.dbgUntil = System.currentTimeMillis() + 4000;
+				}
 				File req = new File(base + ".req");
 				if (req.exists()) {
 					req.delete();

@@ -129,6 +129,7 @@ public class GskCanvas extends RecordingCanvas {
 
 	@Override
 	public void drawBitmap(Bitmap bitmap, Rect src, Rect dst, Paint paint) {
+		dbg("drawBitmap", bitmap, src, dst);
 		/* transfer modes, such as Glide's circleCrop drawing the picture SRC_IN over a circle */
 		int mode = paint != null ? paint.atlPorterDuffMode() : -1;
 		if (mode >= 0 && mode != PorterDuff.Mode.SRC_OVER.nativeInt) {
@@ -164,6 +165,7 @@ public class GskCanvas extends RecordingCanvas {
 		if (shader instanceof BitmapShader && ((BitmapShader)shader).getBitmap() != null && paint.getStyle() == Paint.Style.FILL) {
 			/* the bitmap in the shader's coordinates, clipped to the path; CLAMP only draws the bitmap once */
 			Bitmap bitmap = ((BitmapShader)shader).getBitmap();
+			dbg("shaderPath", bitmap, null, null);
 			Matrix local = new Matrix();
 			save();
 			clipPath(path);
@@ -248,6 +250,23 @@ public class GskCanvas extends RecordingCanvas {
 	@Override
 	public void drawRenderNode(android.graphics.RenderNode node) {
 		drawRenderNode((RenderNode)node);
+	}
+
+
+	/* DEBUG ONLY (not for merge) */
+	public static volatile long dbgUntil;
+	static int dbgCount;
+	void dbg(String what, Bitmap bitmap, Object src, Object dst) {
+		if (System.currentTimeMillis() > dbgUntil || dbgCount > 600)
+			return;
+		dbgCount++;
+		Matrix m = new Matrix();
+		getMatrix(m);
+		StringBuilder sb = new StringBuilder("DBGBMP " + what + " bmp=" + (bitmap == null ? "null" : bitmap.getWidth() + "x" + bitmap.getHeight() + "@" + System.identityHashCode(bitmap)) + " src=" + src + " dst=" + dst + " m=" + m.toShortString() + " canvas=" + getClass().getSimpleName());
+		StackTraceElement[] st = new Throwable().getStackTrace();
+		for (int i = 1; i < Math.min(st.length, 14); i++)
+			sb.append(" < ").append(st[i].getClassName()).append('.').append(st[i].getMethodName());
+		android.util.Log.w("DBGBMP", sb.toString());
 	}
 
 	protected native void native_drawBitmap(long snapshot, long texture, int x, int y, int width, int height, long paint);
