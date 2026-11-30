@@ -110,6 +110,20 @@ public class Notification implements Parcelable {
 
 		public Builder setContent(RemoteViews contentView) { return this; }
 
+		public Builder setCustomContentView(RemoteViews contentView) { return this; }
+
+		public Builder setCustomBigContentView(RemoteViews contentView) { return this; }
+
+		public Builder setCustomHeadsUpContentView(RemoteViews contentView) { return this; }
+
+		public Builder setColorized(boolean colorize) { return this; }
+
+		public Builder setChronometerCountDown(boolean countDown) { return this; }
+
+		public Builder setSmallIcon(android.graphics.drawable.Icon icon) { return this; }
+
+		public Builder addPerson(Person person) { return this; }
+
 		public Builder setTicker(CharSequence tickerText, RemoteViews contentView) { return this; }
 
 		public Builder setVibrate(long[] pattern) { return this; }

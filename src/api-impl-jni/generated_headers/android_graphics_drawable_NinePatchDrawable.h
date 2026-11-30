@@ -23,12 +23,35 @@ JNIEXPORT jlong JNICALL Java_android_graphics_drawable_NinePatchDrawable_nativeC
 JNIEXPORT jlong JNICALL Java_android_graphics_drawable_NinePatchDrawable_nativeCreate__Ljava_lang_String_2
   (JNIEnv *, jobject, jstring);
 
+/*
+ * Class:     android_graphics_drawable_NinePatchDrawable
+ * Method:    native_setScale
+ * Signature: (JF)V
+ */
 JNIEXPORT void JNICALL Java_android_graphics_drawable_NinePatchDrawable_native_1setScale
   (JNIEnv *, jclass, jlong, jfloat);
+
+/*
+ * Class:     android_graphics_drawable_NinePatchDrawable
+ * Method:    native_getIntrinsicWidth
+ * Signature: (J)I
+ */
 JNIEXPORT jint JNICALL Java_android_graphics_drawable_NinePatchDrawable_native_1getIntrinsicWidth
   (JNIEnv *, jclass, jlong);
+
+/*
+ * Class:     android_graphics_drawable_NinePatchDrawable
+ * Method:    native_getIntrinsicHeight
+ * Signature: (J)I
+ */
 JNIEXPORT jint JNICALL Java_android_graphics_drawable_NinePatchDrawable_native_1getIntrinsicHeight
   (JNIEnv *, jclass, jlong);
+
+/*
+ * Class:     android_graphics_drawable_NinePatchDrawable
+ * Method:    native_getPadding
+ * Signature: (J[I)Z
+ */
 JNIEXPORT jboolean JNICALL Java_android_graphics_drawable_NinePatchDrawable_native_1getPadding
   (JNIEnv *, jclass, jlong, jintArray);
 

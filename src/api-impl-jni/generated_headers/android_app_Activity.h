@@ -49,6 +49,14 @@ JNIEXPORT void JNICALL Java_android_app_Activity_nativeFinish
 
 /*
  * Class:     android_app_Activity
+ * Method:    nativeSetRotated
+ * Signature: (Z)V
+ */
+JNIEXPORT void JNICALL Java_android_app_Activity_nativeSetRotated
+  (JNIEnv *, jclass, jboolean);
+
+/*
+ * Class:     android_app_Activity
  * Method:    nativeStartActivity
  * Signature: (Landroid/app/Activity;)V
  */
@@ -86,14 +94,6 @@ JNIEXPORT void JNICALL Java_android_app_Activity_nativeFileChooser
  */
 JNIEXPORT jboolean JNICALL Java_android_app_Activity_isInMultiWindowMode
   (JNIEnv *, jobject);
-
-/*
- * Class:     android_app_Activity
- * Method:    nativeSetRotated
- * Signature: (Z)V
- */
-JNIEXPORT void JNICALL Java_android_app_Activity_nativeSetRotated
-  (JNIEnv *, jclass, jboolean);
 
 #ifdef __cplusplus
 }

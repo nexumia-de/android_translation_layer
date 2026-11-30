@@ -23,6 +23,7 @@ public class NotificationChannel {
 
 	public void setLockscreenVisibility(int a) {}
 	public void setShowBadge(boolean a) {}
+	public void setConversationId(String parentChannelId, String conversationId) {}
 	public void setGroup(String grp) {
 		this.group = grp;
 	}
