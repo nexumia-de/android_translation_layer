@@ -53,6 +53,20 @@ class ViewDump {
 		} catch (Throwable e) { e.printStackTrace(); }
 	}
 
+	static String descr(android.graphics.drawable.Drawable d) {
+		if (d == null) return "null";
+		String r = d.getClass().getSimpleName() + d.getBounds().toShortString() + "i" + d.getIntrinsicWidth() + "x" + d.getIntrinsicHeight() + "a" + d.getAlpha() + (d.isVisible() ? "" : "INVIS");
+		if (d instanceof android.graphics.drawable.LayerDrawable) {
+			android.graphics.drawable.LayerDrawable l = (android.graphics.drawable.LayerDrawable)d;
+			r += "{";
+			for (int i = 0; i < l.getNumberOfLayers(); i++) r += descr(l.getDrawable(i)) + ";";
+			r += "}";
+		}
+		if (d instanceof android.graphics.drawable.DrawableContainer)
+			try { r += "<" + descr(d.getCurrent() != d ? d.getCurrent() : null) + ">"; } catch (Throwable e) {}
+		return r;
+	}
+
 	static void walk(FileWriter w, View v, int depth, int px, int py) throws Exception {
 		int x = px + v.getLeft() - (v.getParent() instanceof View ? ((View)v.getParent()).getScrollX() : 0);
 		int y = py + v.getTop() - (v.getParent() instanceof View ? ((View)v.getParent()).getScrollY() : 0);
@@ -70,6 +84,7 @@ class ViewDump {
 		if (v.getBackground() != null) s.append(" bgd=").append(descr(v.getBackground()));
 		if (!v.isClickable() && v.hasOnClickListeners()) s.append(" LISTENER-NOTCLICKABLE");
 		if (v.isClickable()) s.append(" clk");
+		if (v.getZ() != 0) s.append(" Z=").append(v.getZ());
 		s.append(" pad=").append(v.getPaddingLeft()).append(',').append(v.getPaddingTop()).append(',').append(v.getPaddingRight()).append(',').append(v.getPaddingBottom());
 		if (v.getBackground() != null) s.append(" bg=").append(v.getBackground().getClass().getSimpleName());
 		if (v instanceof TextView) {
@@ -94,6 +109,17 @@ class ViewDump {
 				s.append(" ctx=").append(v.getContext().getClass().getSimpleName()).append(" ccn=").append(ok ? Integer.toHexString(tv2.data) + "/t" + tv2.type + "/r" + Integer.toHexString(tv2.resourceId) : "unresolved");
 			} catch (Throwable e) { s.append(" ccnErr=" + e); }
 		}
+		if (v instanceof android.widget.CompoundButton) {
+			android.content.res.ColorStateList bt = ((android.widget.CompoundButton)v).getButtonTintList();
+			s.append(" btint=").append(bt == null ? "null" : Integer.toHexString(bt.getColorForState(new int[] {android.R.attr.state_checked, android.R.attr.state_enabled}, 0)));
+		}
+		try {
+			java.lang.reflect.Method m = v.getClass().getMethod("getThumbDrawable");
+			android.graphics.drawable.Drawable d = (android.graphics.drawable.Drawable)m.invoke(v);
+			s.append(" thumb=").append(descr(d));
+			m = v.getClass().getMethod("getTrackDrawable");
+			s.append(" track=").append(descr((android.graphics.drawable.Drawable)m.invoke(v)));
+		} catch (Throwable e) {}
 		w.write(s.append('\n').toString());
 		if (v instanceof ViewGroup && v.getVisibility() != View.GONE) {
 			ViewGroup g = (ViewGroup)v;
