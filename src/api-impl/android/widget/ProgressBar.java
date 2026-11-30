@@ -31,7 +31,8 @@ public class ProgressBar extends View {
 		native_setIndeterminate(indeterminate);
 		/* a subclass that draws itself (Material's progress indicators, CoMaps' route progress)
 		 * drew under GTK's progress bar or spinner */
-		if (drawsItself()) {
+		/* SeekBar is a GtkScale of its own */
+		if (!(this instanceof AbsSeekBar) && drawsItself()) {
 			draws_itself = true;
 			native_hideGtk(widget);
 		}
