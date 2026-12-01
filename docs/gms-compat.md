@@ -103,7 +103,7 @@ download).
 | Availability check (`GoogleApiAvailability`, `GooglePlayServicesUtil`) | DB, DHL, Duolingo, WhatsApp | local | ATL reports no GMS; the apps log "requires the Google Play Store, but it is missing" and get `SERVICE_INVALID` (9) or `SERVICE_MISSING` (1), as on a phone without GMS |
 | Tasks (`com.google.android.gms.tasks`) | DB, DHL, Duolingo, WhatsApp | local, in the app | runs inside the app's own copy, nothing to do |
 | Fused location, settings, geofencing (`gms.location`) | DB, DHL, Duolingo, WhatsApp | local | `gstub.jar` service on `LocationManager` (2026-11-07, steps 1 to 3 of the [plan](#plan-fused-location-and-maps)): last location, updates through `updateLocationRequest` (repeated at the interval while unchanged), availability, `checkLocationSettings`, `isGoogleLocationAccuracyEnabled`; geofencing and the newer `LocationReceiver` calls are not answered yet (logged as "not implemented"). Reached only by apps with the GMS stub (DB, FAIRTIQ). Without it apps use `LocationManager`: DB and WhatsApp request updates, DHL and Duolingo only read the last known location. ATL's `LocationManager` is the work of the CoMaps agent |
-| Maps (`gms.maps`) | DB, DHL, WhatsApp | local in principle (MapLibre and OpenStreetMap, as in microG) | later, see [plan](#plan-fused-location-and-maps); today the app shows its "no Google Play services" placeholder |
+| Maps (`gms.maps`) | DB, DHL, WhatsApp | local; vector tiles from OpenFreeMap | microG's Maps implementation on MapLibre (`play-services-maps-core-mapbox`), unmodified, in an APK the engine ships; the fake GMS package is loaded from it (2026-12-01, see [plan](#plan-fused-location-and-maps) step 4). Reached only by apps with the GMS stub (DB, DHL) |
 | ML Kit barcode, bundled model (`mlkit.vision.barcode.bundled`, `libbarhopper_v3.so`) | DB | local, in the app | runs without GMS[^mlkit-bundled]; not tested yet |
 | ML Kit unbundled (barcode, document scanner, GenAI) | WhatsApp | model from GMS | not reachable; out |
 | Mobile Vision (`gms.vision`: barcode, face, text) | DHL, WhatsApp | local in principle | Dynamite module, not reachable; DHL's barcode scan needs another path |
@@ -183,7 +183,37 @@ gets it:
 3. Fixes come from ATL's `LocationManager` (GPS through GeoClue, being
    extended by the CoMaps work); no network location, nothing sent to
    any server.
-4. Maps only after that: microG's MapLibre backend needs the MapLibre
-   Android SDK with native libraries and an OpenStreetMap tile source
-   with its usage terms, a separate, larger step. Until then the Maps
-   creator keeps returning no map.
+4. Maps (2026-12-01, owner's decision): **microG's Maps implementation**
+   (`play-services-maps-core-mapbox`, Apache-2.0, on MapLibre Native
+   10.2.0), not our own renderer. A first version drew OpenStreetMap
+   raster tiles with a hand-written Java implementation of the Maps
+   interfaces (pull request #241, first commit); the owner preferred
+   reusing microG's code, which is complete (markers, info windows,
+   shapes, styles, camera, gestures, lite mode) and maintained upstream.
+   - `flatpak/gms-maps/build.sh` checks out microG at a pinned commit,
+     adds the wrapper module `flatpak/gms-maps` (an application with
+     `applicationId com.google.android.gms`, arm64 natives only) and
+     builds it with Gradle. microG's sources stay unmodified; the
+     wrapper only replaces microG's style assets with OpenFreeMap's
+     Liberty style (`tiles.openfreemap.org`: no key, no registration,
+     no request limit, attribution to OpenFreeMap, OpenMapTiles and
+     OpenStreetMap). microG's `MAPBOX_KEY` and `STADIA_KEY` stay empty,
+     so no key is used or stored.
+   - The engine CI builds the APK in the job `gms-maps` (x64 runner with
+     the Android SDK, cached until `flatpak/gms-maps` changes); the
+     engine installs it to `/app/lib/atl-gms-maps/` with microG's
+     license and the pinned commit. Size: about 12 MB compressed,
+     29 MB unpacked (14.5 MB dex, 9.9 MB `libmapbox-gl.so`).
+   - `ATLGStub` loads the fake `com.google.android.gms` package from that
+     APK (`ATLPaths.gms_maps_apk`, override `ATL_GMS_MAPS_APK`): its
+     classes come before `gstub.jar` (only `CreatorImpl` exists in both,
+     microG's wins), its resources and assets (MapLibre's, the style) are
+     the package's, which microG's `MapContext` reads through
+     `createPackageContext`. microG's `MultiArchLoader` extracts
+     `libmapbox-gl.so` from the APK into the app's cache. Without the
+     APK (local builds that skipped `build.sh`) GMS is `gstub.jar` alone,
+     as before.
+   - `Bitmap` travels through a `Parcel` as a reference (in-process), so
+     `BitmapDescriptorFactory.fromBitmap` reaches microG.
+   - Updating microG: change `MICROG_COMMIT` in `build.sh`. microG's maps
+     module still uses MapLibre 10.2.0 (`com.mapbox.mapboxsdk`).
