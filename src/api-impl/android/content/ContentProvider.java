@@ -16,6 +16,7 @@ import android.os.ParcelFileDescriptor;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -23,13 +24,24 @@ import java.util.function.Predicate;
 
 public abstract class ContentProvider {
 
-	static final HashMap<String, ATLProvider> atl_providers = new HashMap<>();
+	/* LinkedHashMap: providers are created in insertion order */
+	static final HashMap<String, ATLProvider> atl_providers = new LinkedHashMap<>();
 
 	@Export
 	static void createContentProviders() {
 		atl_providers.put("media", new ATLProvider(new ATLMediaContentProvider()));
 		ATLLoadedApp primary = ATLLoadedApp.getPrimaryApplication();
-		for (PackageParser.Provider provider_parsed : primary.pkg.providers) {
+		/* Android starts a process's providers by android:initOrder, highest first
+		 * (FirebaseInitProvider has 100, so FirebaseApp exists before other providers
+		 * such as androidx-startup run); keep the manifest order for equal values */
+		ArrayList<PackageParser.Provider> ordered = new ArrayList<>(primary.pkg.providers);
+		ordered.sort(new Comparator<PackageParser.Provider>() {
+			@Override
+			public int compare(PackageParser.Provider a, PackageParser.Provider b) {
+				return Integer.compare(b.info.initOrder, a.info.initOrder);
+			}
+		});
+		for (PackageParser.Provider provider_parsed : ordered) {
 			String process_name = provider_parsed.info.processName;
 			if (process_name != null && process_name.contains(":")) {
 				/* NOTE: even if it doesn't contain `:`, if it's not null we probably
