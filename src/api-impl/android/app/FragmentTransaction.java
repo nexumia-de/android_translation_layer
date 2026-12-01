@@ -59,6 +59,7 @@ public class FragmentTransaction {
 			if (f.containerViewId == containerViewId) {
 				if (f.view != null && f.view.getParent() instanceof ViewGroup)
 					((ViewGroup)f.view.getParent()).removeView(f.view);
+				f.atlMoveToState(Fragment.STATE_ACTIVITY_CREATED);
 				f.onDestroyView();
 				f.onDestroy();
 				f.onDetach();
@@ -73,7 +74,7 @@ public class FragmentTransaction {
 		if (!activity.fragments.contains(fragment))
 			activity.fragments.add(fragment);
 		fragment.onAttach(activity);
-		fragment.onCreate(null);
+		fragment.atlMoveToState(Fragment.STATE_CREATED);
 		ViewGroup container = containerViewId != 0 ? (ViewGroup)activity.findViewById(containerViewId) : null;
 		fragment.view = fragment.onCreateView(activity.getLayoutInflater(), container, null);
 		if (fragment.view != null && container != null) {
@@ -81,8 +82,10 @@ public class FragmentTransaction {
 			container.addView(fragment.view);
 		}
 		fragment.onViewCreated(fragment.view, null);
-		fragment.onActivityCreated(null);
-		fragment.onStart();
-		fragment.onResume();
+		/* only as far as the activity is: a fragment added in Activity.onCreate gets
+		 * onActivityCreated, onStart and onResume when the activity gets there. androidx's
+		 * ReportFragment (lifecycle below API 29) otherwise reported RESUMED inside onCreate,
+		 * and registerForActivityResult threw there. */
+		fragment.atlMoveToState(activity.fragmentState);
 	}
 }
