@@ -1,5 +1,8 @@
 # Directory Update Log
 
+## 2026-12-01
+* **CoMaps navigation** (#234): tested Ortung → Köln Süd → Route to → pedestrian → Start in a hidden cage with an empty data dir and a fake `org.freedesktop.portal.Location` on a private session bus that walks a foot route (owner's request: CoMaps as navigation app). Three gaps: `CompoundButton`/`RadioButton`/`CheckBox` dropped `setOnClickListener` (CoMaps switches the router in the radio buttons' click listener, so the travel mode never changed); `Notification.Builder.setColorized` and other API 24–28 builder methods were missing, so `NavigationService` threw at navigation start and the app froze; a `ProgressBar` subclass with its own `onDraw` (CoMaps' route progress) was never drawn, because the wrapper did not know the Java object and GTK's bar covered it. After the fixes the whole walk works incl. reroute and arrival; DB Navigator and mydealz unchanged. Open: voice guidance needs speech-dispatcher, which neither the GNOME runtime nor the phone has ([app status](apps.md)).
+
 ## 2026-11-28
 * **Claude, next accessibility gap**: the owner's Claude app aborted about 5 minutes after start with `NoSuchMethodError: View.getAccessibilityNodeProvider()` during a Compose composition, the same kind of gap as `notifySubtreeAccessibilityStateChanged` (2026-11-27 (2)). Added it (null, as on Android while no accessibility service is attached) together with the other `View`/`ViewGroup`/`ViewParent` accessibility members whose names occur in the app's dex and that ATL lacked, so the app does not stop at the next one ([app status](apps.md)).
 
