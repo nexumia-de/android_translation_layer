@@ -61,6 +61,19 @@ fork already had):
 - View drawable state: upstream's AOSP code replaced the fork's.
 - CookieManager: the fork's jar stays, without the NewPipe hack.
 
+Overlaps settled in the 2026-12-01 sync:
+
+- EditText listeners: upstream's dispatch through `TextView`
+  (`onTextChanged`, `onEditorAction`) replaced the fork's native
+  per-listener code and its empty `TextView.onTextChanged()`.
+- Fragments: upstream's transaction ops and lifecycle; the fork adds
+  only the tag for `findFragmentByTag`.
+- Location: upstream's AOSP `distanceBetween` replaced the fork's;
+  the fork's `LocationManager` providers and `Geocoder` stay.
+- `framework-res.apk`: upstream's apk with the fork's
+  `resources.arsc` (round icon mask). Without `aapt` on the phone,
+  swap that entry and fix its CRC in both zip headers.
+
 # Sending a fix upstream
 
 Upstream code follows upstream's `doc/CodeStyle.md` and clang-format
