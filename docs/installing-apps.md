@@ -267,7 +267,11 @@ android-translation-layer --install-flatpak [-w 360 -h 720] [--sdk-int N] [-l AC
   version (`make-app-flatpak -V` writes it), the Internet switch (the
   Flatpak override; if the app runs, a banner offers a restart), the
   answers of the permissions without a portal (permission store table
-  `de.nexumia.atl`; the microphone also switches the pulse socket),
+  `de.nexumia.atl`; the microphone also switches the pulse socket;
+  **Contacts** opens a page with "Allow Contacts" and the contacts the
+  app may see, picked from the address book with **Add Contacts**:
+  [Contact Scopes](hardening-roadmap.md#contact-scopes), the app sees
+  only those),
   **More Permissions** (`gnome-control-center applications <id>`),
   **Clear Data** (asks, stops the app, removes `~/.var/app/<id>`) and
   **Uninstall** (the existing page). The launcher's **App Info** action
