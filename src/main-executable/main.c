@@ -208,6 +208,8 @@ JNIEnv *create_vm(char *api_impl_jar, char *apk_classpath, char *framework_res_a
 	if (sdk_int) {
 		strncat(sdk_int_option_string, sdk_int, 2); // 2 chars should be enough for the foreseeable future, and won't overflow our array
 		options[option_counter++].optionString = sdk_int_option_string;
+		/* bionic_translation answers ro.build.version.sdk with it, so native code sees the same level */
+		setenv("BIONIC_SDK_INT", sdk_int_option_string + sizeof(SDK_INT_ARG) - 1, 1);
 	}
 
 	while (extra_jvm_options && *extra_jvm_options) {
@@ -652,19 +654,20 @@ static const char *icon_extension(GBytes *icon_bytes)
 }
 
 /* An app installed from a file runs with the SDK level app stores give the apps they install (they
- * run with --sdk-int 26), or its own minSdkVersion if that is higher. Without one ATL reports the
+ * run with --sdk-int 26, also given by --sdk-int), or its own minSdkVersion if that is higher. Without one ATL reports the
  * app's minSdkVersion, and F-Droid (minSdk 24) then aborted at start ("You need to use a
  * Theme.AppCompat theme"); see docs/installing-apps.md. */
 #define INSTALL_DEFAULT_SDK_INT 26
 
-static char *default_sdk_int(JNIEnv *env, jobject application_object)
+static char *default_sdk_int(JNIEnv *env, jobject application_object, const char *requested)
 {
+	int requested_sdk = requested ? atoi(requested) : INSTALL_DEFAULT_SDK_INT;
 	int min_sdk = J__Application__get_min_sdk_version(env, application_object);
 	if ((*env)->ExceptionCheck(env)) {
 		(*env)->ExceptionDescribe(env);
 		min_sdk = 0;
 	}
-	return g_strdup_printf("%d", MAX(min_sdk, INSTALL_DEFAULT_SDK_INT));
+	return g_strdup_printf("%d", MAX(min_sdk, requested_sdk));
 }
 
 static char *jstring_dup(JNIEnv *env, jstring str)
@@ -729,7 +732,9 @@ static void install_flatpak(struct jni_callback_data *d, JNIEnv *env, jobject ap
 		g_string_append_printf(atl_args, "-w %d ", d->window_width);
 	if (d->window_height)
 		g_string_append_printf(atl_args, "-h %d ", d->window_height);
-	char *sdk_int = d->sdk_int ? g_strdup(d->sdk_int) : default_sdk_int(env, application_object);
+	/* app stores ask for 26; an app that needs more (Instagram: minSdk 28, its native code aborts
+	 * below) gets its minSdkVersion */
+	char *sdk_int = default_sdk_int(env, application_object, d->sdk_int);
 	g_string_append_printf(atl_args, "--sdk-int %s ", sdk_int);
 	g_free(sdk_int);
 
@@ -1008,7 +1013,7 @@ static void install_ask_copied(GObject *source, GAsyncResult *res, gpointer user
 	char *width = g_strdup_printf("%d", r->d->window_width);
 	char *height = g_strdup_printf("%d", r->d->window_height);
 	/* an update keeps the SDK level the app ran at, e.g. the one its app store gave it */
-	char *sdk_int = r->d->sdk_int ? g_strdup(r->d->sdk_int) : r->updating ? installed_launcher_sdk_int(r->package_name) : NULL;
+	char *sdk_int = r->d->sdk_int ? g_strdup(r->default_sdk_int) : r->updating ? installed_launcher_sdk_int(r->package_name) : NULL;
 	if (!sdk_int)
 		sdk_int = g_strdup(r->default_sdk_int);
 	const char *argv[10] = {r->d->prgname, "--install"};
@@ -1053,7 +1058,7 @@ static void install_ask_confirmed_flatpak(struct install_request *r)
 		g_ptr_array_add(argv, g_strdup_printf("%d", r->d->window_height));
 	}
 	g_ptr_array_add(argv, g_strdup("--sdk-int"));
-	g_ptr_array_add(argv, g_strdup(r->d->sdk_int ? r->d->sdk_int : r->default_sdk_int));
+	g_ptr_array_add(argv, g_strdup(r->default_sdk_int));
 	if (r->network_answer >= 0)
 		g_ptr_array_add(argv, g_strdup(r->network_answer ? "--network=yes" : "--network=no"));
 	if (r->d->installer_id) {
@@ -1236,7 +1241,7 @@ static void ask_install(GtkApplication *app, struct jni_callback_data *d, JNIEnv
 	r->d = d;
 	r->package_name = g_strdup(package_name);
 	r->apk = g_object_ref(files[0]);
-	r->default_sdk_int = default_sdk_int(env, application_object);
+	r->default_sdk_int = default_sdk_int(env, application_object, d->sdk_int);
 	/* the array is GApplication's, freed after open() */
 	r->files = g_new(GFile *, nfiles);
 	for (int i = 0; i < nfiles; i++)
