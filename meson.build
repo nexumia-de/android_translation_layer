@@ -114,11 +114,15 @@ executable('atl-installer-service', ['src/installer-service/atl-installer-servic
            install_dir: join_paths(get_option('prefix'), get_option('libexecdir'), 'android-translation-layer'),
            c_args: ['-DINSTALL_BINDIR="' + join_paths(get_option('prefix'), get_option('bindir')) + '"'])
 # runtime permissions for every app Flatpak: its own process, see permissions.c
-executable('atl-permission-service', ['src/installer-service/permissions.c', 'src/installer-service/auth.c', 'src/installer-service/caller.c', installer_service_resources],
-           dependencies: [dependency('gio-unix-2.0')],
+# Contact Scopes read the host's address books from evolution-data-server; without it apps see no contacts
+libebook_dep = dependency('libebook-1.2', required: false)
+executable('atl-permission-service', ['src/installer-service/permissions.c', 'src/installer-service/auth.c', 'src/installer-service/caller.c',
+                                      'src/installer-service/contacts.c', installer_service_resources],
+           dependencies: [dependency('gio-unix-2.0'), libebook_dep],
            install: true,
            install_dir: join_paths(get_option('prefix'), get_option('libexecdir'), 'android-translation-layer'),
-           c_args: ['-DINSTALL_BINDIR="' + join_paths(get_option('prefix'), get_option('bindir')) + '"'])
+           c_args: ['-DINSTALL_BINDIR="' + join_paths(get_option('prefix'), get_option('bindir')) + '"'] +
+                   (libebook_dep.found() ? ['-DHAVE_EBOOK'] : []))
 # the polkit action the permission service checks when an app asks the owner to confirm it is them
 install_data('res/polkit/de.nexumia.atl.policy',
              install_dir: join_paths(get_option('prefix'), get_option('datadir'), 'polkit-1', 'actions'))

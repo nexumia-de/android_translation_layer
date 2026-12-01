@@ -15,6 +15,7 @@
   Version 2: OpenAppInfo.
   Version 4: Authenticators, VerifyFingerprint, ConfirmCredential, CancelAuthentication,
              DeviceLocked (docs/keystore-auth.md).
+  Version 5: ScopedContacts, AddressBook (Contact Scopes, contacts.c).
 -->
 <node>
   <interface name="de.nexumia.atl.Permissions">
@@ -82,6 +83,26 @@
     <!-- Whether the lock screen is up. -->
     <method name="DeviceLocked">
       <arg direction="out" name="locked" type="b"/>
+    </method>
+
+    <!--
+      Contact Scopes (GrapheneOS' model): the caller's contacts, only the ones the user picked for
+      it in App info (permission store table de.nexumia.atl, id atl.contact-scopes), read from the
+      address books of evolution-data-server. Empty while READ_CONTACTS is not "yes" or nothing is
+      picked. Per contact: an id (stable per app and contact, different for every app), display
+      name, given and family name, phones and emails as (Android type, value, label). Never the
+      address book an entry comes from, nor its photo.
+    -->
+    <method name="ScopedContacts">
+      <arg direction="out" name="contacts" type="a(xsssa(uss)a(uss))"/>
+    </method>
+
+    <!--
+      For App info's picker on the host; callers inside a sandbox get AccessDenied. Every contact
+      of the enabled address books: (scope key, display name, first phone or email), sorted by name.
+    -->
+    <method name="AddressBook">
+      <arg direction="out" name="contacts" type="a(sss)"/>
     </method>
   </interface>
 </node>

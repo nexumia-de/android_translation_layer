@@ -109,6 +109,18 @@ public final class ATLPermissions {
 		return "yes".equals(legacy_answers.get(permission));
 	}
 
+	/* Contact Scopes: the contacts the user picked for this app in App info (empty unless
+	 * READ_CONTACTS is "yes"), flat for ATLContactsProvider: per contact "C", id, display name,
+	 * given name, family name, then per phone "P" and per email "E", type, value, label */
+	public static String[] scopedContacts() {
+		if (!ATLPaths.in_flatpak)
+			return new String[0];
+		String[] flat = nativeScopedContacts();
+		return flat != null ? flat : new String[0];
+	}
+
+	private static native String[] nativeScopedContacts();
+
 	/* "permission=yes;permission=no;...", or null when the service cannot be reached */
 	private static native String nativeReview();
 

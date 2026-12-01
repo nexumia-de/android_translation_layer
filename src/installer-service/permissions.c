@@ -15,6 +15,7 @@
 
 #include "auth.h"
 #include "caller.h"
+#include "contacts.h"
 
 #define BUS_NAME         "de.nexumia.atl.Permissions"
 #define PERMISSIONS_PATH "/de/nexumia/atl/Permissions"
@@ -27,7 +28,7 @@
 /* like Android 11+: after the second "no" the app is not allowed to ask again */
 #define MAX_DENIALS 2
 
-#define PERMISSIONS_VERSION 4
+#define PERMISSIONS_VERSION 5
 
 struct question {
 	const char *permission;
@@ -38,8 +39,9 @@ struct question {
 
 /* the permissions this service decides; the rest are portals, Flatpak permissions or normal ones */
 static const struct question questions[] = {
-	{"android.permission.READ_CONTACTS", "Allow %s to read your contacts?", "ATL has no address book yet, so the app sees none either way.", "Allow"},
-	{"android.permission.WRITE_CONTACTS", "Allow %s to change your contacts?", "ATL has no address book yet, so the app sees none either way.", "Allow"},
+	/* Contact Scopes (contacts.c): "yes" shows the app only the contacts picked in App info */
+	{"android.permission.READ_CONTACTS", "Allow %s to see contacts you choose?", "The app sees only the contacts you pick for it in App info, none at first. It never sees your whole address book.", "Allow"},
+	{"android.permission.WRITE_CONTACTS", "Allow %s to change your contacts?", "Your address book is never changed: the app's changes are not saved.", "Allow"},
 	{"android.permission.READ_CALENDAR", "Allow %s to read your calendar?", "ATL has no calendar yet, so the app sees none either way.", "Allow"},
 	{"android.permission.WRITE_CALENDAR", "Allow %s to change your calendar?", "ATL has no calendar yet, so the app sees none either way.", "Allow"},
 	{"android.permission.READ_SMS", "Allow %s to read your text messages?", "ATL has no messages yet, so the app sees none either way.", "Allow"},
@@ -530,11 +532,52 @@ static void handle_auth(GDBusMethodInvocation *invocation, const char *method)
 	g_free(app_id);
 }
 
+/* Contact Scopes: the caller's picked contacts, only with READ_CONTACTS answered "yes" */
+static void handle_scoped_contacts(GDBusMethodInvocation *invocation)
+{
+	char *app_id = caller_app_id(invocation);
+	if (!app_id) {
+		g_dbus_method_invocation_return_dbus_error(invocation, "org.freedesktop.DBus.Error.AccessDenied",
+		                                           "only apps in their own ATL Flatpak");
+		return;
+	}
+	int denials;
+	if (!app_requests(app_id, "android.permission.READ_CONTACTS") ||
+	    stored_answer(g_dbus_method_invocation_get_connection(invocation), app_id, "android.permission.READ_CONTACTS", &denials) != 1) {
+		g_dbus_method_invocation_return_value(invocation, g_variant_new("(a(xsssa(uss)a(uss)))", NULL));
+	} else {
+		hold();
+		contacts_handle_scoped(invocation, app_id, release);
+	}
+	g_free(app_id);
+}
+
+/* App info's contact picker: the whole address book, so only for callers outside every sandbox,
+ * which can read it from evolution-data-server themselves anyway */
+static void handle_address_book(GDBusMethodInvocation *invocation)
+{
+	GKeyFile *info = NULL;
+	GError *err = NULL;
+	if (!caller_identify(invocation, &info, &err) || info) {
+		g_dbus_method_invocation_return_dbus_error(invocation, "org.freedesktop.DBus.Error.AccessDenied",
+		                                           "only App info on the host");
+		g_clear_error(&err);
+		g_clear_pointer(&info, g_key_file_free);
+		return;
+	}
+	hold();
+	contacts_handle_address_book(invocation, release);
+}
+
 static void method_call(GDBusConnection *connection, const char *sender, const char *object_path, const char *interface_name,
                         const char *method_name, GVariant *params, GDBusMethodInvocation *invocation, gpointer user_data)
 {
 	hold();
-	if (!strcmp(method_name, "OpenAppInfo"))
+	if (!strcmp(method_name, "ScopedContacts"))
+		handle_scoped_contacts(invocation);
+	else if (!strcmp(method_name, "AddressBook"))
+		handle_address_book(invocation);
+	else if (!strcmp(method_name, "OpenAppInfo"))
 		handle_open_app_info(invocation);
 	else if (!strcmp(method_name, "Authenticators") || !strcmp(method_name, "VerifyFingerprint") ||
 	         !strcmp(method_name, "ConfirmCredential") || !strcmp(method_name, "CancelAuthentication") ||

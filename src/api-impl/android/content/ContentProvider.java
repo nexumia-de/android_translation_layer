@@ -30,6 +30,9 @@ public abstract class ContentProvider {
 	@Export
 	static void createContentProviders() {
 		atl_providers.put("media", new ATLProvider(new ATLMediaContentProvider()));
+		/* Contact Scopes: in the app's own Flatpak the contacts the user picked for it */
+		if (android.atl.ATLPaths.in_flatpak)
+			atl_providers.put(android.atl.ATLContactsProvider.AUTHORITY, new ATLProvider(new android.atl.ATLContactsProvider()));
 		ATLLoadedApp primary = ATLLoadedApp.getPrimaryApplication();
 		/* Android starts a process's providers by android:initOrder, highest first
 		 * (FirebaseInitProvider has 100, so FirebaseApp exists before other providers

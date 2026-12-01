@@ -81,3 +81,64 @@ JNIEXPORT jstring JNICALL Java_android_atl_ATLPermissions_nativeReview(JNIEnv *e
 	g_string_free(answers, TRUE);
 	return result;
 }
+
+static void add(GPtrArray *flat, char *s)
+{
+	g_ptr_array_add(flat, s);
+}
+
+static void add_values(GPtrArray *flat, const char *kind, GVariantIter *values)
+{
+	guint32 type;
+	const char *value, *label;
+	while (g_variant_iter_next(values, "(u&s&s)", &type, &value, &label)) {
+		add(flat, g_strdup(kind));
+		add(flat, g_strdup_printf("%u", type));
+		add(flat, g_strdup(value));
+		add(flat, g_strdup(label));
+	}
+}
+
+/* Contact Scopes: the service's ScopedContacts, flat for ATLContactsProvider; NULL if unreachable */
+JNIEXPORT jobjectArray JNICALL Java_android_atl_ATLPermissions_nativeScopedContacts(JNIEnv *env, jclass clazz)
+{
+	GDBusConnection *bus = g_bus_get_sync(G_BUS_TYPE_SESSION, NULL, NULL);
+	if (!bus)
+		return NULL;
+	GError *err = NULL;
+	GVariant *reply = g_dbus_connection_call_sync(bus, "de.nexumia.atl.Permissions", "/de/nexumia/atl/Permissions",
+	                                              "de.nexumia.atl.Permissions", "ScopedContacts", NULL,
+	                                              G_VARIANT_TYPE("(a(xsssa(uss)a(uss)))"), G_DBUS_CALL_FLAGS_NONE, 30000, NULL, &err);
+	g_object_unref(bus);
+	if (!reply) {
+		fprintf(stderr, "ATLPermissions: ScopedContacts: %s\n", err->message);
+		g_error_free(err);
+		return NULL;
+	}
+	GPtrArray *flat = g_ptr_array_new_with_free_func(g_free);
+	GVariantIter *contacts, *phones, *emails;
+	gint64 id;
+	const char *name, *given, *family;
+	g_variant_get(reply, "(a(xsssa(uss)a(uss)))", &contacts);
+	while (g_variant_iter_next(contacts, "(x&s&s&sa(uss)a(uss))", &id, &name, &given, &family, &phones, &emails)) {
+		add(flat, g_strdup("C"));
+		add(flat, g_strdup_printf("%" G_GINT64_FORMAT, id));
+		add(flat, g_strdup(name));
+		add(flat, g_strdup(given));
+		add(flat, g_strdup(family));
+		add_values(flat, "P", phones);
+		add_values(flat, "E", emails);
+		g_variant_iter_free(phones);
+		g_variant_iter_free(emails);
+	}
+	g_variant_iter_free(contacts);
+	g_variant_unref(reply);
+	jobjectArray result = (*env)->NewObjectArray(env, flat->len, (*env)->FindClass(env, "java/lang/String"), NULL);
+	for (guint i = 0; i < flat->len; i++) {
+		jstring s = (*env)->NewStringUTF(env, g_ptr_array_index(flat, i));
+		(*env)->SetObjectArrayElement(env, result, i, s);
+		(*env)->DeleteLocalRef(env, s);
+	}
+	g_ptr_array_unref(flat);
+	return result;
+}

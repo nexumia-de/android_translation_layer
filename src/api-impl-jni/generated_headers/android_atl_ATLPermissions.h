@@ -9,6 +9,14 @@ extern "C" {
 #endif
 /*
  * Class:     android_atl_ATLPermissions
+ * Method:    nativeScopedContacts
+ * Signature: ()[Ljava/lang/String;
+ */
+JNIEXPORT jobjectArray JNICALL Java_android_atl_ATLPermissions_nativeScopedContacts
+  (JNIEnv *, jclass);
+
+/*
+ * Class:     android_atl_ATLPermissions
  * Method:    nativeReview
  * Signature: ()Ljava/lang/String;
  */
