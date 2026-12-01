@@ -1,18 +1,6 @@
 srcs = [
 	'com/google/android/gms/location/internal/GoogleLocationManagerServiceImpl.java',
-	'com/google/android/gms/maps/internal/BitmapDescriptorFactoryImpl.java',
-	'com/google/android/gms/maps/internal/CameraUpdateFactoryImpl.java',
 	'com/google/android/gms/maps/internal/CreatorImpl.java',
-	'com/google/android/gms/maps/internal/GoogleMapImpl.java',
-	'com/google/android/gms/maps/internal/MapViewDelegateImpl.java',
-	'com/google/android/gms/maps/internal/MapsBinder.java',
-	'com/google/android/gms/maps/internal/MapsParcel.java',
-	'com/google/android/gms/maps/internal/MarkerImpl.java',
-	'com/google/android/gms/maps/internal/ObjectWrapper.java',
-	'com/google/android/gms/maps/internal/ProjectionImpl.java',
-	'com/google/android/gms/maps/internal/ShapeImpl.java',
-	'com/google/android/gms/maps/internal/TileMapView.java',
-	'com/google/android/gms/maps/internal/UiSettingsImpl.java',
 	'com/google/android/gms/providerinstaller/ProviderInstallerImpl.java',
 ]
 java_args = [

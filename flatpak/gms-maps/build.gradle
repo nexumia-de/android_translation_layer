@@ -1,0 +1,34 @@
+// Built inside a checkout of microG GmsCore (build.sh adds this module to it).
+// The APK carries microG's Maps implementation with MapLibre, its resources
+// and assets; ATL loads it as the code and resources of the fake
+// com.google.android.gms package (android.atl.ATLGStub).
+apply plugin: 'com.android.application'
+
+android {
+    namespace "de.nexumia.atl.gmsmaps"
+    compileSdkVersion androidCompileSdk
+    buildToolsVersion "$androidBuildVersionTools"
+
+    defaultConfig {
+        applicationId "com.google.android.gms"
+        versionCode 250932030
+        versionName "25.09.32-atl-maps"
+        minSdkVersion 21
+        targetSdkVersion androidTargetSdk
+        ndk { abiFilters "arm64-v8a" }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+
+dependencies {
+    implementation project(':play-services-maps-core-mapbox')
+}

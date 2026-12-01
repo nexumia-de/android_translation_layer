@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Google Maps for ATL's fake GMS package: microG's MapLibre backend
+     (play-services-maps-core-mapbox), see docs/gms-compat.md. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:hasCode="true" />
+</manifest>

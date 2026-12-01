@@ -111,7 +111,12 @@ public final class ATLLoadedApp {
 
 	@NonNull
 	public static ATLLoadedApp loadFromPath(String mainApk, String nativePath, String classLoaderPath) throws IOException {
-		if (ATLToggles.ATL_GHAX) {
+		return loadFromPath(mainApk, nativePath, classLoaderPath, true);
+	}
+
+	/** ghax: put ghax.jar first, for app code (not for the fake GMS package's own libraries) */
+	public static ATLLoadedApp loadFromPath(String mainApk, String nativePath, String classLoaderPath, boolean ghax) throws IOException {
+		if (ghax && ATLToggles.ATL_GHAX) {
 			// Always load ghax.jar as the first element to override application library classes
 			classLoaderPath = ATLPaths.ghax_jar.getPath() + File.pathSeparator + classLoaderPath;
 		}

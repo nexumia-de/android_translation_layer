@@ -30,10 +30,42 @@ final class ATLGStub {
 	}
 
 	private static ATLLoadedApp loadFakeGMS() {
+		ATLLoadedApp maps = loadMapsGMS();
+		if (maps != null)
+			return maps;
 		PackageParser.Package pkg = makePackageBase("com.google.android.gms");
 		pkg.mVersionName = GMS_VERSION;
 		pkg.mVersionCode = GMS_VERSION_CODE;
 		return new ATLLoadedApp(Resources.getSystem(), pathClassLoader, pkg);
+	}
+
+	/*
+	 * The fake GMS package with Google Maps: microG's Maps implementation on MapLibre
+	 * (play-services-maps-core-mapbox) in an APK the engine ships (flatpak/gms-maps). Its
+	 * classes come before gstub.jar, so its CreatorImpl replaces gstub's stub; its resources and
+	 * assets (MapLibre's, the map style) are this package's, which microG's MapContext reads
+	 * through createPackageContext. Without the APK, GMS is gstub.jar alone.
+	 */
+	private static ATLLoadedApp loadMapsGMS() {
+		java.io.File apk = ATLPaths.gms_maps_apk;
+		if (!apk.isFile())
+			return null;
+		try {
+			ATLLoadedApp app = ATLLoadedApp.loadFromPath(apk.getPath(), null,
+			    apk.getPath() + java.io.File.pathSeparator + ATLPaths.gstub_jar.getPath(), false);
+			PackageParser.Package pkg = app.pkg;
+			if (pkg.applicationInfo.metaData == null)
+				pkg.applicationInfo.metaData = new android.os.Bundle();
+			pkg.applicationInfo.metaData.putInt("com.google.android.gms.version", GOOGLE_PLAY_SERVICES_VERSION_INT);
+			pkg.applicationInfo.flags |= ApplicationInfo.FLAG_SYSTEM;
+			pkg.mVersionName = GMS_VERSION;
+			pkg.mVersionCode = GMS_VERSION_CODE;
+			ATLSigHelper.addGMSSignatures(pkg);
+			return app;
+		} catch (java.io.IOException | RuntimeException e) {
+			android.util.Log.w("ATLGStub", "Google Maps APK " + apk + " not loaded, GMS without maps", e);
+			return null;
+		}
 	}
 
 	private static ATLLoadedApp loadFakeGSF() {

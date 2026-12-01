@@ -182,7 +182,19 @@ modules:
           - flatpak/build
           - flatpak/repo
           - flatpak/apps
+          - flatpak/gms-maps/work
           - .flatpak-builder
+
+  # microG's Google Maps implementation on MapLibre for the fake GMS package
+  # (docs/gms-compat.md). The APK comes from flatpak/gms-maps/build.sh; the CI
+  # job gms-maps builds it. For a local build run that script first.
+  - name: gms-maps
+    buildsystem: simple
+    build-commands:
+      - install -Dm644 -t /app/lib/atl-gms-maps atl-gms-maps.apk LICENSE.microG MICROG_COMMIT
+    sources:
+      - type: dir
+        path: gms-maps/out
 
   - name: cacerts
     buildsystem: simple
