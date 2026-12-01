@@ -1053,6 +1053,10 @@ public class Build {
 	 * Returns the version string for the radio firmware.  May return
 	 * null (if, for instance, the radio is not currently on).
 	 */
+	public static String getSerial() {
+		return UNKNOWN;
+	}
+
 	public static String getRadioVersion() {
 		return null;
 	}

@@ -5,8 +5,38 @@ import java.io.IOException;
 
 public final class Debug {
 	public static class MemoryInfo {
+		public int dalvikPss;
+		public int dalvikPrivateDirty;
+		public int dalvikSharedDirty;
+		public int nativePss;
+		public int nativePrivateDirty;
+		public int nativeSharedDirty;
+		public int otherPss;
+		public int otherPrivateDirty;
+		public int otherSharedDirty;
+
 		public int getTotalPss() {
 			return 0;
+		}
+
+		public int getTotalSwappablePss() {
+			return 0;
+		}
+
+		public int getTotalSharedDirty() {
+			return 0;
+		}
+
+		public int getTotalPrivateClean() {
+			return 0;
+		}
+
+		public int getTotalSharedClean() {
+			return 0;
+		}
+
+		public java.util.Map<String, String> getMemoryStats() {
+			return new java.util.HashMap<>();
 		}
 
 		public int getTotalPrivateDirty() {
@@ -32,6 +62,10 @@ public final class Debug {
 	private static int threadExternalAllocSize;
 	private static int threadGcInvocationCount;
 	private static int globalGcInvocationCount;
+
+	public static java.util.Map<String, String> getRuntimeStats() {
+		return new java.util.HashMap<>();
+	}
 
 	public static void waitForDebugger() {
 	}

@@ -90,6 +90,10 @@ public final class Bundle extends BaseBundle implements Cloneable, Parcelable {
 	 *
 	 * @param b a Bundle to be copied.
 	 */
+	public Bundle deepCopy() {
+		return new Bundle(this);
+	}
+
 	public Bundle(Bundle b) {
 
 		mMap = new ArrayMap<String, Object>(b.mMap);

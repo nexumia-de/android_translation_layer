@@ -41,6 +41,13 @@ public final class MessageQueue {
 	private IdleHandler[] mPendingIdleHandlers;
 	private boolean mQuitting;
 
+	public boolean isIdle() {
+		synchronized (this) {
+			final long now = SystemClock.uptimeMillis();
+			return mMessages == null || now < mMessages.when;
+		}
+	}
+
 	// Indicates whether next() is blocked waiting in pollOnce() with a non-zero timeout.
 	private boolean mBlocked;
 
