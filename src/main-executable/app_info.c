@@ -287,6 +287,385 @@ static void permission_toggled(AdwSwitchRow *row, GParamSpec *pspec, struct app_
 		changed_static_permission(info);
 }
 
+/* -------- Contact Scopes (GrapheneOS' model) --------
+ * READ_CONTACTS "yes" shows the app only the contacts picked here; the permission service reads them
+ * from evolution-data-server (src/installer-service/contacts.c). The picks are scope keys in the
+ * permission store, id atl.contact-scopes. */
+
+#define READ_CONTACTS  "android.permission.READ_CONTACTS"
+#define CONTACT_SCOPES "atl.contact-scopes"
+
+struct contacts_page {
+	struct app_info *info;
+	AdwDialog *dialog;
+	AdwToastOverlay *toasts;
+	AdwPreferencesGroup *picked_group;
+	GPtrArray *picked_rows;
+	GtkWidget *add_row;
+	AdwActionRow *summary_row; // the row in App info
+	GVariant *address_book;     // a(sss) from the service, NULL until loaded
+	char *address_book_error;
+	gboolean closed;
+};
+
+static char **scoped_keys(struct app_info *info)
+{
+	GVariant *reply = info->bus ? g_dbus_connection_call_sync(info->bus, STORE_NAME, STORE_PATH, STORE_NAME, "GetPermission",
+	                                                          g_variant_new("(sss)", STORE_TABLE, CONTACT_SCOPES, info->id),
+	                                                          G_VARIANT_TYPE("(as)"), G_DBUS_CALL_FLAGS_NONE, -1, NULL, NULL)
+	                            : NULL;
+	if (!reply)
+		return g_new0(char *, 1);
+	char **keys;
+	g_variant_get(reply, "(^as)", &keys);
+	g_variant_unref(reply);
+	return keys;
+}
+
+static gboolean store_scoped_keys(struct app_info *info, const char *const *keys)
+{
+	GError *err = NULL;
+	GVariant *reply = g_dbus_connection_call_sync(info->bus, STORE_NAME, STORE_PATH, STORE_NAME, "SetPermission",
+	                                              g_variant_new("(sbss^as)", STORE_TABLE, TRUE, CONTACT_SCOPES, info->id, keys),
+	                                              NULL, G_DBUS_CALL_FLAGS_NONE, -1, NULL, &err);
+	if (!reply) {
+		fprintf(stderr, "app-info: %s\n", err->message);
+		g_error_free(err);
+		return FALSE;
+	}
+	g_variant_unref(reply);
+	return TRUE;
+}
+
+static void update_contacts_summary(struct app_info *info, AdwActionRow *row)
+{
+	int answer = stored_answer(info, READ_CONTACTS);
+	char **keys = scoped_keys(info);
+	guint n = g_strv_length(keys);
+	g_strfreev(keys);
+	char *text = answer == 1 ? (n == 0 ? g_strdup("Allowed, no contacts chosen")
+	                                   : g_strdup_printf(g_dngettext(NULL, "Allowed, %u contact", "Allowed, %u contacts", n), n))
+	           : answer == 0 ? g_strdup("Not allowed")
+	                         : g_strdup("Asked when the app needs it");
+	adw_action_row_set_subtitle(row, text);
+	g_free(text);
+}
+
+/* name and detail of a picked contact, from the loaded address book */
+static gboolean lookup_contact(struct contacts_page *page, const char *key, const char **name, const char **detail)
+{
+	if (!page->address_book)
+		return FALSE;
+	GVariantIter iter;
+	const char *k, *n, *d;
+	g_variant_iter_init(&iter, page->address_book);
+	while (g_variant_iter_next(&iter, "(&s&s&s)", &k, &n, &d)) {
+		if (!strcmp(k, key)) {
+			*name = n;
+			*detail = d;
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+static void fill_picked(struct contacts_page *page);
+
+static void remove_clicked(GtkButton *button, struct contacts_page *page)
+{
+	const char *key = g_object_get_data(G_OBJECT(button), "key");
+	char **keys = scoped_keys(page->info);
+	GStrvBuilder *rest = g_strv_builder_new();
+	for (int i = 0; keys[i]; i++)
+		if (strcmp(keys[i], key))
+			g_strv_builder_add(rest, keys[i]);
+	char **new_keys = g_strv_builder_end(rest);
+	if (!store_scoped_keys(page->info, (const char *const *)new_keys))
+		adw_toast_overlay_add_toast(page->toasts, adw_toast_new("Could not save the change"));
+	g_strfreev(new_keys);
+	g_strv_builder_unref(rest);
+	g_strfreev(keys);
+	fill_picked(page);
+}
+
+static void fill_picked(struct contacts_page *page)
+{
+	for (guint i = 0; i < page->picked_rows->len; i++)
+		adw_preferences_group_remove(page->picked_group, g_ptr_array_index(page->picked_rows, i));
+	g_ptr_array_set_size(page->picked_rows, 0);
+	char **keys = scoped_keys(page->info);
+	for (int i = 0; keys[i]; i++) {
+		const char *name = NULL, *detail = NULL;
+		gboolean found = lookup_contact(page, keys[i], &name, &detail);
+		GtkWidget *row = adw_action_row_new();
+		adw_preferences_row_set_use_markup(ADW_PREFERENCES_ROW(row), FALSE);
+		adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row), found ? name : page->address_book ? "Removed from the address book" : "…");
+		if (found && *detail)
+			adw_action_row_set_subtitle(ADW_ACTION_ROW(row), detail);
+		GtkWidget *remove = gtk_button_new_from_icon_name("list-remove-symbolic");
+		gtk_widget_set_valign(remove, GTK_ALIGN_CENTER);
+		gtk_widget_add_css_class(remove, "flat");
+		gtk_widget_set_tooltip_text(remove, "Remove");
+		g_object_set_data_full(G_OBJECT(remove), "key", g_strdup(keys[i]), g_free);
+		g_signal_connect(remove, "clicked", G_CALLBACK(remove_clicked), page);
+		adw_action_row_add_suffix(ADW_ACTION_ROW(row), remove);
+		adw_preferences_group_add(page->picked_group, row);
+		g_ptr_array_add(page->picked_rows, row);
+	}
+	adw_preferences_group_set_description(page->picked_group, keys[0] ? NULL : "None yet. The app sees an empty address book.");
+	g_strfreev(keys);
+	update_contacts_summary(page->info, page->summary_row);
+}
+
+/* the picker: every contact not picked yet, with a search */
+struct picker {
+	struct contacts_page *page;
+	AdwDialog *dialog;
+	GtkListBox *list;
+	GtkSearchEntry *search;
+	GHashTable *checked; // keys
+	GtkWidget *add_button;
+};
+
+static gboolean picker_filter(GtkListBoxRow *row, gpointer user_data)
+{
+	struct picker *p = user_data;
+	const char *text = gtk_editable_get_text(GTK_EDITABLE(p->search));
+	if (!*text)
+		return TRUE;
+	char *needle = g_utf8_casefold(text, -1);
+	char *hay = g_utf8_casefold(g_object_get_data(G_OBJECT(row), "search"), -1);
+	gboolean match = strstr(hay, needle) != NULL;
+	g_free(hay);
+	g_free(needle);
+	return match;
+}
+
+static void picker_search_changed(GtkSearchEntry *entry, struct picker *p)
+{
+	gtk_list_box_invalidate_filter(p->list);
+}
+
+static void picker_toggled(GtkCheckButton *check, struct picker *p)
+{
+	const char *key = g_object_get_data(G_OBJECT(check), "key");
+	if (gtk_check_button_get_active(check))
+		g_hash_table_add(p->checked, g_strdup(key));
+	else
+		g_hash_table_remove(p->checked, key);
+	gtk_widget_set_sensitive(p->add_button, g_hash_table_size(p->checked) > 0);
+}
+
+static void picker_add_clicked(GtkButton *button, struct picker *p)
+{
+	char **keys = scoped_keys(p->page->info);
+	GStrvBuilder *all = g_strv_builder_new();
+	g_strv_builder_addv(all, (const char **)keys);
+	GHashTableIter iter;
+	gpointer key;
+	g_hash_table_iter_init(&iter, p->checked);
+	while (g_hash_table_iter_next(&iter, &key, NULL))
+		if (!g_strv_contains((const char *const *)keys, key))
+			g_strv_builder_add(all, key);
+	char **new_keys = g_strv_builder_end(all);
+	if (!store_scoped_keys(p->page->info, (const char *const *)new_keys))
+		adw_toast_overlay_add_toast(p->page->toasts, adw_toast_new("Could not save the change"));
+	g_strfreev(new_keys);
+	g_strv_builder_unref(all);
+	g_strfreev(keys);
+	fill_picked(p->page);
+	adw_dialog_close(p->dialog);
+}
+
+static void picker_closed(AdwDialog *dialog, struct picker *p)
+{
+	g_hash_table_unref(p->checked);
+	g_free(p);
+}
+
+static void add_contacts_activated(AdwButtonRow *row, struct contacts_page *page)
+{
+	if (!page->address_book) {
+		adw_toast_overlay_add_toast(page->toasts, adw_toast_new(page->address_book_error ? page->address_book_error : "Loading the address book…"));
+		return;
+	}
+	struct picker *p = g_new0(struct picker, 1);
+	p->page = page;
+	p->checked = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+	p->dialog = adw_dialog_new();
+	adw_dialog_set_title(p->dialog, "Choose Contacts");
+	adw_dialog_set_content_width(p->dialog, 400);
+	adw_dialog_set_content_height(p->dialog, 600);
+	g_signal_connect(p->dialog, "closed", G_CALLBACK(picker_closed), p);
+
+	GtkWidget *view = adw_toolbar_view_new();
+	GtkWidget *header = adw_header_bar_new();
+	adw_header_bar_set_show_end_title_buttons(ADW_HEADER_BAR(header), FALSE);
+	GtkWidget *cancel = gtk_button_new_with_mnemonic("_Cancel");
+	g_signal_connect_swapped(cancel, "clicked", G_CALLBACK(adw_dialog_close), p->dialog);
+	adw_header_bar_pack_start(ADW_HEADER_BAR(header), cancel);
+	p->add_button = gtk_button_new_with_mnemonic("_Add");
+	gtk_widget_add_css_class(p->add_button, "suggested-action");
+	gtk_widget_set_sensitive(p->add_button, FALSE);
+	g_signal_connect(p->add_button, "clicked", G_CALLBACK(picker_add_clicked), p);
+	adw_header_bar_pack_end(ADW_HEADER_BAR(header), p->add_button);
+	adw_toolbar_view_add_top_bar(ADW_TOOLBAR_VIEW(view), header);
+	GtkWidget *search_bar = gtk_search_bar_new();
+	p->search = GTK_SEARCH_ENTRY(gtk_search_entry_new());
+	gtk_search_bar_set_child(GTK_SEARCH_BAR(search_bar), GTK_WIDGET(p->search));
+	gtk_search_bar_set_search_mode(GTK_SEARCH_BAR(search_bar), TRUE);
+	gtk_search_bar_connect_entry(GTK_SEARCH_BAR(search_bar), GTK_EDITABLE(p->search));
+	g_signal_connect(p->search, "search-changed", G_CALLBACK(picker_search_changed), p);
+	adw_toolbar_view_add_top_bar(ADW_TOOLBAR_VIEW(view), search_bar);
+
+	p->list = GTK_LIST_BOX(gtk_list_box_new());
+	gtk_list_box_set_selection_mode(p->list, GTK_SELECTION_NONE);
+	gtk_widget_add_css_class(GTK_WIDGET(p->list), "boxed-list");
+	gtk_widget_set_margin_start(GTK_WIDGET(p->list), 12);
+	gtk_widget_set_margin_end(GTK_WIDGET(p->list), 12);
+	gtk_widget_set_margin_top(GTK_WIDGET(p->list), 6);
+	gtk_widget_set_margin_bottom(GTK_WIDGET(p->list), 12);
+	gtk_widget_set_valign(GTK_WIDGET(p->list), GTK_ALIGN_START);
+	gtk_list_box_set_filter_func(p->list, picker_filter, p, NULL);
+	char **picked = scoped_keys(page->info);
+	GVariantIter iter;
+	const char *key, *name, *detail;
+	int shown = 0;
+	g_variant_iter_init(&iter, page->address_book);
+	while (g_variant_iter_next(&iter, "(&s&s&s)", &key, &name, &detail)) {
+		if (g_strv_contains((const char *const *)picked, key))
+			continue;
+		GtkWidget *row = adw_action_row_new();
+		adw_preferences_row_set_use_markup(ADW_PREFERENCES_ROW(row), FALSE);
+		adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row), *name ? name : detail);
+		if (*detail)
+			adw_action_row_set_subtitle(ADW_ACTION_ROW(row), detail);
+		g_object_set_data_full(G_OBJECT(row), "search", g_strconcat(name, " ", detail, NULL), g_free);
+		GtkWidget *check = gtk_check_button_new();
+		g_object_set_data_full(G_OBJECT(check), "key", g_strdup(key), g_free);
+		g_signal_connect(check, "toggled", G_CALLBACK(picker_toggled), p);
+		adw_action_row_add_prefix(ADW_ACTION_ROW(row), check);
+		adw_action_row_set_activatable_widget(ADW_ACTION_ROW(row), check);
+		gtk_list_box_append(p->list, row);
+		shown++;
+	}
+	g_strfreev(picked);
+	GtkWidget *content;
+	if (shown == 0) {
+		content = adw_status_page_new();
+		adw_status_page_set_icon_name(ADW_STATUS_PAGE(content), "avatar-default-symbolic");
+		adw_status_page_set_title(ADW_STATUS_PAGE(content), "No More Contacts");
+		adw_status_page_set_description(ADW_STATUS_PAGE(content), "Contacts are added in the Contacts app.");
+	} else {
+		content = gtk_scrolled_window_new();
+		gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(content), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+		gtk_widget_set_vexpand(content, TRUE);
+		gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(content), GTK_WIDGET(p->list));
+	}
+	adw_toolbar_view_set_content(ADW_TOOLBAR_VIEW(view), content);
+	adw_dialog_set_child(p->dialog, view);
+	adw_dialog_present(p->dialog, GTK_WIDGET(page->dialog));
+}
+
+static void address_book_loaded(GObject *source, GAsyncResult *res, gpointer user_data)
+{
+	struct contacts_page *page = user_data;
+	GError *err = NULL;
+	GVariant *reply = g_dbus_connection_call_finish(G_DBUS_CONNECTION(source), res, &err);
+	if (reply) {
+		page->address_book = g_variant_get_child_value(reply, 0);
+		g_variant_unref(reply);
+	} else {
+		fprintf(stderr, "app-info: address book: %s\n", err->message);
+		page->address_book_error = g_strdup("Could not read the address book");
+		g_error_free(err);
+	}
+	if (!page->closed) {
+		fill_picked(page);
+		gtk_widget_set_sensitive(page->add_row, page->address_book != NULL);
+	}
+	g_object_unref(page->dialog); // may free page
+
+}
+
+static void contacts_allowed_toggled(AdwSwitchRow *row, GParamSpec *pspec, struct contacts_page *page)
+{
+	gboolean yes = adw_switch_row_get_active(row);
+	if (!store_answer(page->info, READ_CONTACTS, yes)) {
+		g_signal_handlers_block_by_func(row, contacts_allowed_toggled, page);
+		adw_switch_row_set_active(row, !yes);
+		g_signal_handlers_unblock_by_func(row, contacts_allowed_toggled, page);
+	}
+	update_contacts_summary(page->info, page->summary_row);
+}
+
+static void contacts_page_closed(AdwDialog *dialog, struct contacts_page *page)
+{
+	page->closed = TRUE;
+}
+
+/* when the dialog is gone, also after a late answer from the service */
+static void contacts_page_free(struct contacts_page *page)
+{
+	g_clear_pointer(&page->address_book, g_variant_unref);
+	g_free(page->address_book_error);
+	g_ptr_array_unref(page->picked_rows);
+	g_free(page);
+}
+
+static void contacts_activated(AdwActionRow *row, struct app_info *info)
+{
+	struct contacts_page *page = g_new0(struct contacts_page, 1);
+	page->info = info;
+	page->summary_row = row;
+	page->picked_rows = g_ptr_array_new();
+	page->dialog = adw_dialog_new();
+	adw_dialog_set_title(page->dialog, "Contacts");
+	adw_dialog_set_content_width(page->dialog, 400);
+	adw_dialog_set_content_height(page->dialog, 600);
+	g_signal_connect(page->dialog, "closed", G_CALLBACK(contacts_page_closed), page);
+	g_object_set_data_full(G_OBJECT(page->dialog), "page", page, (GDestroyNotify)contacts_page_free);
+	GtkWidget *view = adw_toolbar_view_new();
+	adw_toolbar_view_add_top_bar(ADW_TOOLBAR_VIEW(view), adw_header_bar_new());
+	GtkWidget *prefs = adw_preferences_page_new();
+
+	GtkWidget *access = adw_preferences_group_new();
+	adw_preferences_group_set_description(ADW_PREFERENCES_GROUP(access),
+	                                      "Contact Scopes: the app sees only the contacts you choose here, never your whole address book, "
+	                                      "and it cannot change them.");
+	GtkWidget *allow = adw_switch_row_new();
+	adw_preferences_row_set_title(ADW_PREFERENCES_ROW(allow), "Allow Contacts");
+	adw_switch_row_set_active(ADW_SWITCH_ROW(allow), stored_answer(info, READ_CONTACTS) == 1);
+	g_signal_connect(allow, "notify::active", G_CALLBACK(contacts_allowed_toggled), page);
+	adw_preferences_group_add(ADW_PREFERENCES_GROUP(access), allow);
+	adw_preferences_page_add(ADW_PREFERENCES_PAGE(prefs), ADW_PREFERENCES_GROUP(access));
+
+	page->picked_group = ADW_PREFERENCES_GROUP(adw_preferences_group_new());
+	adw_preferences_group_set_title(page->picked_group, "Contacts the App Can See");
+	adw_preferences_page_add(ADW_PREFERENCES_PAGE(prefs), page->picked_group);
+	GtkWidget *add_group = adw_preferences_group_new();
+	page->add_row = adw_button_row_new();
+	adw_preferences_row_set_title(ADW_PREFERENCES_ROW(page->add_row), "_Add Contacts");
+	adw_preferences_row_set_use_underline(ADW_PREFERENCES_ROW(page->add_row), TRUE);
+	adw_button_row_set_start_icon_name(ADW_BUTTON_ROW(page->add_row), "list-add-symbolic");
+	gtk_widget_set_sensitive(page->add_row, FALSE);
+	g_signal_connect(page->add_row, "activated", G_CALLBACK(add_contacts_activated), page);
+	adw_preferences_group_add(ADW_PREFERENCES_GROUP(add_group), page->add_row);
+	adw_preferences_page_add(ADW_PREFERENCES_PAGE(prefs), ADW_PREFERENCES_GROUP(add_group));
+
+	page->toasts = ADW_TOAST_OVERLAY(adw_toast_overlay_new());
+	adw_toast_overlay_set_child(page->toasts, prefs);
+	adw_toolbar_view_set_content(ADW_TOOLBAR_VIEW(view), GTK_WIDGET(page->toasts));
+	adw_dialog_set_child(page->dialog, view);
+	fill_picked(page);
+	/* the address book from the permission service, which reads evolution-data-server */
+	g_object_ref(page->dialog); // until loaded
+	g_dbus_connection_call(info->bus, "de.nexumia.atl.Permissions", "/de/nexumia/atl/Permissions", "de.nexumia.atl.Permissions",
+	                       "AddressBook", NULL, G_VARIANT_TYPE("(a(sss))"), G_DBUS_CALL_FLAGS_NONE, 60000, NULL,
+	                       address_book_loaded, page);
+	adw_dialog_present(page->dialog, GTK_WIDGET(info->window));
+}
+
 /* -------- app stores -------- */
 
 static void update_without_asking_toggled(AdwSwitchRow *row, GParamSpec *pspec, struct app_info *info)
@@ -442,6 +821,18 @@ void app_info_show(GtkApplication *app, const char *package, const char *prgname
 		if (requested == 0 || (requested < 0 && answer < 0) ||
 		    (!strcmp(permission_rows[i].permission, "atl.google-services") && answer < 0))
 			continue;
+		if (!strcmp(permission, READ_CONTACTS)) {
+			if (!info->bus)
+				continue;
+			GtkWidget *row = adw_action_row_new();
+			adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row), permission_rows[i].title);
+			update_contacts_summary(info, ADW_ACTION_ROW(row));
+			adw_action_row_add_suffix(ADW_ACTION_ROW(row), gtk_image_new_from_icon_name("go-next-symbolic"));
+			gtk_list_box_row_set_activatable(GTK_LIST_BOX_ROW(row), TRUE);
+			g_signal_connect(row, "activated", G_CALLBACK(contacts_activated), info);
+			adw_preferences_group_add(ADW_PREFERENCES_GROUP(permissions), row);
+			continue;
+		}
 		GtkWidget *row = adw_switch_row_new();
 		adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row), permission_rows[i].title);
 		adw_action_row_set_subtitle(ADW_ACTION_ROW(row), answer < 0 ? "Asked when the app needs it" : NULL);

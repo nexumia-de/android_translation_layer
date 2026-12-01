@@ -67,7 +67,7 @@ date), so a new session knows where to continue.
 | 1 ATL engine as Flatpak | done: CI build on `ubuntu-24.04-arm` (`.github/workflows/engine-flatpak.yml`), published through the release `engine` and phosh-apps to `flatpak.nexumia.de`; signed install from there verified on the phone, Chooser runs on it | #27, #29 | 2026-10-30 |
 | 2 Installer and broker on the host | `--install-flatpak` (#30); installer service `de.nexumia.atl.Installer` (install, uninstall, list, launch; only for APKs requesting `REQUEST_INSTALL_PACKAGES`), `--install-ask --install-flatpak` and `--uninstall-flatpak` pages ([installing apps](installing-apps.md#app-stores-in-their-own-flatpak)); opening an APK file uses the Flatpak path (2026-11-04); updates without asking for the installer of record, allowed per store in App info ([installing apps](installing-apps.md#updates-without-asking), 2026-11-04); open: SDK 31 for stores' installer API, update checks in the background | this branch | 2026-11-04 |
 | 3 ATL inside a per-app Flatpak | vibration through feedbackd (#31); install, uninstall, installed apps and starting other apps go to the installer service; links out (OpenURI) and in (D-Bus activation) checked headless; open: network state from the portal (F-Droid's "No internet"), a real login, sensors, WebView | this branch | 2026-10-30 |
-| 4 Permissions | decision record and mapping (below); owner confirmed background location and boot autostart per app (2026-11-08); next: runtime prompts, App info, Android apps page, the boot autostart entry (not built yet) | this branch | 2026-11-08 |
+| 4 Permissions | decision record and mapping (below); runtime prompts, App info, Android apps page, legacy review, microphone and Bluetooth enforcement built (see [installing apps](installing-apps.md)); Contact Scopes (2026-12-01, [below](#contact-scopes)); open: boot autostart entry, Sensors permission, "X tried to use the network" notification, auto-revoke | this branch | 2026-12-01 |
 | 5 Install integrity | signers verified over the whole APK (v3 with key rotation, v2, v1 of every entry; AOSP's verifier); unsigned, changed and foreign-signed APKs and downgrades refused; open: installer of record, signer changes on the update page, v4 | this branch | 2026-10-30 |
 | 6 Migration and default | not started | - | - |
 
@@ -427,7 +427,7 @@ features and usage pages):
 | Network permission, asked | adopt | install page question, Flatpak override (above) |
 | Sensors permission (accelerometer, compass, ... off unless granted) | adapt | sensors come from iio-sensor-proxy on the system bus; apps get its bus name only after "yes" in an own dialog, next start |
 | Storage Scopes | adapt | apps have no host files at all; what they open goes through the file chooser and documents portals, which is the scoped model by construction |
-| Contact Scopes | adapt | ATL has no contacts provider; once it has one, the app sees only contacts picked through a chooser, never the whole address book |
+| Contact Scopes | adopt (built 2026-12-01) | the app's contacts provider (`ATLContactsProvider`) shows only the contacts picked for it in App info → Contacts, read by the permission service from evolution-data-server on the host; `READ_CONTACTS` looks granted once allowed, none are picked at first, writes are never saved; no groups or per-number picks yet (below) |
 | Sandboxed Google Play, never privileged | adapt | no Play services; Google contact only with `atl.google-services` (above), in the app's own sandbox |
 | Notification when something is denied ("X tried to use the network") | adapt | ATL inside the sandbox posts one notification per app and permission when a denied permission blocks a call (network: a failed connect without network access); tapping it opens App info |
 | Auto-revoke permissions of unused apps | adapt, later | the service knows the last start; after 90 days unused it resets own answers and the network override to "ask"; portal answers stay with GNOME Settings |
@@ -497,6 +497,56 @@ below the app:
   to Phosh's backend; `Background` is `none` (no background portal), and
   there is no microphone portal.
 
+### Contact Scopes
+
+Built 2026-12-01 after GrapheneOS' Contact Scopes (grapheneos.org,
+features and usage, "Contact Scopes"): with Contact Scopes on, the app
+believes it has the Contacts permission, sees no contacts until the user
+adds some, never sees the account a contact is stored in, and cannot
+write.
+
+- **Source**: the owner's address books are in evolution-data-server
+  (local and Nextcloud CardDAV, what GNOME Contacts shows). The
+  permission service (`atl-permission-service`, on the host) reads them
+  with libebook (`src/installer-service/contacts.c`; optional at build
+  time, without it apps see no contacts).
+- **Picks**: permission store table `de.nexumia.atl`, id
+  `atl.contact-scopes`, app = Flatpak app id, value = the picked scope
+  keys (`<address book uid>\t<contact uid>`). App info writes them.
+- **Service**: `ScopedContacts` (version 5) gives the calling app, by
+  its sandbox, only its picked contacts, and only while
+  `READ_CONTACTS` is "yes": id, display name, given and family name,
+  phones and emails with Android's types. Ids are a hash of app id and
+  scope key, so two apps get different ids for the same person; address
+  book uids and photos never leave the host. `AddressBook` lists all
+  contacts for App info's picker and refuses every sandboxed caller.
+- **In the app**: `content://com.android.contacts` is
+  `ATLContactsProvider` in every app Flatpak. It loads the picked
+  contacts into an in-memory SQLite database shaped like
+  ContactsProvider2 (`contacts`, `raw_contacts`, `data`, the
+  `phone_lookup` and `raw_contact_entities` views), so the app's own
+  selections, projections and sort orders work. Uris: contacts (by id,
+  lookup key, filter), raw contacts, data, phones/emails/callables/
+  contactables (with filter and email lookup), phone lookup (last 7 to 9
+  digits); groups, profile, directories and the rest are empty. Columns
+  the tables lack read as NULL. Without `READ_CONTACTS` a query throws
+  `SecurityException`, as on Android. Writes: with `WRITE_CONTACTS`
+  accepted and dropped (insert returns id 0), without it refused.
+- **App info → Contacts**: "Allow Contacts" (`READ_CONTACTS`), the
+  contacts the app can see (remove), **Add Contacts** (search, tick,
+  Add) ([screenshot](screenshots/contact-scopes-2026-12-01.png), fake
+  contacts). Changes apply at the app's next query (its cache is 3 s).
+- **Not yet** (GrapheneOS has them): picking a contact group, or single
+  numbers and addresses of a contact; a full-access mode is left out on
+  purpose.
+- Headless check: `flatpak/contacts-test.sh` (service with a private
+  evolution-data-server and fake contacts); with `ATL_TEST_APK` also
+  an app's queries through ATL from `builddir/` in a fake sandbox, with
+  `ATL_APP_INFO_STEPS` the picker (run inside `tools/headless-shot.sh`).
+  Checked 2026-12-01: 15 service checks, 14 app checks (phones,
+  contacts, data, phone lookup, filter, unknown columns, groups, writes)
+  and picking and removing in App info.
+
 ### Mapping
 
 | Android permission | Enforced by | Asked | Shown and changed in |
@@ -508,7 +558,9 @@ below the app:
 | `RECORD_AUDIO` | ATL's capture check, then the socket: only a pulse server without recording unless the answer is yes (below); playback unaffected | own dialog | App info; next start |
 | Audio playback (no permission) | audio socket by default | - | - |
 | `POST_NOTIFICATIONS` (API 33+) | notification portal | not asked: allowed, as the portal does | GNOME Settings (switch per app) |
-| `READ_CONTACTS`, `READ_CALENDAR`, `READ/SEND_SMS`, `READ_CALL_LOG`, `READ_PHONE_STATE` | not implemented by ATL: data stays empty | own dialog, so the app sees a real answer | App info |
+| `READ_CONTACTS` | Contact Scopes: only the contacts picked in App info, served by the permission service from evolution-data-server (`ScopedContacts`); none at first | own dialog | App info → Contacts (switch and picker), at once |
+| `WRITE_CONTACTS` | own answer; with "yes" writes are accepted and dropped, without it refused (`SecurityException`) | own dialog | - |
+| `READ_CALENDAR`, `READ/SEND_SMS`, `READ_CALL_LOG`, `READ_PHONE_STATE` | not implemented by ATL: data stays empty | own dialog, so the app sees a real answer | App info |
 | `BIND_NOTIFICATION_LISTENER_SERVICE` (special access) | own answer | App info only, like Android's special access | App info |
 | `BLUETOOTH_CONNECT/SCAN` (API 31+), `BLUETOOTH`, `BLUETOOTH_ADMIN` | `--system-talk-name=org.bluez` as user override (`--system-no-talk-name` otherwise; apps without a Bluetooth permission never get it) | the service's dialog when the app first uses Bluetooth (`BluetoothAdapter` without BlueZ asks for `BLUETOOTH_CONNECT`, also for apps with only `BLUETOOTH`) or requests it (API 31+); "Allow" restarts the app once. Not at install: most apps request Bluetooth for a side feature (F-Droid's nearby swap) | App info (one Bluetooth switch); next start |
 | `BODY_SENSORS`, `ACTIVITY_RECOGNITION`; plain sensors (no permission) | iio-sensor-proxy (`--system-talk-name=net.hadess.SensorProxy`) for apps that use sensors | own dialog for the dangerous ones | App info; next start |

@@ -94,6 +94,7 @@ srcs = [
 	'android/appwidget/AppWidgetProvider.java',
 	'android/appwidget/AppWidgetProviderInfo.java',
 	'android/atl/ATLCaptioningSettings.java',
+	'android/atl/ATLContactsProvider.java',
 	'android/atl/ATLGStub.java',
 	'android/atl/ApkSigners.java',
 	'android/atl/ATLKeyboardDialog.java',
