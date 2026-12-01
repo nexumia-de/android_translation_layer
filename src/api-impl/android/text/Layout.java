@@ -272,8 +272,17 @@ public class Layout {
 		return new Directions();
 	}
 
+	/* without the line's trailing spaces and its '\n', as on Android */
 	public int getLineVisibleEnd(int line) {
-		return getLineEnd(line);
+		int start = getLineStart(line);
+		int end = getLineEnd(line);
+		while (end > start) {
+			char c = text.charAt(end - 1);
+			if (c != ' ' && c != '\t' && c != '\n')
+				break;
+			end--;
+		}
+		return end;
 	}
 
 	public boolean getLineContainsTab(int line) { return text.toString().split("\n")[line].contains("\t"); }
