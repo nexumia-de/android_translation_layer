@@ -179,7 +179,10 @@ public class NotificationManager {
 	public void deleteNotificationChannelGroup(String groupId) {
 		synchronized (channels) {
 			channel_groups.remove(groupId);
-			channels.values().removeIf(channel -> groupId.equals(channel.getGroup()));
+			java.util.Iterator<NotificationChannel> it = channels.values().iterator();
+			while (it.hasNext())
+				if (groupId.equals(it.next().getGroup()))
+					it.remove();
 		}
 	}
 
