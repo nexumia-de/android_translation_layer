@@ -52,7 +52,8 @@ final class ATLGStub {
 			return null;
 		try {
 			ATLLoadedApp app = ATLLoadedApp.loadFromPath(apk.getPath(), null,
-			    apk.getPath() + java.io.File.pathSeparator + ATLPaths.gstub_jar.getPath(), false);
+			    apk.getPath() + java.io.File.pathSeparator + ATLPaths.gstub_jar.getPath(), false,
+			    new MapsClassLoader(apk.getPath()));
 			PackageParser.Package pkg = app.pkg;
 			if (pkg.applicationInfo.metaData == null)
 				pkg.applicationInfo.metaData = new android.os.Bundle();
@@ -78,6 +79,46 @@ final class ATLGStub {
 		pkg.mVersionName = VENDING_VERSION;
 		pkg.mVersionCode = VENDING_VERSION_CODE;
 		return new ATLLoadedApp(Resources.getSystem(), pathClassLoader, pkg);
+	}
+
+	/*
+	 * Class loader of the fake GMS package with maps: gstub.jar's classes, and those of the maps
+	 * APK, whose own loader is only made (and its 14 MB of dex compiled into the app's cache) when
+	 * a class is first needed from it, that is when an app opens a map. microG's CreatorImpl
+	 * replaces gstub's stub of the same name.
+	 */
+	private static final class MapsClassLoader extends ClassLoader {
+		private static final String CREATOR = "com.google.android.gms.maps.internal.CreatorImpl";
+		private final String apk;
+		private PathClassLoader maps;
+
+		MapsClassLoader(String apk) {
+			super(ATLGStub.class.getClassLoader());
+			this.apk = apk;
+		}
+
+		private synchronized ClassLoader maps() {
+			if (maps == null)
+				maps = new PathClassLoader(apk, null, ATLGStub.class.getClassLoader());
+			return maps;
+		}
+
+		@Override
+		protected Class<?> findClass(String name) throws ClassNotFoundException {
+			if (!CREATOR.equals(name)) {
+				try {
+					return pathClassLoader.loadClass(name);
+				} catch (ClassNotFoundException e) {
+				}
+			}
+			return maps().loadClass(name);
+		}
+
+		@Override
+		protected java.net.URL findResource(String name) {
+			java.net.URL u = pathClassLoader.getResource(name);
+			return u != null ? u : maps().getResource(name);
+		}
 	}
 
 	/* services gstub.jar answers, by intent action */

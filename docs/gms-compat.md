@@ -206,9 +206,12 @@ gets it:
      29 MB unpacked (14.5 MB dex, 9.9 MB `libmapbox-gl.so`).
    - `ATLGStub` loads the fake `com.google.android.gms` package from that
      APK (`ATLPaths.gms_maps_apk`, override `ATL_GMS_MAPS_APK`): its
-     classes come before `gstub.jar` (only `CreatorImpl` exists in both,
-     microG's wins), its resources and assets (MapLibre's, the style) are
-     the package's, which microG's `MapContext` reads through
+     resources and assets (MapLibre's, the style) are the package's; its
+     classes come through a class loader that asks `gstub.jar` first and
+     makes the APK's own loader only when a class is missing there (only
+     `CreatorImpl` exists in both, microG's wins). So the 14 MB of dex
+     are compiled into an app's cache (about 55 MB oat) only when the app
+     first opens a map, not at every start of an app with the GMS stub. The resources and assets are which microG's `MapContext` reads through
      `createPackageContext`. microG's `MultiArchLoader` extracts
      `libmapbox-gl.so` from the APK into the app's cache. Without the
      APK (local builds that skipped `build.sh`) GMS is `gstub.jar` alone,
