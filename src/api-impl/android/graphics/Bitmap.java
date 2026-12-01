@@ -68,6 +68,34 @@ public final class Bitmap implements Parcelable {
 		this.stride = (stride + 3) & ~3; // 4-byte alignment
 	}
 
+	/* Both ends of a Parcel are in this process in ATL: a Bitmap travels as a reference, like a
+	 * binder (Google Maps' BitmapDescriptorFactory.fromBitmap sends one to gstub's map). */
+	private static final class ParcelRef extends android.os.Binder {
+		private final Bitmap bitmap;
+
+		ParcelRef(Bitmap bitmap) {
+			this.bitmap = bitmap;
+		}
+	}
+
+	@Override
+	public void writeToParcel(android.os.Parcel dest, int flags) {
+		dest.writeStrongBinder(new ParcelRef(this));
+	}
+
+	public static final Parcelable.Creator<Bitmap> CREATOR = new Parcelable.Creator<Bitmap>() {
+		@Override
+		public Bitmap createFromParcel(android.os.Parcel source) {
+			android.os.IBinder b = source.readStrongBinder();
+			return b instanceof ParcelRef ? ((ParcelRef)b).bitmap : null;
+		}
+
+		@Override
+		public Bitmap[] newArray(int size) {
+			return new Bitmap[size];
+		}
+	};
+
 	public static Bitmap createBitmap(int width, int height, Config config) {
 		return new Bitmap(width, height, config);
 	}
