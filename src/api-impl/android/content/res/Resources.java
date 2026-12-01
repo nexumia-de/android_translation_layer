@@ -224,7 +224,9 @@ public class Resources {
 			mCompatibilityInfo = compatInfo;
 		}
 		mToken = new WeakReference<IBinder>(token);
-		updateConfiguration(config, metrics);
+		/* not the overridable updateConfiguration: Android's constructor only updates its ResourcesImpl,
+		 * and subclasses (Instagram's) are not initialized yet */
+		updateConfigurationImpl(config, metrics, null);
 		sAllResources.add(this);
 		//        assets.ensureStringBlocks();
 	}
@@ -1763,6 +1765,11 @@ public class Resources {
 	 */
 	public void updateConfiguration(Configuration config,
 	                                DisplayMetrics metrics, CompatibilityInfo compat) {
+		updateConfigurationImpl(config, metrics, compat);
+	}
+
+	private void updateConfigurationImpl(Configuration config,
+	                                     DisplayMetrics metrics, CompatibilityInfo compat) {
 		synchronized (mAccessLock) {
 			if (DEBUG_CONFIG) {
 				Slog.i(TAG, "**** Updating config of " + this + ": old config is " + mConfiguration + " old compat is " + mCompatibilityInfo);
