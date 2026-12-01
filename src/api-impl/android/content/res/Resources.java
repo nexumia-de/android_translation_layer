@@ -144,6 +144,10 @@ public class Resources {
 	private CompatibilityInfo mCompatibilityInfo = CompatibilityInfo.DEFAULT_COMPATIBILITY_INFO;
 	private WeakReference<IBinder> mToken;
 
+	/* the class loader for classes named in resources (custom views); apps set it by reflection
+	 * (Instagram's IgResources), as on Android */
+	private ClassLoader mClassLoader = ClassLoader.getSystemClassLoader();
+
 	static {
 		sPreloadedDrawables = new LongSparseArray[2];
 		sPreloadedDrawables[0] = new LongSparseArray<Drawable.ConstantState>();
@@ -216,6 +220,11 @@ public class Resources {
 	 * @param token The Activity token for determining stack affiliation. Usually null.
 	 * @hide
 	 */
+	/** @hide */
+	public ClassLoader getClassLoader() {
+		return mClassLoader;
+	}
+
 	public Resources(AssetManager assets, DisplayMetrics metrics, Configuration config,
 	                 CompatibilityInfo compatInfo, IBinder token) {
 		mAssets = assets;
