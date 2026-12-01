@@ -10,6 +10,8 @@ public final class ATLToggles {
 	    "com.fairtiq.android",
 	    /* People and Liked You need the location, which it gets only through fused location (2026-11-26) */
 	    "com.bumble.app",
+	    /* its Packstation and branch finder map is Google Maps, which gstub draws with OpenStreetMap (2026-12-01) */
+	    "de.dhl.paket",
 	}));
 
 	/** ATL's permission for an app to contact Google's servers (FCM push and the like). */

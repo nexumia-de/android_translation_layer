@@ -31,8 +31,47 @@ env:
   ARCH: aarch64
 
 jobs:
+  # microG's Google Maps implementation on MapLibre, built from a pinned
+  # microG commit into an APK that the engine ships for the fake GMS package
+  # (flatpak/gms-maps, docs/gms-compat.md). Needs the Android SDK of the x64
+  # runner; rebuilt only when flatpak/gms-maps changes.
+  gms-maps:
+    name: microG Maps APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Restore APK
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: flatpak/gms-maps/out
+          key: gms-maps-${{ hashFiles('flatpak/gms-maps/**') }}
+
+      - name: Build
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          export JAVA_HOME=$JAVA_HOME_17_X64
+          flatpak/gms-maps/build.sh flatpak/gms-maps/out
+
+      - name: Save APK
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: flatpak/gms-maps/out
+          key: gms-maps-${{ hashFiles('flatpak/gms-maps/**') }}
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gms-maps
+          path: flatpak/gms-maps/out
+          retention-days: 14
+          if-no-files-found: error
+
   build:
     name: Build (aarch64)
+    needs: gms-maps
     runs-on: ubuntu-24.04-arm
     # The first build without cache compiles art_standalone; later builds
     # reuse every unchanged module from the cache.
@@ -59,6 +98,11 @@ jobs:
           path: .flatpak-builder
           key: engine-${{ env.ARCH }}-${{ github.run_id }}
           restore-keys: engine-${{ env.ARCH }}-
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: gms-maps
+          path: flatpak/gms-maps/out
 
       - name: Build
         run: |

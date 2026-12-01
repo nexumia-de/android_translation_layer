@@ -111,11 +111,21 @@ public final class ATLLoadedApp {
 
 	@NonNull
 	public static ATLLoadedApp loadFromPath(String mainApk, String nativePath, String classLoaderPath) throws IOException {
-		if (ATLToggles.ATL_GHAX) {
+		return loadFromPath(mainApk, nativePath, classLoaderPath, true);
+	}
+
+	/** ghax: put ghax.jar first, for app code (not for the fake GMS package's own libraries) */
+	public static ATLLoadedApp loadFromPath(String mainApk, String nativePath, String classLoaderPath, boolean ghax) throws IOException {
+		return loadFromPath(mainApk, nativePath, classLoaderPath, ghax, null);
+	}
+
+	/** classLoader: use this one instead of a PathClassLoader over classLoaderPath (which only gives the assets then) */
+	public static ATLLoadedApp loadFromPath(String mainApk, String nativePath, String classLoaderPath, boolean ghax, ClassLoader classLoaderOverride) throws IOException {
+		if (ghax && ATLToggles.ATL_GHAX) {
 			// Always load ghax.jar as the first element to override application library classes
 			classLoaderPath = ATLPaths.ghax_jar.getPath() + File.pathSeparator + classLoaderPath;
 		}
-		BaseDexClassLoader classLoader = new PathClassLoader(
+		ClassLoader classLoader = classLoaderOverride != null ? classLoaderOverride : new PathClassLoader(
 		    classLoaderPath, nativePath, ATLLoadedApp.class.getClassLoader());
 		String assetPath = classLoaderPath + ":" + System.getProperty("java.class.path");
 		AssetManager assetManager = new AssetManager(assetPath);
