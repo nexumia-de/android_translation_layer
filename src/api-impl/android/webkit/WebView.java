@@ -417,4 +417,9 @@ public class WebView extends ViewGroup {
 	private native void native_goBackOrForward(long widget, int steps);
 	private native void native_reload(long widget);
 	private native String native_getUrl(long widget);
+
+	@Deprecated
+	public interface PictureListener {
+		void onNewPicture(WebView view, android.graphics.Picture picture);
+	}
 }

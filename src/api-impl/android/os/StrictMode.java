@@ -142,4 +142,7 @@ public final class StrictMode {
 			LAX = (new Builder()).build();
 		}
 	}
+
+	public interface OnVmViolationListener {
+	}
 }

@@ -40,4 +40,10 @@ public class KeyguardManager {
 		public void disableKeyguard() {}
 		public void reenableKeyguard() {}
 	}
+
+	public static abstract class KeyguardDismissCallback {
+		public void onDismissError() {}
+		public void onDismissSucceeded() {}
+		public void onDismissCancelled() {}
+	}
 }

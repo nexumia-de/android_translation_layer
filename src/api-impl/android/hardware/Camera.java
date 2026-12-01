@@ -19,4 +19,16 @@ public class Camera {
 	}
 
 	public void setErrorCallback(ErrorCallback callback) {}
+
+	public interface PictureCallback {
+		void onPictureTaken(byte[] data, Camera camera);
+	}
+
+	public interface ShutterCallback {
+		void onShutter();
+	}
+
+	public interface OnZoomChangeListener {
+		void onZoomChange(int zoomValue, boolean stopped, Camera camera);
+	}
 }

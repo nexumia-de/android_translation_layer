@@ -92,4 +92,13 @@ public class TelephonyManager {
 	public String getDeviceId() {
 		return "";
 	}
+
+	public static abstract class CellInfoCallback {
+		public static final int ERROR_TIMEOUT = 1;
+		public static final int ERROR_MODEM_ERROR = 2;
+
+		public abstract void onCellInfo(java.util.List<CellInfo> cellInfo);
+
+		public void onError(int errorCode, Throwable detail) {}
+	}
 }

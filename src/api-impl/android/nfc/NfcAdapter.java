@@ -12,4 +12,7 @@ public class NfcAdapter {
 	public static NfcAdapter getDefaultAdapter(Context context) {
 		return null;
 	}
+
+	public interface ReaderCallback {
+	}
 }

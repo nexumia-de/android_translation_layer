@@ -38,4 +38,8 @@ public class AccessibilityManager {
 	public boolean removeTouchExplorationStateChangeListener(TouchExplorationStateChangeListener listener) {
 		return false;
 	}
+
+	public interface AccessibilityServicesStateChangeListener {
+		void onAccessibilityServicesStateChanged(AccessibilityManager manager);
+	}
 }

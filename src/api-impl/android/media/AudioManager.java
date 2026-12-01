@@ -173,4 +173,20 @@ public class AudioManager {
 	public void playSoundEffect(int effectType) {}
 
 	public void playSoundEffect(int effectType, float volume) {}
+
+	public static abstract class AudioPlaybackCallback {
+		public void onPlaybackConfigChanged(java.util.List configs) {}
+	}
+
+	public static abstract class AudioRecordingCallback {
+		public void onRecordingConfigChanged(java.util.List configs) {}
+	}
+
+	public interface OnCommunicationDeviceChangedListener {
+		void onCommunicationDeviceChanged(AudioDeviceInfo device);
+	}
+
+	public interface OnModeChangedListener {
+		void onModeChanged(int mode);
+	}
 }

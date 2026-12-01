@@ -3609,4 +3609,8 @@ public class View implements Drawable.Callback {
 	public boolean onHoverEvent(MotionEvent event) {
 		return false;
 	}
+
+	/** @hide */
+	public interface CalledFromWrongThreadListener {
+	}
 }

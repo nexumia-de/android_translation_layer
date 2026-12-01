@@ -131,4 +131,8 @@ public class ConnectivityManager {
 	public ProxyInfo getDefaultProxy() { return null; }
 
 	public LinkProperties getLinkProperties(Network network) { return null; }
+
+	public interface OnNetworkActiveListener {
+		void onNetworkActive();
+	}
 }

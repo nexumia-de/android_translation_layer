@@ -404,4 +404,8 @@ public class Layout {
 	protected native int native_get_offset_for_horizontal(long layout, int line, float x);
 	protected static native float native_get_desired_width(long layout);
 	protected static native void native_free(long layout);
+
+	public interface TextInclusionStrategy {
+		boolean isSegmentInside(android.graphics.RectF segmentBounds, android.graphics.RectF area);
+	}
 }
