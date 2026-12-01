@@ -13,6 +13,42 @@ public class Fragment {
 	View view;
 	int containerViewId;
 
+	/* how far the fragment's lifecycle went; it follows its activity's (Activity.fragmentState) */
+	static final int STATE_NONE = 0;
+	static final int STATE_CREATED = 1;          // onAttach, onCreate, onCreateView, onViewCreated
+	static final int STATE_ACTIVITY_CREATED = 2; // onActivityCreated
+	static final int STATE_STARTED = 3;
+	static final int STATE_RESUMED = 4;
+	int atlState = STATE_NONE;
+
+	/* up or down to the given state, one callback per step, as Android's FragmentManager */
+	void atlMoveToState(int target) {
+		while (atlState < target) {
+			switch (atlState) {
+				case STATE_NONE:
+					onCreate(null);
+					break;
+				case STATE_CREATED:
+					onActivityCreated(null);
+					break;
+				case STATE_ACTIVITY_CREATED:
+					onStart();
+					break;
+				case STATE_STARTED:
+					onResume();
+					break;
+			}
+			atlState++;
+		}
+		while (atlState > target && atlState > STATE_ACTIVITY_CREATED) {
+			if (atlState == STATE_RESUMED)
+				onPause();
+			else
+				onStop();
+			atlState--;
+		}
+	}
+
 	public static Fragment instantiate(Context context, String fname, Bundle args) {
 		try {
 			Class<? extends Fragment> clazz = context.get_atl_loaded_app().loadClass(fname).asSubclass(Fragment.class);

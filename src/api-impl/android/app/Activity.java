@@ -62,6 +62,8 @@ public class Activity extends ContextThemeWrapper implements Window.Callback, Ke
 	private boolean paused = false;
 	private CharSequence title = null;
 	List<Fragment> fragments = new ArrayList<>();
+	/* the state the activity's fragments are moved to (Fragment.STATE_*) */
+	int fragmentState = Fragment.STATE_CREATED;
 	boolean destroyed = false;
 	private boolean finishing = false;
 	private final ArrayList<Application.ActivityLifecycleCallbacks> activityLifecycleCallbacks = new ArrayList<>();
@@ -191,11 +193,18 @@ public class Activity extends ContextThemeWrapper implements Window.Callback, Ke
 
 	public final void setVolumeControlStream(int streamType) {}
 
+	void moveFragmentsToState(int state) {
+		fragmentState = state;
+		for (Fragment fragment : new ArrayList<>(fragments)) {
+			fragment.atlMoveToState(state);
+		}
+	}
+
 	protected void onCreate(Bundle savedInstanceState) {
 		Slog.i(TAG, "- onCreate - yay!");
 
-		for (Fragment fragment : fragments) {
-			fragment.onCreate(savedInstanceState);
+		for (Fragment fragment : new ArrayList<>(fragments)) {
+			fragment.atlMoveToState(Fragment.STATE_CREATED);
 		}
 
 		dispatchActivityLifecycleEvent(Application.ACTIVITY_CREATED, savedInstanceState);
@@ -213,9 +222,7 @@ public class Activity extends ContextThemeWrapper implements Window.Callback, Ke
 		Slog.i(TAG, "- onStart - yay!");
 		window.setTitle(title);
 
-		for (Fragment fragment : fragments) {
-			fragment.onStart();
-		}
+		moveFragmentsToState(Fragment.STATE_STARTED);
 
 		dispatchActivityLifecycleEvent(Application.ACTIVITY_STARTED, null);
 
@@ -231,9 +238,7 @@ public class Activity extends ContextThemeWrapper implements Window.Callback, Ke
 	protected void onResume() {
 		Slog.i(TAG, "- onResume - yay!");
 
-		for (Fragment fragment : fragments) {
-			fragment.onResume();
-		}
+		moveFragmentsToState(Fragment.STATE_RESUMED);
 
 		dispatchActivityLifecycleEvent(Application.ACTIVITY_RESUMED, null);
 
@@ -249,9 +254,7 @@ public class Activity extends ContextThemeWrapper implements Window.Callback, Ke
 	protected void onPause() {
 		Slog.i(TAG, "- onPause - yay!");
 
-		for (Fragment fragment : fragments) {
-			fragment.onPause();
-		}
+		moveFragmentsToState(Fragment.STATE_STARTED);
 
 		dispatchActivityLifecycleEvent(Application.ACTIVITY_PAUSED, null);
 
@@ -262,9 +265,7 @@ public class Activity extends ContextThemeWrapper implements Window.Callback, Ke
 	protected void onStop() {
 		Slog.i(TAG, "- onStop - yay!");
 
-		for (Fragment fragment : fragments) {
-			fragment.onStop();
-		}
+		moveFragmentsToState(Fragment.STATE_ACTIVITY_CREATED);
 
 		dispatchActivityLifecycleEvent(Application.ACTIVITY_STOPPED, null);
 
@@ -879,6 +880,8 @@ public class Activity extends ContextThemeWrapper implements Window.Callback, Ke
 		} finally {
 			creating = false;
 		}
+		/* Android's performCreate: fragments get onActivityCreated after the activity's onCreate */
+		moveFragmentsToState(Fragment.STATE_ACTIVITY_CREATED);
 		dispatchActivityLifecycleEvent(Application.ACTIVITY_POST_CREATED, savedInstanceState);
 	}
 
