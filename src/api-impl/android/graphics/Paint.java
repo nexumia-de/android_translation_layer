@@ -27,6 +27,9 @@ public class Paint {
 	/* Android's stroke width 0 (a hairline, and the default) is stored natively as 1, which GSK
 	 * accepts; getStrokeWidth must still return 0, or MaterialShapeDrawable draws a black outline */
 	private boolean hairline = true;
+	/* drawn by Layout from the paints of a text's spans (Compose's TextDecorationSpan) */
+	private boolean underline_text;
+	private boolean strike_thru_text;
 
 	public Paint() {
 		paint = native_create();
@@ -42,6 +45,8 @@ public class Paint {
 		typeface = paint.typeface;
 		color_filter = paint.color_filter;
 		hairline = paint.hairline;
+		underline_text = paint.underline_text;
+		strike_thru_text = paint.strike_thru_text;
 	}
 
 	public void setColor(int color) {
@@ -134,6 +139,8 @@ public class Paint {
 	public void setFlags(int flags) {
 		if ((flags & ANTI_ALIAS_FLAG) != 0)
 			setAntiAlias(true);
+		underline_text = (flags & UNDERLINE_TEXT_FLAG) != 0;
+		strike_thru_text = (flags & STRIKE_THRU_TEXT_FLAG) != 0;
 	}
 
 	public void setStyle(Style style) {
@@ -231,7 +238,17 @@ public class Paint {
 		}
 	}
 
-	public /*native*/ int getFlags() { return 0; }
+	public int getFlags() {
+		return (underline_text ? UNDERLINE_TEXT_FLAG : 0) | (strike_thru_text ? STRIKE_THRU_TEXT_FLAG : 0);
+	}
+
+	public boolean isUnderlineText() {
+		return underline_text;
+	}
+
+	public boolean isStrikeThruText() {
+		return strike_thru_text;
+	}
 
 	public /*native*/ int getHinting() { return 0; }
 	public /*native*/ void setHinting(int mode) {}
@@ -243,8 +260,12 @@ public class Paint {
 
 	public /*native*/ void setLinearText(boolean linearText) {}
 	public /*native*/ void setSubpixelText(boolean subpixelText) {}
-	public /*native*/ void setUnderlineText(boolean underlineText) {}
-	public /*native*/ void setStrikeThruText(boolean strikeThruText) {}
+	public void setUnderlineText(boolean underlineText) {
+		underline_text = underlineText;
+	}
+	public void setStrikeThruText(boolean strikeThruText) {
+		strike_thru_text = strikeThruText;
+	}
 	public /*native*/ void setFakeBoldText(boolean fakeBoldText) {}
 
 	public float getStrokeWidth() {
@@ -411,6 +432,8 @@ public class Paint {
 		typeface = paint.typeface;
 		color_filter = paint.color_filter;
 		hairline = paint.hairline;
+		underline_text = paint.underline_text;
+		strike_thru_text = paint.strike_thru_text;
 	}
 
 	public boolean isFilterBitmap() { return false; }

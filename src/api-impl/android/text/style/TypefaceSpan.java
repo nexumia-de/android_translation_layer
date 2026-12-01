@@ -1,5 +1,9 @@
 package android.text.style;
 
+import android.graphics.Typeface;
+
+import android.text.TextPaint;
+
 public class TypefaceSpan extends MetricAffectingSpan {
 	private String family;
 
@@ -9,5 +13,22 @@ public class TypefaceSpan extends MetricAffectingSpan {
 
 	public String getFamily() {
 		return family;
+	}
+
+	@Override
+	public void updateDrawState(TextPaint tp) {
+		apply(tp);
+	}
+
+	@Override
+	public void updateMeasureState(TextPaint tp) {
+		apply(tp);
+	}
+
+	private void apply(TextPaint tp) {
+		if (family == null)
+			return;
+		Typeface old = tp.getTypeface();
+		tp.setTypeface(Typeface.create(family, old != null ? old.getStyle() : 0));
 	}
 }

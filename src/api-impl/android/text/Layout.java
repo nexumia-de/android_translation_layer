@@ -4,6 +4,7 @@ import android.atl.GskCanvas;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.text.style.CharacterStyle;
 import android.text.style.ReplacementSpan;
 
 public class Layout {
@@ -38,6 +39,8 @@ public class Layout {
 		this.spacing_mult = spacingMult;
 		this.spacing_add = spacingAdd;
 		layout = native_constructor(str, paint.paint, width);
+		if (text instanceof Spanned)
+			applyCharacterStyles((Spanned)text, paint);
 		if (text instanceof Spanned) {
 			/* the text of a ReplacementSpan takes the room the span asks for, e.g. the
 			 * placeholder of an icon that Compose draws inside a text */
@@ -53,6 +56,45 @@ public class Layout {
 			}
 		}
 		setAlignment(align);
+	}
+
+	/* Colors, underlines, bold, italic, other fonts and sizes of the text's spans, taken
+	 * from what each span does to a copy of the paint (as Android draws them), so spans
+	 * of apps and of Compose (TypefaceSpan, TextDecorationSpan, ...) work alike. Without
+	 * this, links and markdown in Compose texts were plain text. */
+	/* one per thread: Paint has no finalizer that frees its native part */
+	private static final ThreadLocal<TextPaint> SPAN_PAINT = new ThreadLocal<TextPaint>() {
+		@Override
+		protected TextPaint initialValue() {
+			return new TextPaint();
+		}
+	};
+
+	private void applyCharacterStyles(Spanned spanned, TextPaint paint) {
+		CharacterStyle[] spans = spanned.getSpans(0, spanned.length(), CharacterStyle.class);
+		if (spans == null || spans.length == 0)
+			return;
+		TextPaint span_paint = SPAN_PAINT.get();
+		for (CharacterStyle span : spans) {
+			if (span instanceof ReplacementSpan)
+				continue;
+			int start = spanned.getSpanStart(span);
+			int end = spanned.getSpanEnd(span);
+			if (start < 0 || end <= start)
+				continue;
+			span_paint.set((android.graphics.Paint)paint);
+			span_paint.bgColor = 0;
+			span_paint.linkColor = paint.linkColor;
+			span_paint.density = paint.density;
+			try {
+				span.updateDrawState(span_paint);
+			} catch (RuntimeException e) {
+				continue;
+			}
+			native_apply_style(layout, start, end, paint.paint, span_paint.paint, span_paint.bgColor,
+			                   span_paint.isUnderlineText() && !paint.isUnderlineText(),
+			                   span_paint.isStrikeThruText() && !paint.isStrikeThruText());
+		}
 	}
 
 	void setAlignment(Alignment align) {
@@ -233,9 +275,45 @@ public class Layout {
 		return spacing_add;
 	}
 
+	/* One rectangle per line the range covers. Compose takes a link's touch area
+	 * (TextLinkScope) and the selection highlight from this path; while it stayed
+	 * empty, links in Compose texts could not be tapped. */
 	public void getSelectionPath(int start, int end, Path path) {
-		if (start != end && getLineDirections(0) == null)
-			throw new NullPointerException();
+		path.reset();
+		if (start == end)
+			return;
+		if (start > end) {
+			int tmp = start;
+			start = end;
+			end = tmp;
+		}
+		int length = text.length();
+		start = Math.max(0, Math.min(start, length));
+		end = Math.max(0, Math.min(end, length));
+		if (start == end)
+			return;
+		int lineCount = getLineCount();
+		int firstLine = getLineForOffset(start);
+		int lastLine = getLineForOffset(end);
+		for (int line = firstLine; line <= lastLine && line < lineCount; line++) {
+			int lineStart = getLineStart(line);
+			int lineEnd = getLineEnd(line);
+			int s = Math.max(start, lineStart);
+			int e = Math.min(end, lineEnd);
+			if (s >= e)
+				continue;
+			float left = getPrimaryHorizontal(s);
+			/* an offset at the line's end is the next line's start, so take the line's right edge */
+			float right = (e == lineEnd && line < lineCount - 1) ? getLineRight(line) : getPrimaryHorizontal(e);
+			if (right < left) {
+				float tmp = left;
+				left = right;
+				right = tmp;
+			}
+			if (right == left)
+				continue;
+			path.addRect(left, getLineTop(line), right, getLineBottom(line), Path.Direction.CW);
+		}
 	}
 
 	public int getParagraphRight(int line) {
@@ -272,8 +350,17 @@ public class Layout {
 		return new Directions();
 	}
 
+	/* without the line's trailing spaces and its '\n', as on Android */
 	public int getLineVisibleEnd(int line) {
-		return getLineEnd(line);
+		int start = getLineStart(line);
+		int end = getLineEnd(line);
+		while (end > start) {
+			char c = text.charAt(end - 1);
+			if (c != ' ' && c != '\t' && c != '\n')
+				break;
+			end--;
+		}
+		return end;
 	}
 
 	public boolean getLineContainsTab(int line) { return text.toString().split("\n")[line].contains("\t"); }
@@ -301,6 +388,7 @@ public class Layout {
 	protected native int native_get_line_left(long layout, int line);
 	protected native int native_get_line_right(long layout, int line);
 	protected native float native_get_line_width(long layout, int line);
+	protected native void native_apply_style(long layout, int start, int end, long base_paint, long span_paint, int bg_color, boolean underline, boolean strike_thru);
 	protected native void native_set_replacement(long layout, int start, int end, int width, int ascent, int descent);
 	protected native int native_get_line_baseline(long layout, int line);
 	protected native int native_get_line_ascent(long layout, int line);
