@@ -231,6 +231,14 @@ extern "C" {
 #define android_widget_EditText_PFLAG_HOVERED 268435456L
 #undef android_widget_EditText_PFLAG_ACTIVATED
 #define android_widget_EditText_PFLAG_ACTIVATED 1073741824L
+#undef android_widget_EditText_IMPORTANT_FOR_ACCESSIBILITY_AUTO
+#define android_widget_EditText_IMPORTANT_FOR_ACCESSIBILITY_AUTO 0L
+#undef android_widget_EditText_IMPORTANT_FOR_ACCESSIBILITY_YES
+#define android_widget_EditText_IMPORTANT_FOR_ACCESSIBILITY_YES 1L
+#undef android_widget_EditText_IMPORTANT_FOR_ACCESSIBILITY_NO
+#define android_widget_EditText_IMPORTANT_FOR_ACCESSIBILITY_NO 2L
+#undef android_widget_EditText_IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+#define android_widget_EditText_IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS 4L
 /*
  * Class:     android_widget_EditText
  * Method:    native_constructor

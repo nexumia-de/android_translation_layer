@@ -231,6 +231,14 @@ extern "C" {
 #define android_widget_ProgressBar_PFLAG_HOVERED 268435456L
 #undef android_widget_ProgressBar_PFLAG_ACTIVATED
 #define android_widget_ProgressBar_PFLAG_ACTIVATED 1073741824L
+#undef android_widget_ProgressBar_IMPORTANT_FOR_ACCESSIBILITY_AUTO
+#define android_widget_ProgressBar_IMPORTANT_FOR_ACCESSIBILITY_AUTO 0L
+#undef android_widget_ProgressBar_IMPORTANT_FOR_ACCESSIBILITY_YES
+#define android_widget_ProgressBar_IMPORTANT_FOR_ACCESSIBILITY_YES 1L
+#undef android_widget_ProgressBar_IMPORTANT_FOR_ACCESSIBILITY_NO
+#define android_widget_ProgressBar_IMPORTANT_FOR_ACCESSIBILITY_NO 2L
+#undef android_widget_ProgressBar_IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+#define android_widget_ProgressBar_IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS 4L
 /*
  * Class:     android_widget_ProgressBar
  * Method:    native_constructor
@@ -246,6 +254,14 @@ JNIEXPORT jlong JNICALL Java_android_widget_ProgressBar_native_1constructor
  */
 JNIEXPORT void JNICALL Java_android_widget_ProgressBar_native_1setProgress
   (JNIEnv *, jobject, jlong, jfloat);
+
+/*
+ * Class:     android_widget_ProgressBar
+ * Method:    native_hideGtk
+ * Signature: (J)V
+ */
+JNIEXPORT void JNICALL Java_android_widget_ProgressBar_native_1hideGtk
+  (JNIEnv *, jobject, jlong);
 
 /*
  * Class:     android_widget_ProgressBar

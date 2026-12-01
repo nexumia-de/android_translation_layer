@@ -9,6 +9,12 @@ extern "C" {
 #endif
 #undef android_media_MediaCodec_BUFFER_FLAG_END_OF_STREAM
 #define android_media_MediaCodec_BUFFER_FLAG_END_OF_STREAM 4L
+#undef android_media_MediaCodec_CRYPTO_MODE_UNENCRYPTED
+#define android_media_MediaCodec_CRYPTO_MODE_UNENCRYPTED 0L
+#undef android_media_MediaCodec_CRYPTO_MODE_AES_CTR
+#define android_media_MediaCodec_CRYPTO_MODE_AES_CTR 1L
+#undef android_media_MediaCodec_CRYPTO_MODE_AES_CBC
+#define android_media_MediaCodec_CRYPTO_MODE_AES_CBC 2L
 /*
  * Class:     android_media_MediaCodec
  * Method:    native_constructor

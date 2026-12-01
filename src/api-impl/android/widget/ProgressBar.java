@@ -14,6 +14,7 @@ public class ProgressBar extends View {
 	protected int max = 100;
 	protected int progress = 0;
 	private boolean indeterminate = false;
+	private boolean draws_itself = false;
 	private Drawable indeterminateDrawable;
 	private Drawable progressDrawable = new Drawable();
 
@@ -28,6 +29,13 @@ public class ProgressBar extends View {
 		indeterminate = a.getBoolean(com.android.internal.R.styleable.ProgressBar_indeterminate, false)
 		             || a.getBoolean(com.android.internal.R.styleable.ProgressBar_indeterminateOnly, false);
 		native_setIndeterminate(indeterminate);
+		/* a subclass that draws itself (Material's progress indicators, CoMaps' route progress)
+		 * drew under GTK's progress bar or spinner */
+		/* SeekBar is a GtkScale of its own */
+		if (!(this instanceof AbsSeekBar) && drawsItself()) {
+			draws_itself = true;
+			native_hideGtk(widget);
+		}
 		/* FIXME hack: NewPipe expects this to not be null, but for some reason it is */
 		if (indeterminateDrawable == null)
 			indeterminateDrawable = new Drawable() {
@@ -58,7 +66,38 @@ public class ProgressBar extends View {
 
 	public void setIndeterminate(boolean indeterminate) {
 		native_setIndeterminate(indeterminate);
-		indeterminate = true;
+		this.indeterminate = indeterminate;
+	}
+
+	private boolean drawsItself() {
+		for (Class<?> c = getClass(); c != ProgressBar.class; c = c.getSuperclass()) {
+			try {
+				c.getDeclaredMethod("onDraw", Canvas.class);
+				return true;
+			} catch (NoSuchMethodException e) {
+			}
+		}
+		return false;
+	}
+	private native void native_hideGtk(long widget);
+
+	/* as ProgressBar.onMeasure in AOSP for a subclass that draws itself: the drawable's size */
+	@Override
+	protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+		if (!draws_itself) {
+			super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+			return;
+		}
+		Drawable d = indeterminate ? indeterminateDrawable : progressDrawable;
+		int dw = 0;
+		int dh = 0;
+		if (d != null) {
+			dw = Math.max(0, d.getIntrinsicWidth());
+			dh = Math.max(0, d.getIntrinsicHeight());
+		}
+		dw = Math.max(dw, getSuggestedMinimumWidth()) + getPaddingLeft() + getPaddingRight();
+		dh = Math.max(dh, getSuggestedMinimumHeight()) + getPaddingTop() + getPaddingBottom();
+		setMeasuredDimension(resolveSizeAndState(dw, widthMeasureSpec, 0), resolveSizeAndState(dh, heightMeasureSpec, 0));
 	}
 
 	public Drawable getProgressDrawable() {

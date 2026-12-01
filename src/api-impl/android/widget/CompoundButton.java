@@ -93,9 +93,24 @@ public abstract class CompoundButton extends Button implements Checkable {
 		setChecked(!isChecked());
 	}
 
-	// following methods are overridden to prevent calling incompatible methods from superclasses
+	/* as on Android: a click toggles, then calls the click listener (CoMaps picks its travel
+	 * mode in the click listener of radio buttons). A click on the GTK widget toggles in GTK and
+	 * then calls onGtkClick */
 	@Override
-	public void setOnClickListener(final OnClickListener l) {}
+	public boolean performClick() {
+		toggle();
+		return super.performClick();
+	}
+
+	@Export
+	public void onGtkClick() {
+		callOnClick();
+	}
+
+	@Override
+	protected native void nativeSetOnClickListener(long widget);
+
+	// following methods are overridden to prevent calling incompatible methods from superclasses
 	@Override
 	public void setTextColor(int color) {}
 	@Override
