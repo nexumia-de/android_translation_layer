@@ -7,8 +7,10 @@ import android.content.Intent;
 import android.os.Handler;
 import android.os.Looper;
 import android.service.notification.StatusBarNotification;
-import java.util.Collections;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 public class NotificationManager {
 
@@ -102,11 +104,19 @@ public class NotificationManager {
 		cancel(null, id);
 	}
 
+	/* the app's channels and groups, kept for the process like Android keeps them for the app */
+	private static final Map<String, NotificationChannel> channels = new LinkedHashMap<>();
+	private static final Map<String, NotificationChannelGroup> channel_groups = new LinkedHashMap<>();
+
 	public void createNotificationChannel(NotificationChannel channel) {
-		if (channel != null && channel.getId() != null)
+		if (channel != null && channel.getId() != null) {
 			synchronized (channel_importance) {
 				channel_importance.put(channel.getId(), channel.getImportance());
 			}
+			synchronized (channels) {
+				channels.put(channel.getId(), channel);
+			}
+		}
 	}
 
 	protected native long nativeInitBuilder();
@@ -116,32 +126,81 @@ public class NotificationManager {
 	protected native void nativeCancel(int id);
 	protected native void nativeCancelMPRIS();
 
-	public void createNotificationChannelGroup(NotificationChannelGroup v) {}
+	public void createNotificationChannelGroup(NotificationChannelGroup group) {
+		if (group != null && group.getId() != null)
+			synchronized (channels) {
+				channel_groups.put(group.getId(), group);
+			}
+	}
+
+	public NotificationChannelGroup getNotificationChannelGroup(String groupId) {
+		synchronized (channels) {
+			NotificationChannelGroup group = channel_groups.get(groupId);
+			if (group == null)
+				return null;
+			group.channels.clear();
+			for (NotificationChannel channel : channels.values())
+				if (groupId.equals(channel.getGroup()))
+					group.channels.add(channel);
+			return group;
+		}
+	}
 
 	public List<NotificationChannel> getNotificationChannels() {
-		return Collections.emptyList();
+		synchronized (channels) {
+			return new ArrayList<NotificationChannel>(channels.values());
+		}
 	}
 
 	public List<NotificationChannelGroup> getNotificationChannelGroups() {
-		return Collections.emptyList();
+		List<NotificationChannelGroup> groups = new ArrayList<>();
+		synchronized (channels) {
+			for (String id : channel_groups.keySet())
+				groups.add(getNotificationChannelGroup(id));
+		}
+		return groups;
+	}
+
+	/* notifications never take over the screen here */
+	public boolean canUseFullScreenIntent() {
+		return false;
 	}
 
 	public boolean areNotificationsEnabled() {
 		return true;
 	}
 
-	public void deleteNotificationChannel(String channelId) {}
+	public void deleteNotificationChannel(String channelId) {
+		synchronized (channels) {
+			channels.remove(channelId);
+		}
+	}
 
-	public void createNotificationChannelGroups(List<NotificationChannelGroup> groups) {}
+	public void deleteNotificationChannelGroup(String groupId) {
+		synchronized (channels) {
+			channel_groups.remove(groupId);
+			channels.values().removeIf(channel -> groupId.equals(channel.getGroup()));
+		}
+	}
 
-	public void createNotificationChannels(List<NotificationChannel> channels) {}
+	public void createNotificationChannelGroups(List<NotificationChannelGroup> groups) {
+		for (NotificationChannelGroup group : groups)
+			createNotificationChannelGroup(group);
+	}
+
+	public void createNotificationChannels(List<NotificationChannel> list) {
+		for (NotificationChannel channel : list)
+			createNotificationChannel(channel);
+	}
 
 	public StatusBarNotification[] getActiveNotifications() {
 		return new StatusBarNotification[0];
 	}
 
-	public NotificationChannel getNotificationChannel(String channel) {
-		return null;
+	public NotificationChannel getNotificationChannel(String channelId) {
+		synchronized (channels) {
+			return channels.get(channelId);
+		}
 	}
 
 	/* no other app posts notifications for this one */
