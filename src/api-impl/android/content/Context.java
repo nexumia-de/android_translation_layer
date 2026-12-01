@@ -88,7 +88,8 @@ public abstract class Context {
 	public static final String AUDIO_SERVICE = "audio";
 	public static final String CLIPBOARD_SERVICE = "clipboard";
 	public static final String DISPLAY_SERVICE = "display";
-	public static final String INPUT_METHOD_SERVICE = "input";
+	public static final String INPUT_METHOD_SERVICE = "input_method";
+	public static final String INPUT_SERVICE = "input";
 	public static final String LOCATION_SERVICE = "location";
 	public static final String MEDIA_ROUTER_SERVICE = "media_router";
 	public static final String POWER_SERVICE = "power";
@@ -96,6 +97,38 @@ public abstract class Context {
 	public static final String VIBRATOR_SERVICE = "vibrator";
 	public static final String VIBRATOR_MANAGER_SERVICE = "vibrator_manager";
 	public static final String WINDOW_SERVICE = "window";
+	/* service names as in Android; apps also read them through JNI (Adjust's signer) */
+	public static final String ACCESSIBILITY_SERVICE = "accessibility";
+	public static final String ALARM_SERVICE = "alarm";
+	public static final String APP_OPS_SERVICE = "appops";
+	public static final String BATTERY_SERVICE = "batterymanager";
+	public static final String BIOMETRIC_SERVICE = "biometric";
+	public static final String BLUETOOTH_SERVICE = "bluetooth";
+	public static final String CAMERA_SERVICE = "camera";
+	public static final String CAPTIONING_SERVICE = "captioning";
+	public static final String COMPANION_DEVICE_SERVICE = "companiondevice";
+	public static final String CONNECTIVITY_SERVICE = "connectivity";
+	public static final String DOWNLOAD_SERVICE = "download";
+	public static final String FINGERPRINT_SERVICE = "fingerprint";
+	public static final String JOB_SCHEDULER_SERVICE = "jobscheduler";
+	public static final String KEYGUARD_SERVICE = "keyguard";
+	public static final String LAYOUT_INFLATER_SERVICE = "layout_inflater";
+	public static final String MIDI_SERVICE = "midi";
+	public static final String NOTIFICATION_SERVICE = "notification";
+	public static final String RESTRICTIONS_SERVICE = "restrictions";
+	public static final String SEARCH_SERVICE = "search";
+	public static final String SENSOR_SERVICE = "sensor";
+	public static final String STORAGE_SERVICE = "storage";
+	public static final String STORAGE_STATS_SERVICE = "storagestats";
+	public static final String TELECOM_SERVICE = "telecom";
+	public static final String TELEPHONY_SERVICE = "phone";
+	public static final String TELEPHONY_SUBSCRIPTION_SERVICE = "telephony_subscription_service";
+	public static final String TEXT_SERVICES_MANAGER_SERVICE = "textservices";
+	public static final String UI_MODE_SERVICE = "uimode";
+	public static final String USAGE_STATS_SERVICE = "usagestats";
+	public static final String USB_SERVICE = "usb";
+	public static final String USER_SERVICE = "user";
+	public static final String WIFI_SERVICE = "wifi";
 
 	public static Vibrator vibrator;
 
@@ -764,6 +797,11 @@ public abstract class Context {
 	}
 
 	public String getOpPackageName() {
+		return getPackageName();
+	}
+
+	/* hidden API; FullStory calls it */
+	public String getBasePackageName() {
 		return getPackageName();
 	}
 
