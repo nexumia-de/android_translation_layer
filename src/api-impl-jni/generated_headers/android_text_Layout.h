@@ -113,6 +113,14 @@ JNIEXPORT jfloat JNICALL Java_android_text_Layout_native_1get_1line_1width
 
 /*
  * Class:     android_text_Layout
+ * Method:    native_apply_style
+ * Signature: (JIIJJIZZ)V
+ */
+JNIEXPORT void JNICALL Java_android_text_Layout_native_1apply_1style
+  (JNIEnv *, jobject, jlong, jint, jint, jlong, jlong, jint, jboolean, jboolean);
+
+/*
+ * Class:     android_text_Layout
  * Method:    native_set_replacement
  * Signature: (JIIIII)V
  */

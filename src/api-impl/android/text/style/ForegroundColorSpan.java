@@ -1,5 +1,7 @@
 package android.text.style;
 
+import android.text.TextPaint;
+
 public class ForegroundColorSpan extends CharacterStyle {
 	private int color;
 
@@ -9,5 +11,10 @@ public class ForegroundColorSpan extends CharacterStyle {
 
 	public int getForegroundColor() {
 		return color;
+	}
+
+	@Override
+	public void updateDrawState(TextPaint tp) {
+		tp.setColor(color);
 	}
 }

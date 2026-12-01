@@ -184,6 +184,56 @@ JNIEXPORT jfloat JNICALL Java_android_text_Layout_native_1get_1line_1width(JNIEn
 	return (float)logical_rect.width / PANGO_SCALE;
 }
 
+static void insert_attr(PangoAttrList *attrs, PangoAttribute *attr, int start_index, int end_index)
+{
+	attr->start_index = start_index;
+	attr->end_index = end_index;
+	pango_attr_list_insert(attrs, attr);
+}
+
+/* What a CharacterStyle span changed in its copy of the layout's paint becomes Pango
+ * attributes over its characters; GTK's renderer draws them. */
+JNIEXPORT void JNICALL Java_android_text_Layout_native_1apply_1style(JNIEnv *env, jobject object, jlong layout, jint start, jint end, jlong base_paint_ptr, jlong span_paint_ptr, jint bg_color, jboolean underline, jboolean strike_thru)
+{
+	PangoLayout *pango_layout = PANGO_LAYOUT(_PTR(layout));
+	struct AndroidPaint *base = _PTR(base_paint_ptr);
+	struct AndroidPaint *span = _PTR(span_paint_ptr);
+	const char *text = pango_layout_get_text(pango_layout);
+	int start_index = utf16_offset_to_index(text, start);
+	int end_index = utf16_offset_to_index(text, end);
+	if (start_index >= end_index)
+		return;
+
+	PangoAttrList *attrs = pango_layout_get_attributes(pango_layout);
+	attrs = attrs ? pango_attr_list_copy(attrs) : pango_attr_list_new();
+	gboolean changed = FALSE;
+	if (!gdk_rgba_equal(&base->color, &span->color)) {
+		insert_attr(attrs, pango_attr_foreground_new(span->color.red * 65535, span->color.green * 65535, span->color.blue * 65535), start_index, end_index);
+		insert_attr(attrs, pango_attr_foreground_alpha_new(MAX(span->color.alpha * 65535, 1)), start_index, end_index);
+		changed = TRUE;
+	}
+	if (!pango_font_description_equal(base->font, span->font)) {
+		insert_attr(attrs, pango_attr_font_desc_new(span->font), start_index, end_index);
+		changed = TRUE;
+	}
+	if (((guint32)bg_color >> 24) != 0) {
+		insert_attr(attrs, pango_attr_background_new(((bg_color >> 16) & 0xff) * 257, ((bg_color >> 8) & 0xff) * 257, (bg_color & 0xff) * 257), start_index, end_index);
+		insert_attr(attrs, pango_attr_background_alpha_new(((guint32)bg_color >> 24) * 257), start_index, end_index);
+		changed = TRUE;
+	}
+	if (underline) {
+		insert_attr(attrs, pango_attr_underline_new(PANGO_UNDERLINE_SINGLE), start_index, end_index);
+		changed = TRUE;
+	}
+	if (strike_thru) {
+		insert_attr(attrs, pango_attr_strikethrough_new(TRUE), start_index, end_index);
+		changed = TRUE;
+	}
+	if (changed)
+		pango_layout_set_attributes(pango_layout, attrs);
+	pango_attr_list_unref(attrs);
+}
+
 /* The characters start to end (a ReplacementSpan) are not drawn and take width; ascent
  * and descent are relative to the baseline. The first character gets the whole width. */
 JNIEXPORT void JNICALL Java_android_text_Layout_native_1set_1replacement(JNIEnv *env, jobject object, jlong layout, jint start, jint end, jint width, jint ascent, jint descent)
