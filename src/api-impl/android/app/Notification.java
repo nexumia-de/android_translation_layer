@@ -12,7 +12,7 @@ import android.widget.RemoteViews;
 import java.util.ArrayList;
 import java.util.List;
 
-public class Notification implements Parcelable {
+public class Notification implements Parcelable, Cloneable {
 
 	public static final AudioAttributes AUDIO_ATTRIBUTES_DEFAULT = new AudioAttributes();
 
@@ -82,6 +82,18 @@ public class Notification implements Parcelable {
 
 	public String getGroup() { return null; }
 
+	@Override
+	public Notification clone() {
+		try {
+			Notification copy = (Notification)super.clone();
+			copy.actions = new ArrayList<Action>(actions);
+			copy.extras = extras != null ? new Bundle(extras) : null;
+			return copy;
+		} catch (CloneNotSupportedException e) {
+			throw new AssertionError(e);
+		}
+	}
+
 	public static class Builder {
 		private final Context mContext;
 		private Notification notification;
@@ -94,6 +106,19 @@ public class Notification implements Parcelable {
 		public Builder(Context context, String channelId) {
 			this(context);
 			notification.channelId = channelId;
+		}
+
+		private Builder(Context context, Notification n) {
+			mContext = context;
+			notification = n;
+		}
+
+		/* Android rebuilds a Builder from a posted notification; here the notification keeps all builder state */
+		public static Builder recoverBuilder(Context context, Notification n) {
+			Builder builder = new Builder(context, n.clone());
+			if (builder.notification.style != null)
+				builder.notification.style.mBuilder = builder;
+			return builder;
 		}
 
 		public Builder setChannelId(String channelId) {
@@ -211,6 +236,8 @@ public class Notification implements Parcelable {
 
 		public Builder setStyle(Style style) {
 			notification.style = style;
+			if (style != null)
+				style.mBuilder = this;
 			if (style instanceof MediaStyle) {
 				notification.ongoing = true;
 			}
@@ -331,9 +358,65 @@ public class Notification implements Parcelable {
 	}
 
 	/* bubbles are not shown */
-	public static final class BubbleMetadata {}
+	public static final class BubbleMetadata {
 
-	public static abstract class Style {}
+		private BubbleMetadata() {}
+
+		public static final class Builder {
+
+			public Builder() {}
+
+			public Builder(String shortcutId) {}
+
+			public Builder(PendingIntent expandIntent, Icon icon) {}
+
+			public Builder setIntent(PendingIntent intent) { return this; }
+
+			public Builder setIcon(Icon icon) { return this; }
+
+			public Builder setDesiredHeight(int height) { return this; }
+
+			public Builder setDesiredHeightResId(int heightResId) { return this; }
+
+			public Builder setAutoExpandBubble(boolean shouldExpand) { return this; }
+
+			public Builder setSuppressNotification(boolean shouldSuppress) { return this; }
+
+			public Builder setSuppressableBubble(boolean suppressable) { return this; }
+
+			public Builder setDeleteIntent(PendingIntent deleteIntent) { return this; }
+
+			public BubbleMetadata build() { return new BubbleMetadata(); }
+		}
+	}
+
+	public static abstract class Style {
+
+		Builder mBuilder;
+
+		/* androidx (NotificationCompat.*Style) attaches the framework style to the builder this way */
+		public void setBuilder(Builder builder) {
+			if (mBuilder != builder) {
+				mBuilder = builder;
+				if (builder != null)
+					builder.setStyle(this);
+			}
+		}
+
+		public Notification build() {
+			return mBuilder != null ? mBuilder.build() : null;
+		}
+	}
+
+	public static class DecoratedCustomViewStyle extends Style {
+
+		public DecoratedCustomViewStyle() {}
+	}
+
+	public static class DecoratedMediaCustomViewStyle extends MediaStyle {
+
+		public DecoratedMediaCustomViewStyle() {}
+	}
 
 	public static class MediaStyle extends Style {
 
