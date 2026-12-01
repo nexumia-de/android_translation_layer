@@ -103,12 +103,22 @@ final class ATLGStub {
 			return maps;
 		}
 
+		/* the classes clients load by name from the GMS package for maps; everything else those
+		 * load comes through the maps loader itself */
+		private static boolean isMaps(String name) {
+			return name.startsWith("com.google.android.gms.maps.") || name.startsWith("org.microg.gms.maps.");
+		}
+
 		@Override
 		protected Class<?> findClass(String name) throws ClassNotFoundException {
 			if (!CREATOR.equals(name)) {
 				try {
 					return pathClassLoader.loadClass(name);
 				} catch (ClassNotFoundException e) {
+					/* e.g. ProviderInstaller looks for GMS classes gstub does not have: not
+					 * a reason to load the maps APK */
+					if (!isMaps(name))
+						throw e;
 				}
 			}
 			return maps().loadClass(name);
@@ -116,8 +126,7 @@ final class ATLGStub {
 
 		@Override
 		protected java.net.URL findResource(String name) {
-			java.net.URL u = pathClassLoader.getResource(name);
-			return u != null ? u : maps().getResource(name);
+			return pathClassLoader.getResource(name);
 		}
 	}
 
