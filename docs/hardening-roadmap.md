@@ -534,12 +534,18 @@ write.
   accepted and dropped (insert returns id 0), without it refused.
 - **App info → Contacts**: "Allow Contacts" (`READ_CONTACTS`), the
   contacts the app can see (remove), **Add Contacts** (search, tick,
-  Add). Changes apply at the app's next query (its cache is 3 s).
+  Add) ([screenshot](screenshots/contact-scopes-2026-12-01.png), fake
+  contacts). Changes apply at the app's next query (its cache is 3 s).
 - **Not yet** (GrapheneOS has them): picking a contact group, or single
   numbers and addresses of a contact; a full-access mode is left out on
   purpose.
 - Headless check: `flatpak/contacts-test.sh` (service with a private
-  evolution-data-server and fake contacts).
+  evolution-data-server and fake contacts); with `ATL_TEST_APK` also
+  an app's queries through ATL from `builddir/` in a fake sandbox, with
+  `ATL_APP_INFO_STEPS` the picker (run inside `tools/headless-shot.sh`).
+  Checked 2026-12-01: 15 service checks, 14 app checks (phones,
+  contacts, data, phone lookup, filter, unknown columns, groups, writes)
+  and picking and removing in App info.
 
 ### Mapping
 

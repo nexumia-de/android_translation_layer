@@ -9,7 +9,8 @@
 # Flatpak paths) on the current Wayland display, e.g. inside tools/headless-shot.sh.
 # With ATL_APP_INFO_STEPS (shell commands, run with WAYLAND_DISPLAY set; "shot NAME" saves
 # $ATL_SHOTS/NAME.png, "tap X Y" taps) it opens App info of that fake app from builddir/ and runs
-# them, e.g. to pick a contact; the picks are printed afterwards.
+# them, e.g. to pick a contact; the picks are printed afterwards. Example (taps for 360x720):
+#   tools/headless-shot.sh -d 560 -l log -- env ATL_TEST_APK=test.apk ATL_APP_INFO_STEPS="tap 180 305; tap 180 536; tap 180 238; tap 320 142; shot picked" flatpak/contacts-test.sh
 # Exit status 0 when every check is ok.
 if [ -z "$ATL_CONTACTS_TEST_INNER" ]; then
 	T=$(mktemp -d)
@@ -17,6 +18,7 @@ if [ -z "$ATL_CONTACTS_TEST_INNER" ]; then
 	[ -n "$WAYLAND_DISPLAY" ] && case $WAYLAND_DISPLAY in /*) ;; *) export WAYLAND_DISPLAY=$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY ;; esac
 	export ATL_BUILDDIR="$(realpath builddir)" ATL_SHOTS="$(realpath "${ATL_SHOTS:-.}")"
 	[ -n "$ATL_TEST_APK" ] && export ATL_TEST_APK="$(realpath "$ATL_TEST_APK")"
+	mkdir -p $T/run && chmod 700 $T/run
 	# everything EDS reads and writes lives in $T; the bus is private, so the user's EDS is unreachable
 	exec env ATL_CONTACTS_TEST_INNER=$T HOME=$T/home XDG_CONFIG_HOME=$T/config XDG_DATA_HOME=$T/data \
 		XDG_CACHE_HOME=$T/cache XDG_RUNTIME_DIR=$T/run GSETTINGS_BACKEND=memory \
@@ -100,8 +102,13 @@ check_not "a pick from a missing address book is left out" "Bob" "$(call $id Sco
 if [ -n "$ATL_TEST_APK" ]; then
 	app=de.nexumia.atl.org.example.contactstest
 	printf 'android.permission.READ_CONTACTS\nandroid.permission.WRITE_CONTACTS\n' > $FLATPAK_USER_DIR/app/$app/current/active/files/share/atl/permissions
-	runapp() { (cd $ATL_BUILDDIR && timeout 120 bwrap --dev-bind / / --ro-bind $T/info-$app /.flatpak-info -- env RUN_FROM_BUILDDIR=1 LD_LIBRARY_PATH=. \
-		ANDROID_APP_DATA_DIR=$T/appdata/ ./android-translation-layer "$ATL_TEST_APK" 2>&1) | grep "^CT:" | tee -a $T/app.log; }
+	# the host's root, plus a /.flatpak-info
+	root=""
+	for e in /*; do
+		if [ -L "$e" ]; then root="$root --symlink $(readlink "$e") $e"; elif [ -d "$e" ]; then root="$root --dev-bind $e $e"; fi
+	done
+	runapp() { (cd $ATL_BUILDDIR && timeout 120 bwrap --tmpfs / $root --ro-bind $T/info-$app /.flatpak-info --chdir $ATL_BUILDDIR -- env RUN_FROM_BUILDDIR=1 LD_LIBRARY_PATH=. \
+		ANDROID_APP_DATA_DIR=$T/appdata/ ./android-translation-layer "$ATL_TEST_APK" 2>&1) | tee -a $T/app-full.log | grep "^CT:" | tee -a $T/app.log; }
 	echo "-- app, READ_CONTACTS not answered"; out=$(runapp)
 	check "app: query refused without READ_CONTACTS" "read refused" "$out"
 	store_set android.permission.READ_CONTACTS $app "['yes']"
