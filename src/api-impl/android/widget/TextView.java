@@ -34,6 +34,7 @@ import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import java.util.Locale;
+import java.util.ArrayList;
 
 public class TextView extends View {
 	private int inputType;
@@ -50,6 +51,8 @@ public class TextView extends View {
 	private CharSequence hint;
 	private Typeface typeface;
 	private ColorStateList hintColors;
+	private OnEditorActionListener onEditorActionListener;
+	private ArrayList<TextWatcher> textChangeListeners;
 
 	public TextView(Context context, AttributeSet attrs) {
 		this(context, attrs, 0);
@@ -376,9 +379,38 @@ public class TextView extends View {
 		return paint;
 	}
 
-	public void addTextChangedListener(TextWatcher watcher) {}
-	public void removeTextChangedListener(TextWatcher watcher) {}
-	public void setOnEditorActionListener(TextView.OnEditorActionListener l) {}
+	public void addTextChangedListener(TextWatcher watcher) {
+		if (textChangeListeners == null)
+			textChangeListeners = new ArrayList<>();
+		textChangeListeners.add(watcher);
+	}
+
+	public void removeTextChangedListener(TextWatcher watcher) {
+		if (textChangeListeners != null)
+			textChangeListeners.remove(watcher);
+	}
+
+	public void setOnEditorActionListener(TextView.OnEditorActionListener l) {
+		onEditorActionListener = l;
+	}
+
+	@Export
+	protected void onTextChanged(CharSequence text, int start, int lengthBefore, int lengthAfter) {
+		if (textChangeListeners == null)
+			return;
+		for (TextWatcher listener : textChangeListeners)
+			listener.onTextChanged(text, start, lengthBefore, lengthAfter);
+		for (TextWatcher listener : textChangeListeners)
+			listener.afterTextChanged((Editable)text);
+	}
+
+	@Export
+	public void onEditorAction(int actionCode) {
+		if (onEditorActionListener != null) {
+			KeyEvent keyEvent = new KeyEvent(3 /* IME_ACTION_SEARCH */, KeyEvent.KEYCODE_ENTER);
+			onEditorActionListener.onEditorAction(this, actionCode, keyEvent);
+		}
+	}
 
 	public TransformationMethod getTransformationMethod() {
 		return transformationMethod;
@@ -755,8 +787,6 @@ public class TextView extends View {
 	public void endBatchEdit() {}
 
 	protected void onSelectionChanged(int selStart, int selEnd) {}
-
-	protected void onTextChanged(CharSequence text, int start, int lengthBefore, int lengthAfter) {}
 
 	public boolean isHorizontallyScrollable() {
 		return getHorizontallyScrolling();

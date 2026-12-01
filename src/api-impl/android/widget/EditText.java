@@ -4,7 +4,6 @@ import android.content.Context;
 import android.graphics.drawable.Drawable;
 import android.text.Editable;
 import android.text.SpannableStringBuilder;
-import android.text.TextWatcher;
 import android.text.method.PasswordTransformationMethod;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
@@ -41,9 +40,6 @@ public class EditText extends TextView {
 		native_setInputKind(widget, !(getTransformationMethod() instanceof PasswordTransformationMethod), getInputType());
 	}
 	protected native String native_getText(long widget);
-	protected native void native_addTextChangedListener(long widget, TextWatcher watcher);
-	protected native void native_removeTextChangedListener(long widget, TextWatcher watcher);
-	protected native void native_setOnEditorActionListener(long widget, OnEditorActionListener l);
 	protected native void native_setText(long widget, String text);
 	protected native void native_setHint(long widget, CharSequence s);
 	protected native CharSequence native_getHint(long widget); // gtk_entry_set_placeholder_text
@@ -71,21 +67,6 @@ public class EditText extends TextView {
 		native_setTextSize(widget, size);
 	}
 	private native void native_setTextSize(long widget, float size);
-
-	@Override
-	public void removeTextChangedListener(TextWatcher watcher) {
-		native_removeTextChangedListener(widget, watcher);
-	}
-
-	@Override
-	public void addTextChangedListener(TextWatcher watcher) {
-		native_addTextChangedListener(widget, watcher);
-	}
-
-	@Override
-	public void setOnEditorActionListener(OnEditorActionListener l) {
-		native_setOnEditorActionListener(widget, l);
-	}
 
 	@Override
 	public void setCompoundDrawables(Drawable left, Drawable top, Drawable right, Drawable bottom) {}
