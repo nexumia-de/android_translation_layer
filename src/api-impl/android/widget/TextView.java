@@ -970,9 +970,6 @@ public class TextView extends View {
 
 	public void setJustificationMode(int justificationMode) {}
 
-	public String getFontFeatureSettings() {
-		return null;
-	}
 
 	public int getJustificationMode() {
 		return 0; // JUSTIFICATION_MODE_NONE
