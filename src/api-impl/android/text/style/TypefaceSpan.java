@@ -7,8 +7,18 @@ import android.text.TextPaint;
 public class TypefaceSpan extends MetricAffectingSpan {
 	private String family;
 
+	private Typeface typeface;
+
 	public TypefaceSpan(String family) {
 		this.family = family;
+	}
+
+	public TypefaceSpan(Typeface typeface) {
+		this.typeface = typeface;
+	}
+
+	public Typeface getTypeface() {
+		return typeface;
 	}
 
 	public String getFamily() {
@@ -26,6 +36,10 @@ public class TypefaceSpan extends MetricAffectingSpan {
 	}
 
 	private void apply(TextPaint tp) {
+		if (typeface != null) {
+			tp.setTypeface(typeface);
+			return;
+		}
 		if (family == null)
 			return;
 		Typeface old = tp.getTypeface();

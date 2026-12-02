@@ -291,7 +291,13 @@ public class Paint {
 		return native_get_font_metrics_int(paint, fmi);
 	}
 
-	public void setShadowLayer(float radius, float dx, float dy, int color) {}
+	private int shadowLayerColor;
+
+	public void setShadowLayer(float radius, float dx, float dy, int color) {
+		shadowLayerColor = color;
+	}
+
+	public int getShadowLayerColor() { return shadowLayerColor; }
 
 	public Xfermode setXfermode(Xfermode xfermode) {
 		this.xfermode = xfermode;
@@ -460,7 +466,14 @@ public class Paint {
 
 	public boolean hasGlyph(String text) { return false; }
 
-	public MaskFilter setMaskFilter(MaskFilter filter) { return filter; }
+	private MaskFilter maskFilter;
+
+	public MaskFilter setMaskFilter(MaskFilter filter) {
+		maskFilter = filter;
+		return filter;
+	}
+
+	public MaskFilter getMaskFilter() { return maskFilter; }
 
 	public boolean isFakeBoldText() {
 		return false;
@@ -523,5 +536,33 @@ public class Paint {
 
 	public android.os.LocaleList getTextLocales() {
 		return android.os.LocaleList.getDefault();
+	}
+
+	/* the recommended line spacing: descent - ascent + leading */
+	public float getFontSpacing() {
+		FontMetricsInt fm = new FontMetricsInt();
+		getFontMetricsInt(fm);
+		return fm.descent - fm.ascent + fm.leading;
+	}
+
+	/* positions relative to the baseline and thicknesses like Skia's defaults for fonts without them */
+	public float getUnderlinePosition() { return getTextSize() / 9f; }
+	public float getUnderlineThickness() { return getTextSize() / 18f; }
+	public float getStrikeThruPosition() { return -getTextSize() * 0.28f; }
+	public float getStrikeThruThickness() { return getTextSize() / 18f; }
+
+	public void getTextBounds(CharSequence text, int start, int end, Rect bounds) {
+		getTextBounds(text.toString(), start, end, bounds);
+	}
+
+	public int getOffsetForAdvance(CharSequence text, int start, int end, int contextStart, int contextEnd, boolean isRtl, float advance) {
+		int offset = start;
+		while (offset < end) {
+			int next = offset + (Character.isHighSurrogate(text.charAt(offset)) && offset + 1 < end ? 2 : 1);
+			if (measureText(text, start, next) > advance)
+				break;
+			offset = next;
+		}
+		return offset;
 	}
 }

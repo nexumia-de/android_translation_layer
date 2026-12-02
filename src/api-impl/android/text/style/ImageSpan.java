@@ -13,9 +13,20 @@ public class ImageSpan extends DynamicDrawableSpan {
 	}
 
 	public ImageSpan(Context context, int resId, int verticalAlignment) {
+		super(verticalAlignment);
 		drawable = context.getDrawable(resId);
 		if (drawable != null)
 			drawable.setBounds(0, 0, drawable.getIntrinsicWidth(), drawable.getIntrinsicHeight());
+	}
+
+	public ImageSpan(Context context, android.graphics.Bitmap bitmap) {
+		this(context, bitmap, ALIGN_BOTTOM);
+	}
+
+	public ImageSpan(Context context, android.graphics.Bitmap bitmap, int verticalAlignment) {
+		super(verticalAlignment);
+		drawable = new android.graphics.drawable.BitmapDrawable(context.getResources(), bitmap);
+		drawable.setBounds(0, 0, drawable.getIntrinsicWidth(), drawable.getIntrinsicHeight());
 	}
 
 	public ImageSpan(Drawable d) {
@@ -27,6 +38,7 @@ public class ImageSpan extends DynamicDrawableSpan {
 	}
 
 	public ImageSpan(Drawable d, int verticalAlignment) {
+		super(verticalAlignment);
 		drawable = d;
 	}
 

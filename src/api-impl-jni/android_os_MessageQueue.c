@@ -29,8 +29,14 @@ static gboolean dispatch_func(GSource *source, GSourceFunc callback, gpointer us
 	(*jvm)->GetEnv(jvm, (void **)&env, JNI_VERSION_1_6);
 	g_source_set_ready_time(source, -1); // clear previous timeout
 	J__Looper__loop(env);
-	if ((*env)->ExceptionCheck(env))
+	if ((*env)->ExceptionCheck(env)) {
 		atl_callback_exception(env);
+		/* The exception left Looper.loop in the middle of the queue: the queue is not marked
+		 * blocked, so new messages will not wake us, and the ready time was cleared above.
+		 * Come back right away for the messages that are left (Instagram's main queue stood
+		 * still for good after one failing service onCreate). */
+		g_source_set_ready_time(source, 0);
+	}
 
 	return G_SOURCE_CONTINUE;
 }

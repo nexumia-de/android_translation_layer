@@ -408,4 +408,14 @@ public class Layout {
 	public interface TextInclusionStrategy {
 		boolean isSegmentInside(android.graphics.RectF segmentBounds, android.graphics.RectF area);
 	}
+
+	public final int getLineBottom(int line, boolean includeLineSpacing) {
+		return getLineBottom(line);
+	}
+
+	public int getLineBounds(int line, android.graphics.Rect bounds) {
+		if (bounds != null)
+			bounds.set(0, getLineTop(line), getWidth(), getLineBottom(line));
+		return getLineBottom(line);
+	}
 }

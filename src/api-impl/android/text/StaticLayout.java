@@ -61,6 +61,10 @@ public class StaticLayout extends Layout {
 
 		public Builder setUseLineSpacingFromFallbacks(boolean useLineSpacingFromFallbacks) { return this; }
 
+		public Builder setUseBoundsForWidth(boolean useBoundsForWidth) { return this; }
+
 		public StaticLayout build() { return layout; }
 	}
+
+	public boolean isFallbackLineSpacingEnabled() { return false; }
 }
