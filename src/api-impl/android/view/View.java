@@ -1508,7 +1508,7 @@ public class View implements Drawable.Callback {
 		atl_focusable = focusable;
 	}
 	public void setFocusable(int focusable) {}
-	public void setFocusableInTouchMode(boolean focusableInTouchMode) {}
+	public void setFocusableInTouchMode(boolean focusableInTouchMode) { atl_focusableInTouchMode = focusableInTouchMode; }
 	public final boolean requestFocus() {
 		return requestFocus(View.FOCUS_DOWN);
 	}
@@ -2163,7 +2163,7 @@ public class View implements Drawable.Callback {
 
 	public void setWillNotDraw(boolean value) {}
 
-	public void setScrollContainer(boolean isScrollContainer) {}
+	public void setScrollContainer(boolean isScrollContainer) { atl_scrollContainer = isScrollContainer; }
 
 	public boolean removeCallbacks(Runnable action) {
 		getHandler().removeCallbacks(action);
@@ -2575,9 +2575,9 @@ public class View implements Drawable.Callback {
 		postDelayed(action, delayMillis);
 	}
 
-	public void setHorizontalScrollBarEnabled(boolean enabled) {}
+	public void setHorizontalScrollBarEnabled(boolean enabled) { atl_horizontalScrollBarEnabled = enabled; }
 
-	public void setVerticalScrollBarEnabled(boolean enabled) {}
+	public void setVerticalScrollBarEnabled(boolean enabled) { atl_verticalScrollBarEnabled = enabled; }
 
 	public void postInvalidateOnAnimation() {
 		postInvalidate();
@@ -3141,7 +3141,7 @@ public class View implements Drawable.Callback {
 
 	public void setDefaultFocusHighlightEnabled(boolean enabled) {}
 
-	public void setHorizontalFadingEdgeEnabled(boolean horizontalFadingEdgeEnabled) {}
+	public void setHorizontalFadingEdgeEnabled(boolean horizontalFadingEdgeEnabled) { atl_horizontalFadingEdgeEnabled = horizontalFadingEdgeEnabled; }
 
 	public Handler getHandler() {
 		if (handler == null)
@@ -3613,4 +3613,90 @@ public class View implements Drawable.Callback {
 	/** @hide */
 	public interface CalledFromWrongThreadListener {
 	}
+
+	/* Members Instagram uses; answered like a view without scroll bars, fading edges,
+	 * drawing cache, autofill or drag and drop */
+	private boolean atl_focusableInTouchMode;
+	private boolean atl_verticalScrollBarEnabled = true;
+	private boolean atl_horizontalScrollBarEnabled;
+	private boolean atl_horizontalFadingEdgeEnabled;
+	private boolean atl_scrollContainer;
+
+	public boolean isFocusableInTouchMode() { return atl_focusableInTouchMode; }
+	public int getFocusable() { return atl_focusable ? FOCUSABLE : NOT_FOCUSABLE; }
+	public boolean isVerticalScrollBarEnabled() { return atl_verticalScrollBarEnabled; }
+	public boolean isHorizontalScrollBarEnabled() { return atl_horizontalScrollBarEnabled; }
+	public boolean isHorizontalFadingEdgeEnabled() { return atl_horizontalFadingEdgeEnabled; }
+	public boolean isScrollContainer() { return atl_scrollContainer; }
+	public int getHorizontalFadingEdgeLength() { return 0; }
+	protected float getTopFadingEdgeStrength() { return computeVerticalScrollOffset() > 0 ? 1.0f : 0.0f; }
+	protected float getBottomFadingEdgeStrength() { return 0.0f; }
+	protected float getLeftFadingEdgeStrength() { return 0.0f; }
+	protected float getRightFadingEdgeStrength() { return 0.0f; }
+	protected int computeHorizontalScrollOffset() { return getScrollX(); }
+	public int getSolidColor() { return 0; }
+	protected int getWindowAttachCount() { return isAttachedToWindow() ? 1 : 0; }
+	public int getImportantForContentCapture() { return 0; }
+
+	public boolean getClipBounds(Rect outRect) {
+		Rect r = getClipBounds();
+		if (r == null)
+			return false;
+		if (outRect != null)
+			outRect.set(r);
+		return true;
+	}
+
+	public void buildDrawingCache() { buildDrawingCache(false); }
+	public Bitmap getDrawingCache(boolean autoScale) { return getDrawingCache(); }
+	public void setLayerPaint(Paint paint) { invalidate(); }
+	public void resetPivot() {}
+	public void setAccessibilityTraversalAfter(int afterId) {}
+	public void setNextFocusForwardId(int nextFocusForwardId) {}
+	public void addTouchables(java.util.ArrayList<View> views) {
+		if (isClickable() && getVisibility() == VISIBLE && isEnabled())
+			views.add(this);
+	}
+	public void addChildrenForAccessibility(java.util.ArrayList<View> outChildren) {}
+	public void findViewsWithText(java.util.ArrayList<View> outViews, CharSequence searched, int flags) {}
+
+	public void postInvalidateDelayed(long delayMilliseconds) {
+		postDelayed(new Runnable() {
+			public void run() { invalidate(); }
+		}, delayMilliseconds);
+	}
+
+	public void onRtlPropertiesChanged(int layoutDirection) {}
+	public void onVisibilityAggregated(boolean isVisible) {}
+	public void onWindowSystemUiVisibilityChanged(int visible) {}
+	public boolean onKeyShortcut(int keyCode, KeyEvent event) { return false; }
+
+	public boolean isTemporarilyDetached() { return false; }
+	public void dispatchStartTemporaryDetach() { onStartTemporaryDetach(); }
+	public void dispatchFinishTemporaryDetach() { onFinishTemporaryDetach(); }
+	public void onStartTemporaryDetach() {}
+	public void onFinishTemporaryDetach() {}
+
+	protected boolean overScrollBy(int deltaX, int deltaY, int scrollX, int scrollY, int scrollRangeX, int scrollRangeY,
+	                               int maxOverScrollX, int maxOverScrollY, boolean isTouchEvent) {
+		int newX = Math.max(-maxOverScrollX, Math.min(scrollX + deltaX, scrollRangeX + maxOverScrollX));
+		int newY = Math.max(-maxOverScrollY, Math.min(scrollY + deltaY, scrollRangeY + maxOverScrollY));
+		boolean clampedX = newX != scrollX + deltaX;
+		boolean clampedY = newY != scrollY + deltaY;
+		onOverScrolled(newX, newY, clampedX, clampedY);
+		return clampedX || clampedY;
+	}
+
+	public void autofill(android.util.SparseArray<android.view.autofill.AutofillValue> values) {}
+	public void setAutofillId(android.view.autofill.AutofillId id) {}
+	public void onProvideAutofillStructure(ViewStructure structure, int flags) {}
+	public void onProvideAutofillVirtualStructure(ViewStructure structure, int flags) {}
+	public void dispatchProvideAutofillStructure(ViewStructure structure, int flags) {}
+	public void dispatchProvideStructure(ViewStructure structure) {}
+	public void setOnReceiveContentListener(String[] mimeTypes, OnReceiveContentListener listener) {}
+	public void addOnUnhandledKeyEventListener(OnUnhandledKeyEventListener listener) {}
+	public void registerCalledFromWrongThreadListener(CalledFromWrongThreadListener listener) {}
+
+	public final boolean startDrag(android.content.ClipData data, DragShadowBuilder shadowBuilder, Object myLocalState, int flags) { return false; }
+	public final boolean startDragAndDrop(android.content.ClipData data, DragShadowBuilder shadowBuilder, Object myLocalState, int flags) { return false; }
 }

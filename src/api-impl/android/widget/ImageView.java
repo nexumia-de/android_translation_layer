@@ -350,7 +350,7 @@ public class ImageView extends View {
 		}
 	}
 
-	public void setImageAlpha(int alpha) {}
+	public void setImageAlpha(int alpha) { imageAlpha = alpha; }
 
 	@Deprecated
 	public void setAlpha(int alpha) {
@@ -417,4 +417,17 @@ public class ImageView extends View {
 	protected native long native_constructor(Context context, AttributeSet attrs);
 	protected native void native_setDrawable(long widget, long paintable);
 	protected native void native_setScaleType(long widget, int scale_type);
+
+	private int imageAlpha = 255;
+
+	public int getImageAlpha() { return imageAlpha; }
+	public int getMaxWidth() { return maxWidth; }
+	public int getMaxHeight() { return maxHeight; }
+	public void animateTransform(Matrix matrix) { setImageMatrix(matrix); invalidate(); }
+
+	protected boolean setFrame(int l, int t, int r, int b) {
+		boolean changed = getLeft() != l || getTop() != t || getRight() != r || getBottom() != b;
+		layout(l, t, r, b);
+		return changed;
+	}
 }
