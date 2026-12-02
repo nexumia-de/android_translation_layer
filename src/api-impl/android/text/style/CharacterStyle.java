@@ -10,4 +10,9 @@ public class CharacterStyle {
 	public CharacterStyle getUnderlying() {
 		return this;
 	}
+
+	/* Android wraps the span so that it is not the same object; the style itself is what counts here */
+	public static CharacterStyle wrap(CharacterStyle cs) {
+		return cs;
+	}
 }

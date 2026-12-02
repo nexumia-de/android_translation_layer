@@ -337,7 +337,60 @@ public class TextUtils {
 	 * copy with ellipsis character added at the specified edge or center.
 	 */
 	public static CharSequence ellipsize(CharSequence text, TextPaint p, float avail, TruncateAt where) {
-		return text;
+		return ellipsize(text, p, avail, where, false, null);
+	}
+
+	public interface EllipsizeCallback {
+		void onEllipsized(int rangeStart, int rangeEnd);
+	}
+
+	/* fits text into avail with "…" at the given place; the callback gets the range of the
+	 * original that was left out (0, 0 when nothing was) */
+	public static CharSequence ellipsize(CharSequence text, TextPaint p, float avail, TruncateAt where, boolean preserveLength, EllipsizeCallback callback) {
+		int len = text.length();
+		if (where == null || len == 0 || p.measureText(text, 0, len) <= avail) {
+			if (callback != null)
+				callback.onEllipsized(0, 0);
+			return text;
+		}
+		final String dots = "\u2026";
+		float room = Math.max(0, avail - p.measureText(dots));
+		int cutStart, cutEnd;
+		if (where == TruncateAt.START) {
+			int s = len;
+			while (s > 0 && p.measureText(text, s - 1, len) <= room) s--;
+			cutStart = 0; cutEnd = s;
+		} else if (where == TruncateAt.MIDDLE) {
+			int left = 0, right = len;
+			boolean takeLeft = true;
+			while (left < right) {
+				float w = p.measureText(text, 0, takeLeft ? left + 1 : left) + p.measureText(text, takeLeft ? right : right - 1, len);
+				if (w > room) break;
+				if (takeLeft) left++; else right--;
+				takeLeft = !takeLeft;
+			}
+			cutStart = left; cutEnd = right;
+		} else { // END and MARQUEE
+			int e = 0;
+			while (e < len && p.measureText(text, 0, e + 1) <= room) e++;
+			cutStart = e; cutEnd = len;
+		}
+		if (callback != null)
+			callback.onEllipsized(cutStart, cutEnd);
+		if (preserveLength) {
+			char[] buf = new char[len];
+			getChars(text, 0, len, buf, 0);
+			if (cutEnd > cutStart) {
+				buf[cutStart] = '\u2026';
+				for (int i = cutStart + 1; i < cutEnd; i++) buf[i] = '\uFEFF';
+			}
+			return new String(buf);
+		}
+		SpannableStringBuilder out = new SpannableStringBuilder();
+		out.append(text, 0, cutStart);
+		out.append(dots);
+		out.append(text, cutEnd, len);
+		return out;
 	}
 
 	public static void getChars(CharSequence s, int start, int end, char[] dest, int destoff) {

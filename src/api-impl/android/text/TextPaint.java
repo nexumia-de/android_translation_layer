@@ -82,6 +82,12 @@ public class TextPaint extends Paint {
 		underlineThickness = thickness;
 	}
 
+	private float wordSpacing;
+
+	public void setWordSpacing(float wordSpacing) { this.wordSpacing = wordSpacing; }
+
+	public float getWordSpacing() { return wordSpacing; }
+
 	public float getLetterSpacing() {
 		return 1.0f;
 	}
