@@ -44,5 +44,19 @@ public class AutofillManager {
 
 	public void commit() {}
 
+	public AutofillId getNextAutofillId() {
+		return AutofillId.next();
+	}
+
+	public android.content.ComponentName getAutofillServiceComponentName() {
+		return null;
+	}
+
+	public boolean hasEnabledAutofillServices() {
+		return false;
+	}
+
+	public void disableAutofillServices() {}
+
 	public void cancel() {}
 }

@@ -3320,7 +3320,17 @@ public class View implements Drawable.Callback {
 
 	public void setKeyboardNavigationCluster(boolean isCluster) {}
 
-	public AutofillId getAutofillId() { return new AutofillId(); }
+	private AutofillId atl_autofillId;
+
+	public AutofillId getAutofillId() {
+		if (atl_autofillId == null)
+			atl_autofillId = new AutofillId(getAccessibilityViewIdForAutofill());
+		return atl_autofillId;
+	}
+
+	private int getAccessibilityViewIdForAutofill() {
+		return System.identityHashCode(this);
+	}
 
 	public AccessibilityDelegate getAccessibilityDelegate() { return null; }
 
@@ -3688,7 +3698,7 @@ public class View implements Drawable.Callback {
 	}
 
 	public void autofill(android.util.SparseArray<android.view.autofill.AutofillValue> values) {}
-	public void setAutofillId(android.view.autofill.AutofillId id) {}
+	public void setAutofillId(android.view.autofill.AutofillId id) { atl_autofillId = id; }
 	public void onProvideAutofillStructure(ViewStructure structure, int flags) {}
 	public void onProvideAutofillVirtualStructure(ViewStructure structure, int flags) {}
 	public void dispatchProvideAutofillStructure(ViewStructure structure, int flags) {}
