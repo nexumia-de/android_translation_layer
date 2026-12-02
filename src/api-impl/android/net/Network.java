@@ -15,4 +15,8 @@ public class Network {
 	public InetAddress getByName(String host) throws UnknownHostException {
 		return InetAddress.getByName(host);
 	}
+
+	public javax.net.SocketFactory getSocketFactory() { return javax.net.SocketFactory.getDefault(); }
+
+	public java.net.URLConnection openConnection(java.net.URL url) throws java.io.IOException { return url.openConnection(); }
 }

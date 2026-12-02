@@ -31,4 +31,11 @@ public class AudioDeviceInfo {
 	public List getAudioDescriptors() {
 		return Collections.emptyList();
 	}
+
+	public String getAddress() { return ""; }
+	public int[] getChannelCounts() { return new int[0]; }
+	public int[] getEncodings() { return new int[0]; }
+	public CharSequence getProductName() { return ""; }
+	public boolean isSink() { return true; }
+	public boolean isSource() { return false; }
 }

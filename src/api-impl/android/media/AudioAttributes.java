@@ -48,4 +48,7 @@ public class AudioAttributes {
 			return new AudioAttributes();
 		}
 	}
+
+	public int getContentType() { return 0; }
+	public int getAllowedCapturePolicy() { return 1; } // ALLOW_CAPTURE_BY_ALL
 }

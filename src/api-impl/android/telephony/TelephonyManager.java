@@ -101,4 +101,31 @@ public class TelephonyManager {
 
 		public void onError(int errorCode, Throwable detail) {}
 	}
+
+	/* a device without a modem the app may use: no SIM, no data network, no SMS */
+	public TelephonyManager createForSubscriptionId(int subId) { return this; }
+	public int getActiveModemCount() { return 0; }
+	public int getPhoneCount() { return 0; }
+	public int getDataActivity() { return 0; } // DATA_ACTIVITY_NONE
+	public int getDataNetworkType() { return 0; } // NETWORK_TYPE_UNKNOWN
+	public int getDataState() { return 0; } // DATA_DISCONNECTED
+	public String getGroupIdLevel1() { return null; }
+	public int getSimCarrierId() { return -1; } // UNKNOWN_CARRIER_ID
+	public CharSequence getSimCarrierIdName() { return null; }
+	public String getSimSerialNumber() { return null; }
+	public int getSimState(int slotIndex) { return 1; } // SIM_STATE_ABSENT
+	public boolean hasIccCard() { return false; }
+	public boolean isDataEnabled() { return false; }
+	public boolean isDataRoamingEnabled() { return false; }
+	public boolean isDeviceSmsCapable() { return false; }
+	public boolean isSmsCapable() { return false; }
+	public void registerTelephonyCallback(java.util.concurrent.Executor executor, TelephonyCallback callback) {}
+	public void registerTelephonyCallback(int includeLocationData, java.util.concurrent.Executor executor, TelephonyCallback callback) {}
+	public void unregisterTelephonyCallback(TelephonyCallback callback) {}
+
+	public void requestCellInfoUpdate(java.util.concurrent.Executor executor, final CellInfoCallback callback) {
+		executor.execute(new Runnable() {
+			public void run() { callback.onCellInfo(new ArrayList<CellInfo>()); }
+		});
+	}
 }

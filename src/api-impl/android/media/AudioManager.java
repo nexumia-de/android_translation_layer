@@ -189,4 +189,25 @@ public class AudioManager {
 	public interface OnModeChangedListener {
 		void onModeChanged(int mode);
 	}
+
+	/* no playback, recording or communication devices are reported to apps (Instagram registers these at start) */
+	public void registerAudioPlaybackCallback(AudioPlaybackCallback cb, Handler handler) {}
+	public void unregisterAudioPlaybackCallback(AudioPlaybackCallback cb) {}
+	public void registerAudioRecordingCallback(AudioRecordingCallback cb, Handler handler) {}
+	public void unregisterAudioRecordingCallback(AudioRecordingCallback cb) {}
+	public java.util.List getActivePlaybackConfigurations() { return new java.util.ArrayList(); }
+	public java.util.List getActiveRecordingConfigurations() { return new java.util.ArrayList(); }
+	public java.util.List<AudioDeviceInfo> getAudioDevicesForAttributes(AudioAttributes attributes) { return new java.util.ArrayList<>(); }
+	public java.util.List<AudioDeviceInfo> getAvailableCommunicationDevices() { return new java.util.ArrayList<>(); }
+	public java.util.List getDirectProfilesForAttributes(AudioAttributes attributes) { return new java.util.ArrayList(); }
+	public AudioDeviceInfo getCommunicationDevice() { return null; }
+	public boolean setCommunicationDevice(AudioDeviceInfo device) { return false; }
+	public void clearCommunicationDevice() {}
+	public void addOnCommunicationDeviceChangedListener(java.util.concurrent.Executor executor, OnCommunicationDeviceChangedListener listener) {}
+	public void removeOnCommunicationDeviceChangedListener(OnCommunicationDeviceChangedListener listener) {}
+	public void addOnModeChangedListener(java.util.concurrent.Executor executor, OnModeChangedListener listener) {}
+	public void removeOnModeChangedListener(OnModeChangedListener listener) {}
+	public void adjustStreamVolume(int streamType, int direction, int flags) {}
+	public boolean isVolumeFixed() { return false; }
+	public void startBluetoothSco() {}
 }
