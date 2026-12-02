@@ -131,4 +131,27 @@ public class ConnectivityManager {
 	public ProxyInfo getDefaultProxy() { return null; }
 
 	public LinkProperties getLinkProperties(Network network) { return null; }
+
+	public interface OnNetworkActiveListener {
+		void onNetworkActive();
+	}
+
+	/* requestNetwork asks for the one network GLib reports, like registerNetworkCallback */
+	public void requestNetwork(NetworkRequest request, NetworkCallback callback) {
+		registerNetworkCallback(request, callback, null);
+	}
+
+	public void requestNetwork(NetworkRequest request, NetworkCallback callback, int timeoutMs) {
+		registerNetworkCallback(request, callback, null);
+	}
+
+	public NetworkInfo getNetworkInfo(Network network) {
+		return getActiveNetworkInfo();
+	}
+
+	public boolean isDefaultNetworkActive() { return nativeGetNetworkAvailable(); }
+	public static boolean isNetworkTypeValid(int networkType) { return networkType >= 0 && networkType <= 18; }
+	public void addDefaultNetworkActiveListener(OnNetworkActiveListener l) {}
+	public void removeDefaultNetworkActiveListener(OnNetworkActiveListener l) {}
+	public void reportNetworkConnectivity(Network network, boolean hasConnectivity) {}
 }

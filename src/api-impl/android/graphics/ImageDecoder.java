@@ -145,4 +145,24 @@ public final class ImageDecoder implements AutoCloseable {
 
 	@Override
 	public void close() {}
+
+	public static final class DecodeException extends java.io.IOException {
+		public static final int SOURCE_EXCEPTION = 1;
+		public static final int SOURCE_INCOMPLETE = 2;
+		public static final int SOURCE_MALFORMED_DATA = 3;
+		private final int error;
+
+		public DecodeException(int error, String message, Throwable cause) {
+			super(message, cause);
+			this.error = error;
+		}
+
+		public int getError() {
+			return error;
+		}
+	}
+
+	public interface OnPartialImageListener {
+		boolean onPartialImage(DecodeException exception);
+	}
 }

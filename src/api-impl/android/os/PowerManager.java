@@ -206,4 +206,8 @@ public final class PowerManager {
 	public boolean isWakeLockLevelSupported(int level) {
 		return level == PARTIAL_WAKE_LOCK || level == SCREEN_DIM_WAKE_LOCK || level == SCREEN_BRIGHT_WAKE_LOCK || level == FULL_WAKE_LOCK;
 	}
+
+	public boolean isDeviceLightIdleMode() { return false; }
+
+	public float getThermalHeadroom(int forecastSeconds) { return Float.NaN; } // not supported
 }

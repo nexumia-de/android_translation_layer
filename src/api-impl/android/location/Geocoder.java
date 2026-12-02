@@ -23,4 +23,9 @@ public class Geocoder {
 	public static boolean isPresent() {
 		return false;
 	}
+
+	public interface GeocodeListener {
+		void onGeocode(java.util.List<Address> addresses);
+		default void onError(String errorMessage) {}
+	}
 }

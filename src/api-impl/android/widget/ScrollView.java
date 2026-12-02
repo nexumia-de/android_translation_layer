@@ -97,4 +97,13 @@ public class ScrollView extends FrameLayout {
 	public boolean fullScroll(int direction) {
 		return true;
 	}
+
+	/* the GtkScrolledWindow scrolls; these jump instead of animating */
+	public final void smoothScrollBy(int dx, int dy) { scrollBy(dx, dy); }
+	public void fling(int velocity) {}
+	public boolean executeKeyEvent(android.view.KeyEvent event) { return false; }
+	public boolean pageScroll(int direction) { return false; }
+	public boolean arrowScroll(int direction) { return false; }
+	protected int computeScrollDeltaToGetChildRectOnScreen(android.graphics.Rect rect) { return 0; }
+	public final void smoothScrollTo(int x, int y) { scrollTo(x, y); }
 }

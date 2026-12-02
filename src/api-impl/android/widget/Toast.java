@@ -44,4 +44,9 @@ public class Toast {
 	public void cancel() {}
 
 	public void setDuration(int duration) {}
+
+	public static abstract class Callback {
+		public void onToastShown() {}
+		public void onToastHidden() {}
+	}
 }

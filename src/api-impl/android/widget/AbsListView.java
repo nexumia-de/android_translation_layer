@@ -6183,4 +6183,7 @@ public abstract class AbsListView extends AdapterView<ListAdapter> implements Te
 			}
 		}
 	}
+
+	public boolean isSelectedChildViewEnabled() { return mIsChildViewEnabled; }
+	public void setSelectedChildViewEnabled(boolean selectedChildViewEnabled) { mIsChildViewEnabled = selectedChildViewEnabled; }
 }

@@ -159,4 +159,10 @@ public class ProgressBar extends View {
 	public void setIndeterminateTintMode(PorterDuff.Mode tintMode) {}
 
 	public void setProgressTintList(ColorStateList tint) {}
+
+	private int min;
+
+	public int getMin() { return min; }
+	public void setMin(int min) { this.min = min; }
+	public void setProgressDrawableTiled(Drawable d) { setProgressDrawable(d); }
 }

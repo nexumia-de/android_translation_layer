@@ -48,4 +48,6 @@ public class JobParameters implements Parcelable {
 	public Network getNetwork() {
 		return new Network();
 	}
+
+	public boolean isOverrideDeadlineExpired() { return false; }
 }

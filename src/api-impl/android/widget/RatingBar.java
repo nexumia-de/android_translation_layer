@@ -16,4 +16,8 @@ public class RatingBar extends AbsSeekBar {
 	public void setRating(float rating) {
 		setProgress((int)rating);
 	}
+
+	public interface OnRatingBarChangeListener {
+		void onRatingChanged(RatingBar ratingBar, float rating, boolean fromUser);
+	}
 }

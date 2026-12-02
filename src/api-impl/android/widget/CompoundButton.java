@@ -211,4 +211,7 @@ public abstract class CompoundButton extends Button implements Checkable {
 	public PorterDuff.Mode getButtonTintMode() {
 		return null;
 	}
+
+	public void setButtonDrawable(int resId) { setButtonDrawable(resId != 0 ? getContext().getDrawable(resId) : null); }
+	public void setButtonTintMode(android.graphics.PorterDuff.Mode tintMode) {}
 }

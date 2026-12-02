@@ -493,6 +493,12 @@ public class ApplicationInfo extends PackageItemInfo {
 
 	public String[] splitSourceDirs;
 
+	public String[] splitNames;
+
+	public String deviceProtectedDataDir;
+
+	public java.util.UUID storageUuid;
+
 	public void dump(Printer pw, String prefix) {
 		super.dumpFront(pw, prefix);
 		if (className != null) {
@@ -594,6 +600,9 @@ public class ApplicationInfo extends PackageItemInfo {
 		seinfo = orig.seinfo;
 		sharedLibraryFiles = orig.sharedLibraryFiles;
 		dataDir = orig.dataDir;
+		deviceProtectedDataDir = orig.deviceProtectedDataDir;
+		splitNames = orig.splitNames;
+		storageUuid = orig.storageUuid;
 		primaryCpuAbi = orig.primaryCpuAbi;
 		secondaryCpuAbi = orig.secondaryCpuAbi;
 		uid = orig.uid;

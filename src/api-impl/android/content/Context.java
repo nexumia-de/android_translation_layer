@@ -156,6 +156,7 @@ public abstract class Context {
 
 		ApplicationInfo application_info = primary_application.pkg.applicationInfo;
 		application_info.dataDir = Environment.getExternalStorageDirectory().getAbsolutePath();
+		application_info.deviceProtectedDataDir = application_info.dataDir;
 		application_info.nativeLibraryDir = (new File(Environment.getExternalStorageDirectory(), "lib")).getAbsolutePath();
 		package_manager = new PackageManager();
 
@@ -331,6 +332,14 @@ public abstract class Context {
 
 	public Intent registerReceiver(BroadcastReceiver receiver, IntentFilter filter, int flags) {
 		return registerReceiver(receiver, filter);
+	}
+
+	public android.view.Display getDisplay() {
+		return new android.view.WindowManagerImpl().getDefaultDisplay();
+	}
+
+	public int getDeviceId() {
+		return 0;
 	}
 
 	public Looper getMainLooper() {

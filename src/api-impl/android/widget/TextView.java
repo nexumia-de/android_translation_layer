@@ -758,7 +758,7 @@ public class TextView extends View {
 		return getText().length();
 	}
 
-	public void setHighlightColor(int color) {}
+	public void setHighlightColor(int color) { highlightColor = color; }
 
 	public Editable getEditableText() {
 		return new SpannableStringBuilder(getText());
@@ -803,13 +803,14 @@ public class TextView extends View {
 
 	public void setLastBaselineToBottomHeight(int lastBaselineToBottomHeight) {}
 
-	public void setMaxEms(int maxEms) {}
+	public void setMaxEms(int maxEms) { this.maxEms = maxEms; }
 
 	public void setMinEms(int minEms) {}
 
 	public void setPrivateImeOptions(String type) {}
 
 	public boolean setFontVariationSettings(String fontVariationSettings) {
+		fontVariationSettingsValue = fontVariationSettings;
 		return false;
 	}
 
@@ -933,7 +934,12 @@ public class TextView extends View {
 
 	public int getImeOptions() { return 0; }
 
-	public void setShadowLayer(float radius, float dx, float dy, int color) {}
+	public void setShadowLayer(float radius, float dx, float dy, int color) {
+		shadowRadius = radius;
+		shadowDx = dx;
+		shadowDy = dy;
+		shadowColor = color;
+	}
 
 	public int getBreakStrategy() {
 		return break_strategy;
@@ -958,15 +964,12 @@ public class TextView extends View {
 
 	public void setMarqueeRepeatLimit(int marqueeLimit) {}
 
-	public void setShowSoftInputOnFocus(boolean showSoftInputOnFocus) {}
+	public void setShowSoftInputOnFocus(boolean showSoftInputOnFocus) { this.showSoftInputOnFocus = showSoftInputOnFocus; }
 
 	public void setCustomInsertionActionModeCallback(ActionMode.Callback actionModeCallback) {}
 
 	public void setJustificationMode(int justificationMode) {}
 
-	public String getFontFeatureSettings() {
-		return null;
-	}
 
 	public int getJustificationMode() {
 		return 0; // JUSTIFICATION_MODE_NONE
@@ -1040,4 +1043,92 @@ public class TextView extends View {
 	public float getTextScaleX() {
 		return text_scale_x;
 	}
+
+	/* Members Instagram uses; stored or answered like a plain, non-auto-sized TextView */
+	private String fontFeatureSettings;
+	private String fontVariationSettingsValue;
+	private float shadowRadius, shadowDx, shadowDy;
+	private int shadowColor;
+	private int highlightColor = 0x6633B5E5;
+	private int maxEms = -1;
+	private boolean showSoftInputOnFocus = true;
+	private Drawable textCursorDrawable;
+
+	public void setFontFeatureSettings(String fontFeatureSettings) {
+		this.fontFeatureSettings = fontFeatureSettings;
+		getPaint().setFontFeatureSettings(fontFeatureSettings);
+	}
+
+	public String getFontFeatureSettings() { return fontFeatureSettings; }
+
+	public String getFontVariationSettings() { return fontVariationSettingsValue; }
+
+	public float getShadowRadius() { return shadowRadius; }
+	public float getShadowDx() { return shadowDx; }
+	public float getShadowDy() { return shadowDy; }
+	public int getShadowColor() { return shadowColor; }
+
+	public int getHighlightColor() { return highlightColor; }
+
+	public int getMaxEms() { return maxEms; }
+
+	public boolean getShowSoftInputOnFocus() { return showSoftInputOnFocus; }
+
+	public int getCompoundPaddingStart() { return getCompoundPaddingLeft(); }
+	public int getCompoundPaddingEnd() { return getCompoundPaddingRight(); }
+
+	public int getCurrentHintTextColor() {
+		ColorStateList hints = getHintTextColors();
+		return hints != null ? hints.getColorForState(getDrawableState(), hints.getDefaultColor()) : getCurrentTextColor();
+	}
+
+	public int getAutoSizeMinTextSize() { return -1; }
+	public int getAutoSizeMaxTextSize() { return -1; }
+	public int[] getAutoSizeTextAvailableSizes() { return new int[0]; }
+
+	public int getAutofillType() { return isEnabled() ? AUTOFILL_TYPE_TEXT : AUTOFILL_TYPE_NONE; }
+
+	protected MovementMethod getDefaultMovementMethod() { return null; }
+
+	public int getImeActionId() { return 0; }
+
+	public int getLineBounds(int line, android.graphics.Rect bounds) {
+		Layout layout = getLayout();
+		int top = 0, bottom = getLineHeight();
+		if (layout != null) {
+			top = layout.getLineTop(line);
+			bottom = layout.getLineBottom(line);
+		}
+		if (bounds != null)
+			bounds.set(getPaddingLeft(), getPaddingTop() + top, getWidth() - getPaddingRight(), getPaddingTop() + bottom);
+		return getPaddingTop() + bottom;
+	}
+
+	public int getOffsetForPosition(float x, float y) {
+		Layout layout = getLayout();
+		if (layout == null)
+			return -1;
+		int line = layout.getLineForVertical((int)Math.max(0, y - getTotalPaddingTop()));
+		return layout.getOffsetForHorizontal(line, Math.max(0, x - getTotalPaddingLeft()));
+	}
+
+	public Drawable getTextCursorDrawable() { return textCursorDrawable; }
+
+	public void setTextCursorDrawable(Drawable textCursorDrawable) { this.textCursorDrawable = textCursorDrawable; }
+
+	public void setTextCursorDrawable(int textCursorDrawable) {
+		setTextCursorDrawable(textCursorDrawable != 0 ? getContext().getDrawable(textCursorDrawable) : null);
+	}
+
+	public void setError(CharSequence error, Drawable icon) { setError(error); }
+
+	public void setFallbackLineSpacing(boolean enabled) {}
+
+	public void setLineHeight(int lineHeight) {}
+
+	public final void setTextKeepState(CharSequence text) { setText(text); }
+
+	public boolean onPreDraw() { return true; }
+
+	public boolean onPrivateIMECommand(String action, Bundle data) { return false; }
 }

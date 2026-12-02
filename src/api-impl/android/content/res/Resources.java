@@ -144,6 +144,10 @@ public class Resources {
 	private CompatibilityInfo mCompatibilityInfo = CompatibilityInfo.DEFAULT_COMPATIBILITY_INFO;
 	private WeakReference<IBinder> mToken;
 
+	/* the class loader for classes named in resources (custom views); apps set it by reflection
+	 * (Instagram's IgResources), as on Android */
+	private ClassLoader mClassLoader = ClassLoader.getSystemClassLoader();
+
 	static {
 		sPreloadedDrawables = new LongSparseArray[2];
 		sPreloadedDrawables[0] = new LongSparseArray<Drawable.ConstantState>();
@@ -216,6 +220,11 @@ public class Resources {
 	 * @param token The Activity token for determining stack affiliation. Usually null.
 	 * @hide
 	 */
+	/** @hide */
+	public ClassLoader getClassLoader() {
+		return mClassLoader;
+	}
+
 	public Resources(AssetManager assets, DisplayMetrics metrics, Configuration config,
 	                 CompatibilityInfo compatInfo, IBinder token) {
 		mAssets = assets;
@@ -224,7 +233,9 @@ public class Resources {
 			mCompatibilityInfo = compatInfo;
 		}
 		mToken = new WeakReference<IBinder>(token);
-		updateConfiguration(config, metrics);
+		/* not the overridable updateConfiguration: Android's constructor only updates its ResourcesImpl,
+		 * and subclasses (Instagram's) are not initialized yet */
+		updateConfigurationImpl(config, metrics, null);
 		sAllResources.add(this);
 		//        assets.ensureStringBlocks();
 	}
@@ -1763,6 +1774,11 @@ public class Resources {
 	 */
 	public void updateConfiguration(Configuration config,
 	                                DisplayMetrics metrics, CompatibilityInfo compat) {
+		updateConfigurationImpl(config, metrics, compat);
+	}
+
+	private void updateConfigurationImpl(Configuration config,
+	                                     DisplayMetrics metrics, CompatibilityInfo compat) {
 		synchronized (mAccessLock) {
 			if (DEBUG_CONFIG) {
 				Slog.i(TAG, "**** Updating config of " + this + ": old config is " + mConfiguration + " old compat is " + mCompatibilityInfo);

@@ -125,6 +125,12 @@ public class Settings {
 			return Uri.withAppendedPath(CONTENT_URI, name);
 		}
 
+		/* no system settings are stored as strings here */
+		public static String getString(ContentResolver cr, String name) {
+			Integer value = getIntOrNull(cr, name);
+			return value != null ? value.toString() : null;
+		}
+
 		protected static Integer getIntOrNull(ContentResolver cr, String key) {
 			switch (key) {
 				case "accelerometer_rotation":

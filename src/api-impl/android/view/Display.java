@@ -181,4 +181,17 @@ public final class Display {
 	public Mode[] getSupportedModes() {
 		return new Mode[] {getMode()};
 	}
+
+	/* an SDR display without a wide colour gamut */
+	public boolean isWideColorGamut() { return false; }
+
+	public android.graphics.ColorSpace getPreferredWideGamutColorSpace() { return null; }
+
+	public boolean isHdrSdrRatioAvailable() { return false; }
+
+	public float getHdrSdrRatio() { return 1.0f; }
+
+	public void registerHdrSdrRatioChangedListener(java.util.concurrent.Executor executor, java.util.function.Consumer<Display> listener) {}
+
+	public void unregisterHdrSdrRatioChangedListener(java.util.function.Consumer<Display> listener) {}
 }

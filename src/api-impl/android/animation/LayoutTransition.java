@@ -21,4 +21,9 @@ public class LayoutTransition {
 	public void disableTransitionType(int transitionType) {}
 
 	public void setAnimateParentHierarchy(boolean animateParentHierarchy) {}
+
+	public interface TransitionListener {
+		void startTransition(LayoutTransition transition, android.view.ViewGroup container, android.view.View view, int transitionType);
+		void endTransition(LayoutTransition transition, android.view.ViewGroup container, android.view.View view, int transitionType);
+	}
 }

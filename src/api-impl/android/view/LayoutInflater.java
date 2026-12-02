@@ -113,6 +113,10 @@ public class LayoutInflater {
 		Context context = viewContext != null ? viewContext : this.context;
 		constructor.setAccessible(true);
 		View view_instance = (View)constructor.newInstance(context, attrs);
+		if (view_instance instanceof ViewStub) {
+			// like AOSP: the stub inflates later with a clone of this inflater (Instagram reads it)
+			((ViewStub)view_instance).setLayoutInflater(cloneInContext(context));
+		}
 
 		return view_instance;
 	}

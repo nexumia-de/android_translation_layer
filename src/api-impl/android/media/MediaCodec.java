@@ -377,4 +377,36 @@ public class MediaCodec {
 	}
 
 	public static interface OnFrameRenderedListener {}
+
+	public static final class CodecException extends IllegalStateException {
+		private final int errorCode;
+
+		public CodecException(int errorCode, String message) {
+			super(message);
+			this.errorCode = errorCode;
+		}
+
+		public int getErrorCode() {
+			return errorCode;
+		}
+
+		public boolean isRecoverable() {
+			return false;
+		}
+
+		public boolean isTransient() {
+			return false;
+		}
+
+		public String getDiagnosticInfo() {
+			return getMessage();
+		}
+	}
+
+	public static abstract class Callback {
+		public abstract void onInputBufferAvailable(MediaCodec codec, int index);
+		public abstract void onOutputBufferAvailable(MediaCodec codec, int index, BufferInfo info);
+		public abstract void onError(MediaCodec codec, CodecException e);
+		public abstract void onOutputFormatChanged(MediaCodec codec, MediaFormat format);
+	}
 }

@@ -837,6 +837,10 @@ public class Process {
 		return 1000;
 	};
 
+	public static long getStartRequestedUptimeMillis() {
+		return getStartUptimeMillis();
+	}
+
 	public static long getStartElapsedRealtime() {
 		return 1000;
 	};

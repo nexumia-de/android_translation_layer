@@ -17,4 +17,8 @@ public interface WindowInsetsController {
 	int getSystemBarsBehavior();
 	void show(@InsetsType int types);
 	void hide(@InsetsType int types);
+
+	public interface OnControllableInsetsChangedListener {
+		void onControllableInsetsChanged(WindowInsetsController controller, int typeMask);
+	}
 }

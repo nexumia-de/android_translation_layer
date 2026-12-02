@@ -264,6 +264,11 @@ public final class Message implements Parcelable {
 		}
 	}
 
+	/* Android's recycle() without the in-use check; Looper calls it after dispatching */
+	void recycleUnchecked() {
+		recycle();
+	}
+
 	/**
 	 * Make this message like o.  Performs a shallow copy of the data field.
 	 * Does not copy the linked list fields, nor the timestamp or

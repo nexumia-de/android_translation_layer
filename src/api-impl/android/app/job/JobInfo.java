@@ -27,6 +27,8 @@ public class JobInfo {
 	boolean running;
 	long minLatencyMillis;
 	int networkType;
+	private long maxExecutionDelayMillis;
+	private boolean persisted, requiresCharging, requiresDeviceIdle, requiresBatteryNotLow, requiresStorageNotLow, userInitiated;
 
 	public JobInfo() {}
 
@@ -62,6 +64,17 @@ public class JobInfo {
 			delay = initial << Math.min(failedAttempts - 1, 20);
 		return Math.min(delay, MAX_BACKOFF_DELAY_MILLIS);
 	}
+
+	public long getIntervalMillis() { return periodicMillis; }
+	public long getMaxExecutionDelayMillis() { return maxExecutionDelayMillis; }
+	public long getMinLatencyMillis() { return minLatencyMillis; }
+	public int getNetworkType() { return networkType; }
+	public boolean isPersisted() { return persisted; }
+	public boolean isRequireCharging() { return requiresCharging; }
+	public boolean isRequireDeviceIdle() { return requiresDeviceIdle; }
+	public boolean isRequireBatteryNotLow() { return requiresBatteryNotLow; }
+	public boolean isRequireStorageNotLow() { return requiresStorageNotLow; }
+	public boolean isUserInitiated() { return userInitiated; }
 
 	public static long getMinPeriodMillis() {
 		return 1000;
@@ -107,6 +120,7 @@ public class JobInfo {
 		}
 
 		public Builder setOverrideDeadline(long a) {
+			jobInfo.maxExecutionDelayMillis = a;
 			return this;
 		}
 
@@ -116,6 +130,7 @@ public class JobInfo {
 		}
 
 		public Builder setPersisted(boolean persisted) {
+			jobInfo.persisted = persisted;
 			return this;
 		}
 
@@ -143,18 +158,22 @@ public class JobInfo {
 		}
 
 		public Builder setRequiresCharging(boolean requires_charging) {
+			jobInfo.requiresCharging = requires_charging;
 			return this;
 		}
 
 		public Builder setRequiresDeviceIdle(boolean requires_device_idle) {
+			jobInfo.requiresDeviceIdle = requires_device_idle;
 			return this;
 		}
 
 		public Builder setRequiresBatteryNotLow(boolean requires_battery_not_low) {
+			jobInfo.requiresBatteryNotLow = requires_battery_not_low;
 			return this;
 		}
 
 		public Builder setRequiresStorageNotLow(boolean requires_storage_not_low) {
+			jobInfo.requiresStorageNotLow = requires_storage_not_low;
 			return this;
 		}
 
@@ -175,6 +194,11 @@ public class JobInfo {
 		}
 
 		public Builder setExpedited(boolean expedited) {
+			return this;
+		}
+
+		public Builder setUserInitiated(boolean userInitiated) {
+			jobInfo.userInitiated = userInitiated;
 			return this;
 		}
 

@@ -300,4 +300,12 @@ public class ActivityManager {
 
 	public void moveTaskToFront(int taskId, int flags, Bundle options) {
 	}
+
+	public List getHistoricalProcessStartReasons(int maxNum) { return Collections.emptyList(); }
+
+	public int getLockTaskModeState() { return 0; } // LOCK_TASK_MODE_NONE
+
+	public static boolean isLowMemoryKillReportSupported() { return false; }
+
+	public void registerAnrWarningListener(java.util.concurrent.Executor executor, java.util.function.Consumer listener) {}
 }

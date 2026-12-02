@@ -265,4 +265,8 @@ public class NotificationManager {
 			this.suppressedVisualEffects = suppressedVisualEffects;
 		}
 	}
+
+	public boolean areNotificationsPaused() { return false; }
+
+	public int getImportance() { return 3; } // IMPORTANCE_DEFAULT
 }
