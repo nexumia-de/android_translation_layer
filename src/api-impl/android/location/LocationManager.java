@@ -488,6 +488,13 @@ public class LocationManager {
 		return getProviders(enabledOnly);
 	}
 
+	/* null for an unknown provider, as on Android (Instagram asks for it before getLastKnownLocation) */
+	public LocationProvider getProvider(String name) {
+		if (name == null)
+			throw new IllegalArgumentException("invalid provider: null");
+		return PROVIDERS.contains(name) ? new LocationProvider(name) : null;
+	}
+
 	public boolean hasProvider(String provider) {
 		return PROVIDERS.contains(provider);
 	}

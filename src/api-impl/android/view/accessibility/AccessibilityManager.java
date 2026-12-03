@@ -39,6 +39,20 @@ public class AccessibilityManager {
 		return false;
 	}
 
+	/* no services, so their state never changes */
+	public void addAccessibilityServicesStateChangeListener(AccessibilityServicesStateChangeListener listener) {}
+
+	public void addAccessibilityServicesStateChangeListener(java.util.concurrent.Executor executor, AccessibilityServicesStateChangeListener listener) {}
+
+	public boolean removeAccessibilityServicesStateChangeListener(AccessibilityServicesStateChangeListener listener) { return false; }
+
+	public void interrupt() {}
+
+	public boolean isRequestFromAccessibilityTool() { return false; }
+
+	/* the app's own timeout: there is no user setting to raise it */
+	public int getRecommendedTimeoutMillis(int originalTimeout, int uiContentFlags) { return originalTimeout; }
+
 	public interface AccessibilityServicesStateChangeListener {
 		void onAccessibilityServicesStateChanged(AccessibilityManager manager);
 	}

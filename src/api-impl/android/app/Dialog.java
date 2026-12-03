@@ -337,6 +337,10 @@ public class Dialog implements Window.Callback, KeyEvent.Callback, DialogInterfa
 
 	/* KEYCODE_BACK from navigation.c while the dialog shows, like Android:
 	 * the OnKeyListener first, then onKeyUp -> onBackPressed */
+	public boolean dispatchPopulateAccessibilityEvent(android.view.accessibility.AccessibilityEvent event) {
+		return false;
+	}
+
 	public boolean dispatchKeyEvent(KeyEvent event) {
 		if (onKeyListener != null && onKeyListener.onKey(this, event.getKeyCode(), event))
 			return true;
