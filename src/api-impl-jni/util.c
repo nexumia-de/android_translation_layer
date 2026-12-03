@@ -385,3 +385,45 @@ const char *intent_actionname_from_type(int type)
 			return NULL;
 	}
 }
+
+extern GtkWidget *window;
+extern GThread *main_thread_id;
+
+static void free_thread_pango_context(gpointer context)
+{
+	g_object_unref(context);
+}
+
+/* Pango objects are not thread-safe, and the window's context belongs to the main thread; apps lay
+ * out text on other threads too (Instagram's BackgroundLayoutPreparer crashed inside Pango). Other
+ * threads get a context of their own on the same font map, with the window's resolution and font
+ * options so that text measures the same. */
+PangoContext *atl_pango_context(void)
+{
+	static GPrivate thread_context = G_PRIVATE_INIT(free_thread_pango_context);
+	static PangoFontMap *font_map;
+	static double resolution;
+	static cairo_font_options_t *font_options;
+
+	if (g_thread_self() == main_thread_id) {
+		PangoContext *main_context = gtk_widget_get_pango_context(window);
+		if (!font_map) {
+			font_map = g_object_ref(pango_context_get_font_map(main_context));
+			resolution = pango_cairo_context_get_resolution(main_context);
+			const cairo_font_options_t *options = pango_cairo_context_get_font_options(main_context);
+			if (options)
+				font_options = cairo_font_options_copy(options);
+		}
+		return main_context;
+	}
+	PangoContext *context = g_private_get(&thread_context);
+	if (!context) {
+		context = pango_font_map_create_context(font_map ? font_map : pango_cairo_font_map_get_default());
+		if (resolution > 0)
+			pango_cairo_context_set_resolution(context, resolution);
+		if (font_options)
+			pango_cairo_context_set_font_options(context, font_options);
+		g_private_set(&thread_context, context);
+	}
+	return context;
+}

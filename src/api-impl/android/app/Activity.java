@@ -633,6 +633,12 @@ public class Activity extends ContextThemeWrapper implements Window.Callback, Ke
 	public boolean isChangingConfigurations() { return changingConfigurations; }
 
 	@Override
+	public void onWindowAttributesChanged(WindowManager.LayoutParams params) {}
+
+	public boolean dispatchPopulateAccessibilityEvent(android.view.accessibility.AccessibilityEvent event) {
+		return false;
+	}
+
 	public void onContentChanged() {
 		Slog.i(TAG, "- onContentChanged - yay!");
 	}

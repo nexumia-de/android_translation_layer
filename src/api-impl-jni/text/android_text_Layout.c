@@ -61,7 +61,7 @@ static jstring utf8_to_jstring(JNIEnv *env, const char *text, gssize length)
 JNIEXPORT jlong JNICALL Java_android_text_Layout_native_1constructor(JNIEnv *env, jobject object, jstring text, jlong paint, jint width)
 {
 	struct AndroidPaint *android_paint = _PTR(paint);
-	PangoLayout *layout = pango_layout_new(gtk_widget_get_pango_context(window));
+	PangoLayout *layout = pango_layout_new(atl_pango_context());
 	pango_layout_set_font_description(layout, android_paint->font);
 	char *str = jstring_to_utf8(env, text);
 	pango_layout_set_text(layout, str, -1);

@@ -47,6 +47,8 @@ public final class AccessibilityEvent extends AccessibilityRecord {
 	private int contentChangeTypes;
 	private int movementGranularity;
 	private int action;
+	private int textChangeTypes;
+	private boolean accessibilityDataSensitive;
 	private final List<AccessibilityRecord> records = new ArrayList<AccessibilityRecord>();
 
 	public AccessibilityEvent() {}
@@ -61,6 +63,8 @@ public final class AccessibilityEvent extends AccessibilityRecord {
 		contentChangeTypes = event.contentChangeTypes;
 		movementGranularity = event.movementGranularity;
 		action = event.action;
+		textChangeTypes = event.textChangeTypes;
+		accessibilityDataSensitive = event.accessibilityDataSensitive;
 		records.addAll(event.records);
 	}
 
@@ -78,6 +82,10 @@ public final class AccessibilityEvent extends AccessibilityRecord {
 	public void setContentChangeTypes(int changeTypes) { this.contentChangeTypes = changeTypes; }
 	public int getMovementGranularity() { return movementGranularity; }
 	public void setMovementGranularity(int granularity) { this.movementGranularity = granularity; }
+	public int getTextChangeTypes() { return textChangeTypes; }
+	public void setTextChangeTypes(int changeTypes) { this.textChangeTypes = changeTypes; }
+	public boolean isAccessibilityDataSensitive() { return accessibilityDataSensitive; }
+	public void setAccessibilityDataSensitive(boolean sensitive) { this.accessibilityDataSensitive = sensitive; }
 	public int getAction() { return action; }
 	public void setAction(int action) { this.action = action; }
 

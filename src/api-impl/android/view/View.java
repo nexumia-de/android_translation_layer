@@ -1863,8 +1863,26 @@ public class View implements Drawable.Callback {
 
 	public void setAccessibilityDelegate(AccessibilityDelegate delegate) {}
 
+	/* ATL keeps no delegate on the view (setAccessibilityDelegate is a no-op), so the defaults
+	 * cannot recurse through the host: they do what the host's own methods do */
 	public static class AccessibilityDelegate {
 		public void sendAccessibilityEvent(View view, int eventType) {}
+
+		public void sendAccessibilityEventUnchecked(View host, AccessibilityEvent event) {}
+
+		public boolean dispatchPopulateAccessibilityEvent(View host, AccessibilityEvent event) { return false; }
+
+		public void onPopulateAccessibilityEvent(View host, AccessibilityEvent event) {}
+
+		public void onInitializeAccessibilityEvent(View host, AccessibilityEvent event) {}
+
+		public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
+			host.onInitializeAccessibilityNodeInfo(info);
+		}
+
+		public boolean onRequestSendAccessibilityEvent(ViewGroup host, View child, AccessibilityEvent event) { return true; }
+
+		public boolean performAccessibilityAction(View host, int action, android.os.Bundle args) { return false; }
 
 		public AccessibilityNodeProvider getAccessibilityNodeProvider(View host) { return null; }
 	}
@@ -3540,10 +3558,28 @@ public class View implements Drawable.Callback {
 	}
 
 	public AccessibilityNodeInfo createAccessibilityNodeInfo() {
-		return null;
+		AccessibilityNodeInfo info = AccessibilityNodeInfo.obtain(this);
+		onInitializeAccessibilityNodeInfo(info);
+		return info;
 	}
 
-	public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {}
+	/* the view's own state, as on Android; apps read it back (Instagram's tab buttons) */
+	public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
+		info.setClassName(getAccessibilityClassName());
+		if (getContext() != null)
+			info.setPackageName(getContext().getPackageName());
+		info.setContentDescription(getContentDescription());
+		info.setEnabled(isEnabled());
+		info.setClickable(isClickable());
+		info.setLongClickable(isLongClickable());
+		info.setFocused(isFocused());
+		info.setSelected(isSelected());
+		info.setVisibleToUser(isShown());
+		if (isClickable())
+			info.addAction(AccessibilityNodeInfo.ACTION_CLICK);
+		if (isLongClickable())
+			info.addAction(AccessibilityNodeInfo.ACTION_LONG_CLICK);
+	}
 
 	public void onInitializeAccessibilityEvent(AccessibilityEvent event) {}
 

@@ -234,13 +234,15 @@ public final class Sensor {
 	/* Reporting mode constants for sensors. Each sensor will have exactly one
 	   reporting mode associated with it. */
 	// Events are reported at a constant rate.
-	static int REPORTING_MODE_CONTINUOUS = 1;
+	public static final int REPORTING_MODE_CONTINUOUS = 0;
 
 	// Events are reported only when the value changes.
-	static int REPORTING_MODE_ON_CHANGE = 2;
+	public static final int REPORTING_MODE_ON_CHANGE = 1;
 
 	// Upon detection of an event, the sensor deactivates itself and then sends a single event.
-	static int REPORTING_MODE_ONE_SHOT = 3;
+	public static final int REPORTING_MODE_ONE_SHOT = 2;
+
+	public static final int REPORTING_MODE_SPECIAL_TRIGGER = 3;
 
 	// TODO(): The following arrays are fragile and error-prone. This needs to be refactored.
 
@@ -422,6 +424,15 @@ public final class Sensor {
 	 */
 	public int getHandle() {
 		return mHandle;
+	}
+
+	public int getReportingMode() {
+		return getReportingMode(this);
+	}
+
+	/* the sensors that are wake-up sensors by default on Android */
+	public boolean isWakeUpSensor() {
+		return mType == TYPE_PROXIMITY || mType == TYPE_SIGNIFICANT_MOTION;
 	}
 
 	void setRange(float max, float res) {

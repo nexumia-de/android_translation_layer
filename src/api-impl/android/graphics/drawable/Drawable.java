@@ -455,7 +455,56 @@ public class Drawable {
 			}
 		}
 
+		/* a Drawable subclass named by the tag or by <drawable class="...">, as AOSP's
+		 * DrawableInflater does since API 24 (Instagram's tab bar icons) */
+		String name = parser.getName();
+		if (name.equals("drawable"))
+			name = attrs.getAttributeValue(null, "class");
+		if (name != null && name.indexOf('.') >= 0) {
+			Drawable drawable = inflateFromClass(resources, name);
+			if (drawable != null)
+				drawable.inflate(resources, parser, attrs, theme);
+			return drawable;
+		}
+
 		return null;
+	}
+
+	private static final java.util.HashMap<String, java.lang.reflect.Constructor<? extends Drawable>> sDrawableConstructors = new java.util.HashMap<>();
+
+	private static Drawable inflateFromClass(Resources resources, String className) throws XmlPullParserException {
+		try {
+			java.lang.reflect.Constructor<? extends Drawable> constructor;
+			synchronized (sDrawableConstructors) {
+				constructor = sDrawableConstructors.get(className);
+				if (constructor == null) {
+					/* the class loader set on the Resources, else the app's: ATL's Resources
+					 * default to the system class loader, which does not see app classes */
+					Class<?> clazz;
+					try {
+						clazz = Class.forName(className, false, resources.getClassLoader());
+					} catch (ClassNotFoundException e) {
+						try {
+							clazz = Class.forName(className, false, android.app.ActivityThread.currentApplication().getClassLoader());
+						} catch (ClassNotFoundException e2) {
+							/* a framework class ATL does not have (framework-res's
+							 * com.android.internal.graphics.drawable.AnimationScaleListDrawable):
+							 * no drawable, as before this was supported */
+							android.util.Log.w("Drawable", "no drawable class " + className);
+							return null;
+						}
+					}
+					constructor = clazz.asSubclass(Drawable.class).getConstructor();
+					constructor.setAccessible(true);
+					sDrawableConstructors.put(className, constructor);
+				}
+			}
+			return constructor.newInstance();
+		} catch (Exception e) {
+			XmlPullParserException xe = new XmlPullParserException("Error inflating class " + className);
+			xe.initCause(e);
+			throw xe;
+		}
 	}
 
 	public static Drawable createFromResourceStream(Resources resources, TypedValue value, InputStream is, String file,

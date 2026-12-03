@@ -3,6 +3,7 @@
 #include <gtk/gtk.h>
 
 #include "../defines.h"
+#include "../util.h"
 #include "AndroidPaint.h"
 #include "ColorFilter.h"
 #include "pango/pango-font.h"
@@ -164,7 +165,7 @@ extern GtkWidget *window;
 JNIEXPORT void JNICALL Java_android_graphics_Paint_native_1get_1text_1bounds(JNIEnv *env, jclass clazz, jlong paint_ptr, jstring text_ptr, jobject bounds)
 {
 	struct AndroidPaint *paint = _PTR(paint_ptr);
-	PangoLayout *layout = pango_layout_new(gtk_widget_get_pango_context(window));
+	PangoLayout *layout = pango_layout_new(atl_pango_context());
 	pango_layout_set_font_description(layout, paint->font);
 	const char *str = (*env)->GetStringUTFChars(env, text_ptr, NULL);
 	pango_layout_set_text(layout, str, -1);
@@ -192,7 +193,7 @@ JNIEXPORT void JNICALL Java_android_graphics_Paint_native_1set_1text_1align(JNIE
 JNIEXPORT jfloat JNICALL Java_android_graphics_Paint_native_1get_1font_1metrics(JNIEnv *env, jclass clazz, jlong paint_ptr, jobject metrics)
 {
 	struct AndroidPaint *paint = _PTR(paint_ptr);
-	PangoContext *context = gtk_widget_get_pango_context(window);
+	PangoContext *context = atl_pango_context();
 	PangoFontMetrics *font_metrics = pango_context_get_metrics(context, paint->font, NULL);
 	float height = (float)pango_font_metrics_get_height(font_metrics) / PANGO_SCALE;
 	if (metrics) {
@@ -211,7 +212,7 @@ JNIEXPORT jfloat JNICALL Java_android_graphics_Paint_native_1get_1font_1metrics(
 JNIEXPORT jint JNICALL Java_android_graphics_Paint_native_1get_1font_1metrics_1int(JNIEnv *env, jclass clazz, jlong paint_ptr, jobject metrics)
 {
 	struct AndroidPaint *paint = _PTR(paint_ptr);
-	PangoContext *context = gtk_widget_get_pango_context(window);
+	PangoContext *context = atl_pango_context();
 	PangoFontMetrics *font_metrics = pango_context_get_metrics(context, paint->font, NULL);
 	int height = ceil((float)pango_font_metrics_get_height(font_metrics) / PANGO_SCALE);
 	if (metrics) {

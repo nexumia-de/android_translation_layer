@@ -19,6 +19,18 @@ extern "C" {
 #define android_hardware_SensorManager_SENSOR_STATUS_ACCURACY_HIGH 3L
 #undef android_hardware_SensorManager_PRESSURE_STANDARD_ATMOSPHERE
 #define android_hardware_SensorManager_PRESSURE_STANDARD_ATMOSPHERE 1013.25f
+#undef android_hardware_SensorManager_AXIS_X
+#define android_hardware_SensorManager_AXIS_X 1L
+#undef android_hardware_SensorManager_AXIS_Y
+#define android_hardware_SensorManager_AXIS_Y 2L
+#undef android_hardware_SensorManager_AXIS_Z
+#define android_hardware_SensorManager_AXIS_Z 3L
+#undef android_hardware_SensorManager_AXIS_MINUS_X
+#define android_hardware_SensorManager_AXIS_MINUS_X 129L
+#undef android_hardware_SensorManager_AXIS_MINUS_Y
+#define android_hardware_SensorManager_AXIS_MINUS_Y 130L
+#undef android_hardware_SensorManager_AXIS_MINUS_Z
+#define android_hardware_SensorManager_AXIS_MINUS_Z 131L
 /*
  * Class:     android_hardware_SensorManager
  * Method:    register_accelerometer_listener_native
