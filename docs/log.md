@@ -1,5 +1,9 @@
 # Directory Update Log
 
+## 2026-12-03
+* **CoMaps: crash at start, OpenGL fallback**: since native code sees the real API level (`e3b48655`), CoMaps' Drape engine gets 26 instead of 21 and picks Vulkan. Without `ATL_DIRECT_EGL` the SurfaceView has no own `wl_surface`, `vkCreateAndroidSurfaceKHR` passed NULL to `vkCreateWaylandSurfaceKHR`, and Mesa crashed in `wl_proxy_create_wrapper`. It now fails with `VK_ERROR_INITIALIZATION_FAILED`; CoMaps then uses OpenGL ES as before (`Framework.cpp`: invalid Vulkan context → `AndroidOGLContextFactory`). With `ATL_DIRECT_EGL` CoMaps' Vulkan path still aborts (`CHECK(QuerySurfaceSize())`); real Vulkan is not done.
+* **Instagram: login taps did nothing**: every tap on the login screen threw `NoSuchMethodError Telephony.Sms.getDefaultSmsPackage`. Returns null (no default SMS app), as on Android without one.
+
 ## 2026-12-01 (4)
 * **Google Maps through microG, DHL's Standorte map** (#241): DHL's location finder map is the Google Maps SDK (maps-compose), not MapLibre, and gstub's Maps creator returned no map. On the owner's decision the fake GMS package now carries microG's Maps implementation on MapLibre (`play-services-maps-core-mapbox`), unmodified, built from a pinned microG commit in `flatpak/gms-maps` by a cached CI job, with OpenFreeMap's Liberty style (no API key). `ATLGStub` loads the package's resources from that APK and its classes only when a map is opened (else every app with the GMS stub compiled 55 MB of oat at start). `Bitmap` travels through a `Parcel` in-process (`fromBitmap`). DHL gets the GMS stub by default. Tested headless with empty data: map, zoom, pan, postcode search with markers and clusters, marker card ([gms-compat](gms-compat.md#plan-fused-location-and-maps), [apps](apps.md)). Engine grows by about 12 MB (29 MB unpacked). A first, own raster renderer (OpenStreetMap tiles) was dropped for this.
 
