@@ -420,7 +420,13 @@ VkResult bionic_vkCreateAndroidSurfaceKHR(VkInstance instance, const VkAndroidSu
 	GdkDisplay *display = gtk_widget_get_display(pCreateInfo->window->surface_view_widget);
 	VkResult ret;
 
-	if (GDK_IS_WAYLAND_DISPLAY(display)) {
+	if (GDK_IS_WAYLAND_DISPLAY(display) && !pCreateInfo->window->wayland_surface) {
+		/* Only the ATL_DIRECT_EGL path gives the SurfaceView its own wl_surface. Without one, Mesa's
+		 * Wayland WSI dereferences NULL (wl_proxy_create_wrapper) and the app dies. Fail instead, so apps
+		 * that can (CoMaps since it sees API level 26) fall back to OpenGL ES. */
+		fprintf(stderr, "bionic_vkCreateAndroidSurfaceKHR: no Wayland surface for this SurfaceView (ATL_DIRECT_EGL not set)\n");
+		ret = VK_ERROR_INITIALIZATION_FAILED;
+	} else if (GDK_IS_WAYLAND_DISPLAY(display)) {
 		VkWaylandSurfaceCreateInfoKHR wayland_create_info = {
 			.sType = VK_STRUCTURE_TYPE_WAYLAND_SURFACE_CREATE_INFO_KHR,
 			.display = pCreateInfo->window->wayland_display,
