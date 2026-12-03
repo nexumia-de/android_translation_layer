@@ -462,7 +462,8 @@ public class Drawable {
 			name = attrs.getAttributeValue(null, "class");
 		if (name != null && name.indexOf('.') >= 0) {
 			Drawable drawable = inflateFromClass(resources, name);
-			drawable.inflate(resources, parser, attrs, theme);
+			if (drawable != null)
+				drawable.inflate(resources, parser, attrs, theme);
 			return drawable;
 		}
 
@@ -483,7 +484,15 @@ public class Drawable {
 					try {
 						clazz = Class.forName(className, false, resources.getClassLoader());
 					} catch (ClassNotFoundException e) {
-						clazz = Class.forName(className, false, android.app.ActivityThread.currentApplication().getClassLoader());
+						try {
+							clazz = Class.forName(className, false, android.app.ActivityThread.currentApplication().getClassLoader());
+						} catch (ClassNotFoundException e2) {
+							/* a framework class ATL does not have (framework-res's
+							 * com.android.internal.graphics.drawable.AnimationScaleListDrawable):
+							 * no drawable, as before this was supported */
+							android.util.Log.w("Drawable", "no drawable class " + className);
+							return null;
+						}
 					}
 					constructor = clazz.asSubclass(Drawable.class).getConstructor();
 					constructor.setAccessible(true);
