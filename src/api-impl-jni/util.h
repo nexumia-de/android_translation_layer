@@ -58,6 +58,8 @@ void release_nio_buffer(JNIEnv *env, jarray array_ref, jbyte *array);
 int get_nio_buffer_size(JNIEnv *env, jobject buffer);
 
 void atl_ensure_widget_snapshotability(GtkWidget *widget);
+/* the PangoContext for text layout and metrics on the calling thread */
+PangoContext *atl_pango_context(void);
 /* defined in graphics/android_graphics_drawable_Drawable.c */
 GdkPaintable *atl_drawable_paintable_at_bounds(JNIEnv *env, jobject drawable);
 void atl_safe_gtk_label_set_text(GtkLabel *label, const char *str);
