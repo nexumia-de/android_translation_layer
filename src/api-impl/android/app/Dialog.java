@@ -263,6 +263,8 @@ public class Dialog implements Window.Callback, KeyEvent.Callback, DialogInterfa
 	public void onDetachedFromWindow() {}
 
 	@Override
+	public void onWindowAttributesChanged(android.view.WindowManager.LayoutParams params) {}
+
 	public void onContentChanged() {
 	}
 	@Override

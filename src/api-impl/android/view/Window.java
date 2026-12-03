@@ -30,6 +30,10 @@ public class Window {
 		public void onPanelClosed(int featureId, Menu menu);
 
 		public boolean onMenuOpened(int featureId, Menu menu);
+
+		public void onWindowAttributesChanged(WindowManager.LayoutParams attrs);
+
+		public boolean dispatchPopulateAccessibilityEvent(android.view.accessibility.AccessibilityEvent event);
 	}
 
 	public static interface OnFrameMetricsAvailableListener {}

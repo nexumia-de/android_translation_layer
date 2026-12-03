@@ -300,8 +300,11 @@ public class ViewGroup extends View implements ViewParent, ViewManager {
 		removeViewInternal(child);
 	}
 
+	/* not through the overridable removeView, as on Android: ViewAnimator's removeView calls
+	 * removeViewAt, which recursed until the stack overflowed (Instagram) */
 	public void removeViewAt(int index) {
-		removeView(children.get(index));
+		removeViewInternal(children.get(index));
+		requestLayout();
 	}
 
 	public void removeViews(int start, int count) {
