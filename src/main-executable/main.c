@@ -1389,6 +1389,8 @@ enum dbus_request {
 	DBUS_REQUEST_APP_INFO,
 };
 static enum dbus_request dbus_request = DBUS_REQUEST_NONE;
+/* the launcher's activation token from the Activate we answer ourselves (see dbus_request_filter) */
+static char *dbus_activation_token = NULL;
 
 /* runs in GDBus' worker thread; only looks at the request, which is still dispatched as usual */
 static GDBusMessage *dbus_request_filter(GDBusConnection *connection, GDBusMessage *message, gboolean incoming, gpointer user_data)
@@ -1416,6 +1418,20 @@ static GDBusMessage *dbus_request_filter(GDBusConnection *connection, GDBusMessa
 	 * activate() ignores it while the app starts. Answer it here: dispatched as usual, the answer
 	 * would wait until the app has started, and on the first start after an engine update (dex2oat,
 	 * about a minute) Phosh gives up after 25 s and shows "Failed to launch". */
+	if (!g_strcmp0(g_dbus_message_get_member(message), "Activate") && body &&
+	    g_variant_is_of_type(body, G_VARIANT_TYPE("(a{sv})"))) {
+		/* GtkApplication would hand this token to GDK in before_emit, but the message is dropped
+		 * below: keep it for the first window, or Phosh never learns that the app is up and keeps
+		 * its splash screen over the window */
+		g_autoptr(GVariant) platform_data = g_variant_get_child_value(body, 0);
+		const char *token = NULL;
+		if (!g_variant_lookup(platform_data, "activation-token", "&s", &token))
+			g_variant_lookup(platform_data, "desktop-startup-id", "&s", &token);
+		g_mutex_lock(&dbus_request_mutex);
+		if (token && !dbus_activation_token && g_utf8_validate(token, -1, NULL))
+			dbus_activation_token = g_strdup(token);
+		g_mutex_unlock(&dbus_request_mutex);
+	}
 	if (!g_strcmp0(g_dbus_message_get_member(message), "Activate") &&
 	    !(g_dbus_message_get_flags(message) & G_DBUS_MESSAGE_FLAGS_NO_REPLY_EXPECTED)) {
 		GDBusMessage *reply = g_dbus_message_new_method_reply(message);
@@ -2211,6 +2227,13 @@ static void open(GtkApplication *app, GFile **files, gint nfiles, const gchar *h
 	GtkDropTarget *drop_target = gtk_drop_target_new(G_TYPE_STRING, GDK_ACTION_COPY);
 	g_signal_connect(drop_target, "drop", G_CALLBACK(on_drop), NULL);
 	gtk_widget_add_controller(window, GTK_EVENT_CONTROLLER(drop_target));
+	g_mutex_lock(&dbus_request_mutex);
+	char *activation_token = g_steal_pointer(&dbus_activation_token);
+	g_mutex_unlock(&dbus_request_mutex);
+	if (activation_token) { // ends the launcher's startup notification when the window maps
+		gtk_window_set_startup_id(GTK_WINDOW(window), activation_token);
+		g_free(activation_token);
+	}
 	gtk_window_present(GTK_WINDOW(window));
 
 	// set package name as application id for window icon on Wayland. Needs a {package_name}.desktop file defining the icon

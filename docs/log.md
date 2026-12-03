@@ -2,6 +2,7 @@
 
 ## 2026-12-03
 * **CoMaps: crash at start, OpenGL fallback**: since native code sees the real API level (`e3b48655`), CoMaps' Drape engine gets 26 instead of 21 and picks Vulkan. Without `ATL_DIRECT_EGL` the SurfaceView has no own `wl_surface`, `vkCreateAndroidSurfaceKHR` passed NULL to `vkCreateWaylandSurfaceKHR`, and Mesa crashed in `wl_proxy_create_wrapper`. It now fails with `VK_ERROR_INITIALIZATION_FAILED`; CoMaps then uses OpenGL ES as before (`Framework.cpp`: invalid Vulkan context → `AndroidOGLContextFactory`). With `ATL_DIRECT_EGL` CoMaps' Vulkan path still aborts (`CHECK(QuerySurfaceSize())`); real Vulkan is not done.
+* **Phosh's splash screen stayed over every app**: the D-Bus filter answers the launcher's `Activate` itself and drops it (so Phosh does not give up during dex2oat). GtkApplication therefore never saw the platform data and its `activation-token`, the window never ended the startup notification, and Phosh kept its splash until the 'timed out' path or a focus change (owner: "loading screen until I switch away and back"). The filter now keeps the token and the first window gets it with `gtk_window_set_startup_id` before it is presented.
 * **Instagram: login taps did nothing**: every tap on the login screen threw `NoSuchMethodError Telephony.Sms.getDefaultSmsPackage`. Returns null (no default SMS app), as on Android without one.
 
 ## 2026-12-01 (4)
