@@ -130,7 +130,7 @@ public abstract class AndroidKeyStoreRSACipher extends CipherSpi {
 		} catch (IllegalBlockSizeException e) {
 			throw new ProviderException("Keystore operation failed", new KeyStoreException(e.getMessage()));
 		}
-		return cipher.update(input, inputOffset, inputLen);
+		return cipher.update(orEmpty(input), inputOffset, inputLen);
 	}
 
 	@Override
@@ -140,19 +140,25 @@ public abstract class AndroidKeyStoreRSACipher extends CipherSpi {
 		} catch (IllegalBlockSizeException e) {
 			throw new ProviderException("Keystore operation failed", new KeyStoreException(e.getMessage()));
 		}
-		return cipher.update(input, inputOffset, inputLen, output, outputOffset);
+		return cipher.update(orEmpty(input), inputOffset, inputLen, output, outputOffset);
 	}
 
 	@Override
 	protected byte[] engineDoFinal(byte[] input, int inputOffset, int inputLen) throws IllegalBlockSizeException, BadPaddingException {
 		checkAllowed();
-		return cipher.doFinal(input, inputOffset, inputLen);
+		return cipher.doFinal(orEmpty(input), inputOffset, inputLen);
+	}
+
+	/* Cipher.doFinal() reaches the SPI with a null input, which the public Cipher methods of the
+	 * wrapped cipher reject ("Bad arguments") */
+	private static byte[] orEmpty(byte[] input) {
+		return input != null ? input : new byte[0];
 	}
 
 	@Override
 	protected int engineDoFinal(byte[] input, int inputOffset, int inputLen, byte[] output, int outputOffset) throws ShortBufferException, IllegalBlockSizeException, BadPaddingException {
 		checkAllowed();
-		return cipher.doFinal(input, inputOffset, inputLen, output, outputOffset);
+		return cipher.doFinal(orEmpty(input), inputOffset, inputLen, output, outputOffset);
 	}
 
 	@Override
