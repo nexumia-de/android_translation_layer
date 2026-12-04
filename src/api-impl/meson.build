@@ -782,6 +782,7 @@ srcs = [
 	'android/util/SparseLongArray.java',
 	'android/util/StateSet.java',
 	'android/util/StringBuilderPrinter.java',
+	'android/util/TimeFormatException.java',
 	'android/util/TypedValue.java',
 	'android/util/Xml.java',
 	'android/util/XmlPullAttributes.java',
