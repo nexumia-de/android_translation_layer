@@ -92,4 +92,120 @@ public class ViewConfiguration {
 		return 100;
 	}
 
+	/* deprecated unscaled getters and other members with AOSP's default values;
+	 * AppsFlyer (Discord) reads them while fingerprinting the device */
+
+	public static int getScrollBarSize() {
+		return 4;
+	}
+
+	public int getScaledScrollBarSize() {
+		return 4;
+	}
+
+	public static int getFadingEdgeLength() {
+		return 12;
+	}
+
+	public int getScaledFadingEdgeLength() {
+		return 12;
+	}
+
+	public static int getPressedStateDuration() {
+		return 64;
+	}
+
+	public static int getMultiPressTimeout() {
+		return 300;
+	}
+
+	public static int getEdgeSlop() {
+		return 12;
+	}
+
+	public static int getTouchSlop() {
+		return 8;
+	}
+
+	public static int getDoubleTapSlop() {
+		return 100;
+	}
+
+	public static int getWindowTouchSlop() {
+		return 16;
+	}
+
+	public static int getMinimumFlingVelocity() {
+		return 50;
+	}
+
+	public static int getMaximumFlingVelocity() {
+		return 8000;
+	}
+
+	public int getScaledMinimumFlingVelocity(int inputDeviceId, int axis, int source) {
+		return getScaledMinimumFlingVelocity();
+	}
+
+	public int getScaledMaximumFlingVelocity(int inputDeviceId, int axis, int source) {
+		return getScaledMaximumFlingVelocity();
+	}
+
+	public int getScaledHoverSlop() {
+		return 4;
+	}
+
+	public int getScaledMinimumScalingSpan() {
+		return 170;
+	}
+
+	public int getScaledOverscrollDistance() {
+		return 0;
+	}
+
+	public int getScaledOverflingDistance() {
+		return 6;
+	}
+
+	public static float getAmbiguousGestureMultiplier() {
+		return 2.0f;
+	}
+
+	public float getScaledAmbiguousGestureMultiplier() {
+		return 2.0f;
+	}
+
+	@Deprecated
+	public static int getMaximumDrawingCacheSize() {
+		return 480 * 800 * 4; // ARGB8888 of a WVGA screen, as in AOSP
+	}
+
+	public int getScaledMaximumDrawingCacheSize() {
+		return getMaximumDrawingCacheSize();
+	}
+
+	public static long getZoomControlsTimeout() {
+		return 3000;
+	}
+
+	@Deprecated
+	public static long getGlobalActionKeyTimeout() {
+		return 500;
+	}
+
+	public long getDeviceGlobalActionKeyTimeout() {
+		return 500;
+	}
+
+	public static int getDefaultActionModeHideDuration() {
+		return 2000;
+	}
+
+	public static int getHoverTapTimeout() {
+		return 150;
+	}
+
+	public static int getHoverTapSlop() {
+		return 20;
+	}
 }
