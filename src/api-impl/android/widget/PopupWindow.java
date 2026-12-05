@@ -69,6 +69,12 @@ public class PopupWindow {
 		return native_isShowing(popover);
 	}
 
+	public boolean isFocusable() {
+		return focusable;
+	}
+
+	public void update() {}
+
 	public void setFocusable(boolean focusable) {
 		this.focusable = focusable;
 		setTouchModal(focusable || touchModal);

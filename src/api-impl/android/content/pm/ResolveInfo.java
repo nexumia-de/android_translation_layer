@@ -6,6 +6,15 @@ import android.graphics.drawable.Drawable;
 public class ResolveInfo {
 	public ActivityInfo activityInfo = new ActivityInfo();
 	public ServiceInfo serviceInfo = new ServiceInfo();
+	public ProviderInfo providerInfo;
+	public int preferredOrder;
+	public int match;
+	public int specificIndex = -1;
+	public boolean isDefault;
+	public int labelRes;
+	public CharSequence nonLocalizedLabel;
+	public int icon;
+	public String resolvePackageName;
 	public IntentFilter filter = new IntentFilter();
 	public int priority = -500;
 

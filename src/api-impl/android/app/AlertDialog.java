@@ -175,6 +175,15 @@ public class AlertDialog extends Dialog implements DialogInterface {
 			return this;
 		}
 
+		public Builder setOnDismissListener(OnDismissListener onDismissListener) {
+			dialog.setOnDismissListener(onDismissListener);
+			return this;
+		}
+
+		public Builder setCustomTitle(android.view.View customTitleView) {
+			return this;
+		}
+
 		public AlertDialog create() {
 			return dialog;
 		}
