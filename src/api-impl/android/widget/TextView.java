@@ -503,6 +503,14 @@ public class TextView extends View {
 		return maxLines;
 	}
 
+	public boolean isSingleLine() {
+		return maxLines == 1;
+	}
+
+	public ColorStateList getLinkTextColors() {
+		return null;
+	}
+
 	public void setSingleLine() {
 		setSingleLine(true);
 	}

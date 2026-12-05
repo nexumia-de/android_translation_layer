@@ -27,6 +27,7 @@ public class AudioManager {
 	}
 
 	public interface OnAudioFocusChangeListener {
+		void onAudioFocusChange(int focusChange);
 	}
 
 	public static final int AUDIOFOCUS_NONE = 0;

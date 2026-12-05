@@ -555,4 +555,33 @@ public class TextUtils {
 			throw new UnsupportedOperationException();
 		}
 	}
+
+	public static int getOffsetBefore(CharSequence text, int offset) {
+		if (offset == 0)
+			return 0;
+		if (offset == 1)
+			return 0;
+		char c = text.charAt(offset - 1);
+		if (c >= '\uDC00' && c <= '\uDFFF') {
+			char c1 = text.charAt(offset - 2);
+			if (c1 >= '\uD800' && c1 <= '\uDBFF')
+				return offset - 2;
+		}
+		return offset - 1;
+	}
+
+	public static int getOffsetAfter(CharSequence text, int offset) {
+		int len = text.length();
+		if (offset == len)
+			return len;
+		if (offset == len - 1)
+			return len;
+		char c = text.charAt(offset);
+		if (c >= '\uD800' && c <= '\uDBFF') {
+			char c1 = text.charAt(offset + 1);
+			if (c1 >= '\uDC00' && c1 <= '\uDFFF')
+				return offset + 2;
+		}
+		return offset + 1;
+	}
 }

@@ -305,6 +305,14 @@ public class Dialog implements Window.Callback, KeyEvent.Callback, DialogInterfa
 
 	public void onRestoreInstanceState(Bundle savedInstanceState) {}
 
+	/* runs onCreate like show() does, without showing the dialog */
+	public void create() {
+		if (!created) {
+			created = true;
+			onCreate(null);
+		}
+	}
+
 	protected void onCreate(Bundle savedInstanceState) {
 		System.out.println("- onCreate - Dialog!");
 	}

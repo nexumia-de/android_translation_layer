@@ -309,6 +309,19 @@ public class LayerDrawable extends Drawable implements Drawable.Callback {
 	 * @return Whether the {@link Drawable} was replaced (could return false if
 	 *         the id was not found).
 	 */
+	public void setDrawable(int index, Drawable drawable) {
+		ChildDrawable layer = mLayerState.mChildren[index];
+		if (layer.mDrawable != null) {
+			if (drawable != null)
+				drawable.setBounds(layer.mDrawable.getBounds());
+			layer.mDrawable.setCallback(null);
+		}
+		if (drawable != null)
+			drawable.setCallback(this);
+		layer.mDrawable = drawable;
+		invalidateSelf();
+	}
+
 	public boolean setDrawableByLayerId(int id, Drawable drawable) {
 		final ChildDrawable[] layers = mLayerState.mChildren;
 

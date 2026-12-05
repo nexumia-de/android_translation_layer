@@ -420,6 +420,10 @@ public class ViewGroup extends View implements ViewParent, ViewManager {
 
 	public void setMotionEventSplittingEnabled(boolean enabled) {}
 
+	public boolean isMotionEventSplittingEnabled() {
+		return true;
+	}
+
 	public void setOnHierarchyChangeListener(OnHierarchyChangeListener listener) {
 		this.onHierarchyChangeListener = listener;
 	}

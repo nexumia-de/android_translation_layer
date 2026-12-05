@@ -127,6 +127,10 @@ public class Window {
 		return decorView;
 	}
 
+	public View getCurrentFocus() {
+		return decorView != null ? decorView.findFocus() : null;
+	}
+
 	public WindowManager.LayoutParams getAttributes() {
 		return params;
 	}
