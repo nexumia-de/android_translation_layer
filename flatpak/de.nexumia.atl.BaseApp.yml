@@ -102,7 +102,7 @@ modules:
     sources:
       - type: git
         url: https://github.com/nexumia-de/bionic_translation.git
-        commit: f1a3b289090321a1efd57677d89665030b248ac0
+        commit: f6ea80652b2b6dbb2c75ca36f982b40f32acd3ac
         disable-submodules: true
 
   - name: art_standalone
@@ -120,7 +120,7 @@ modules:
     sources:
       - type: git
         url: https://github.com/nexumia-de/art_standalone.git
-        commit: b7df296bed57309da056bc2fa2578402434da8b1
+        commit: 247d37aff1063543930920d31c7710c4e811cd93
 
   - name: libopensles-standalone
     buildsystem: meson

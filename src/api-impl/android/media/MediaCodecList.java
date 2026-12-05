@@ -27,6 +27,17 @@ public class MediaCodecList {
 		}
 	}
 
+	public String findDecoderForFormat(MediaFormat format) {
+		String mime = format.getString("mime");
+		for (int i = 0; i < getCodecCount(); i++) {
+			MediaCodecInfo info = getCodecInfoAt(i);
+			for (String t : info.getSupportedTypes())
+				if (mime != null && t.equalsIgnoreCase(mime))
+					return info.getName();
+		}
+		return null;
+	}
+
 	public MediaCodecInfo[] getCodecInfos() {
 		MediaCodecInfo[] infos = new MediaCodecInfo[getCodecCount()];
 		for (int i = 0; i < infos.length; i++)

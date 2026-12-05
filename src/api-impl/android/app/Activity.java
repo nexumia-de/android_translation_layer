@@ -328,6 +328,43 @@ public class Activity extends ContextThemeWrapper implements Window.Callback, Ke
 	public void onLowMemory() {
 	}
 
+	/* callbacks and hooks the system calls on Android; apps override them and call super */
+	public void onTrimMemory(int level) {
+	}
+
+	protected void onUserLeaveHint() {
+	}
+
+	public boolean onTouchEvent(MotionEvent event) {
+		return false;
+	}
+
+	public boolean dispatchKeyShortcutEvent(KeyEvent event) {
+		return false;
+	}
+
+	public boolean dispatchTrackballEvent(MotionEvent event) {
+		return false;
+	}
+
+	public void onMultiWindowModeChanged(boolean isInMultiWindowMode, Configuration newConfig) {
+	}
+
+	public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode, Configuration newConfig) {
+	}
+
+	protected void onTitleChanged(CharSequence title, int color) {
+	}
+
+	public void openOptionsMenu() {
+	}
+
+	public void onCreateContextMenu(android.view.ContextMenu menu, View v, android.view.ContextMenu.ContextMenuInfo menuInfo) {
+	}
+
+	public void dump(String prefix, java.io.FileDescriptor fd, java.io.PrintWriter writer, String[] args) {
+	}
+
 	/* --- */
 
 	public void setContentView(int layoutResID) throws Exception {
@@ -952,6 +989,10 @@ public class Activity extends ContextThemeWrapper implements Window.Callback, Ke
 	}
 
 	public View onCreateView(View parent, String name, Context context, AttributeSet attrs) {
+		return null;
+	}
+
+	public View onCreateView(String name, Context context, AttributeSet attrs) {
 		return null;
 	}
 

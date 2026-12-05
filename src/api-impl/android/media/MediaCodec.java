@@ -265,6 +265,25 @@ public class MediaCodec {
 
 	public void setParameters(Bundle parameters) {}
 
+	public static MediaCodec createDecoderByType(String type) throws IOException {
+		for (int i = 0; i < MediaCodecList.getCodecCount(); i++) {
+			MediaCodecInfo info = MediaCodecList.getCodecInfoAt(i);
+			for (String t : info.getSupportedTypes())
+				if (t.equalsIgnoreCase(type))
+					return createByCodecName(info.getName());
+		}
+		throw new IOException("no decoder for " + type);
+	}
+
+	public MediaCodecInfo getCodecInfo() {
+		for (int i = 0; i < MediaCodecList.getCodecCount(); i++) {
+			MediaCodecInfo info = MediaCodecList.getCodecInfoAt(i);
+			if (info.getName().equals(codecName))
+				return info;
+		}
+		return null;
+	}
+
 	public static MediaCodec createEncoderByType(String type) throws IOException {
 		System.out.println("MediaCodec.createEncoderByType(" + type + ")");
 		throw new IOException("encoder not yet implemented");
@@ -374,6 +393,13 @@ public class MediaCodec {
 		public int flags;
 		public int offset;
 		public long presentationTimeUs;
+
+		public void set(int newOffset, int newSize, long newTimeUs, int newFlags) {
+			offset = newOffset;
+			size = newSize;
+			presentationTimeUs = newTimeUs;
+			flags = newFlags;
+		}
 	}
 
 	public static interface OnFrameRenderedListener {}
