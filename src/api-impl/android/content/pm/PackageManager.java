@@ -3293,6 +3293,47 @@ public class PackageManager {
 	 *
 	 * @param packageName The name of the package to query
 	 */
+	public InstallSourceInfo getInstallSourceInfo(String packageName) throws NameNotFoundException {
+		return new InstallSourceInfo(getInstallerPackageName(packageName));
+	}
+
+	/* API 33 flag objects: the same flags as a long */
+	public static final class PackageInfoFlags {
+		private final long value;
+		private PackageInfoFlags(long value) { this.value = value; }
+		public static PackageInfoFlags of(long value) { return new PackageInfoFlags(value); }
+		public long getValue() { return value; }
+	}
+
+	public static final class ApplicationInfoFlags {
+		private final long value;
+		private ApplicationInfoFlags(long value) { this.value = value; }
+		public static ApplicationInfoFlags of(long value) { return new ApplicationInfoFlags(value); }
+		public long getValue() { return value; }
+	}
+
+	public static final class ResolveInfoFlags {
+		private final long value;
+		private ResolveInfoFlags(long value) { this.value = value; }
+		public static ResolveInfoFlags of(long value) { return new ResolveInfoFlags(value); }
+		public long getValue() { return value; }
+	}
+
+	public static final class ComponentInfoFlags {
+		private final long value;
+		private ComponentInfoFlags(long value) { this.value = value; }
+		public static ComponentInfoFlags of(long value) { return new ComponentInfoFlags(value); }
+		public long getValue() { return value; }
+	}
+
+	public PackageInfo getPackageInfo(String packageName, PackageInfoFlags flags) throws NameNotFoundException {
+		return getPackageInfo(packageName, (int)flags.getValue());
+	}
+
+	public ApplicationInfo getApplicationInfo(String packageName, ApplicationInfoFlags flags) throws NameNotFoundException {
+		return getApplicationInfo(packageName, (int)flags.getValue());
+	}
+
 	public String getInstallerPackageName(String packageName) {
 		// in its own Flatpak the installer service knows the app store that installed the package
 		if (ATLPaths.in_flatpak)

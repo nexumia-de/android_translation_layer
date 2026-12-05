@@ -212,6 +212,7 @@ srcs = [
 	'android/content/pm/ShortcutInfo.java',
 	'android/content/pm/ShortcutManager.java',
 	'android/content/pm/Signature.java',
+	'android/content/pm/InstallSourceInfo.java',
 	'android/content/pm/SigningInfo.java',
 	'android/content/pm/VerifierInfo.java',
 	'android/content/res/AssetFileDescriptor.java',

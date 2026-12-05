@@ -734,6 +734,63 @@ public abstract class Context {
 		return false;
 	}
 
+	public void sendBroadcast(Intent intent, String receiverPermission, Bundle options) {
+		sendBroadcast(intent);
+	}
+
+	public void sendOrderedBroadcast(Intent intent, String receiverPermission) {
+		sendBroadcast(intent);
+	}
+
+	/* names of the services getSystemService(String) knows, as on Android; null for others */
+	public String getSystemServiceName(Class<?> serviceClass) {
+		if (serviceClass == null)
+			return null;
+		switch (serviceClass.getName()) {
+			case "android.view.LayoutInflater": return LAYOUT_INFLATER_SERVICE;
+			case "android.view.WindowManager": return WINDOW_SERVICE;
+			case "android.app.ActivityManager": return ACTIVITY_SERVICE;
+			case "android.net.ConnectivityManager": return CONNECTIVITY_SERVICE;
+			case "android.media.AudioManager": return AUDIO_SERVICE;
+			case "android.hardware.display.DisplayManager": return DISPLAY_SERVICE;
+			case "android.os.PowerManager": return POWER_SERVICE;
+			case "android.telephony.TelephonyManager": return TELEPHONY_SERVICE;
+			case "android.app.NotificationManager": return NOTIFICATION_SERVICE;
+			case "android.app.job.JobScheduler": return JOB_SCHEDULER_SERVICE;
+			case "android.view.inputmethod.InputMethodManager": return INPUT_METHOD_SERVICE;
+			case "android.view.accessibility.AccessibilityManager": return ACCESSIBILITY_SERVICE;
+			case "android.content.ClipboardManager": return CLIPBOARD_SERVICE;
+			case "android.os.Vibrator": return VIBRATOR_SERVICE;
+			case "android.app.UiModeManager": return UI_MODE_SERVICE;
+			case "android.app.KeyguardManager": return KEYGUARD_SERVICE;
+			case "android.app.AlarmManager": return ALARM_SERVICE;
+			case "android.os.storage.StorageManager": return STORAGE_SERVICE;
+			case "android.os.UserManager": return USER_SERVICE;
+			case "android.view.accessibility.CaptioningManager": return CAPTIONING_SERVICE;
+			case "android.net.wifi.WifiManager": return WIFI_SERVICE;
+			case "android.location.LocationManager": return LOCATION_SERVICE;
+			case "android.hardware.SensorManager": return SENSOR_SERVICE;
+			default: return null;
+		}
+	}
+
+	/* ATL has one display and no attribution tags, splits or virtual devices: the same context fits */
+	public boolean isUiContext() {
+		return true;
+	}
+
+	public Context createAttributionContext(String attributionTag) {
+		return this;
+	}
+
+	public Context createContextForSplit(String splitName) {
+		return this;
+	}
+
+	public Context createDeviceContext(int deviceId) {
+		return this;
+	}
+
 	public void sendBroadcast(Intent intent, String receiverPermission) {
 		sendBroadcast(intent);
 	}
