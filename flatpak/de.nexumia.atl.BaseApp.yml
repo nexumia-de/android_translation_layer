@@ -102,7 +102,7 @@ modules:
     sources:
       - type: git
         url: https://github.com/nexumia-de/bionic_translation.git
-        commit: f1a3b289090321a1efd57677d89665030b248ac0
+        commit: 80c83c28876997fb766264cd80b2b45706b4ce96
         disable-submodules: true
 
   - name: art_standalone
