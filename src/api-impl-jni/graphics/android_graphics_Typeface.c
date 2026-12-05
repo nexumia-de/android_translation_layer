@@ -24,6 +24,7 @@ JNIEXPORT jstring JNICALL Java_android_graphics_Typeface_nativeAddFontFile(JNIEn
 	if (pattern && FcPatternGetString(pattern, FC_FAMILY, 0, &family) == FcResultMatch &&
 	    FcConfigAppFontAddFile(FcConfigGetCurrent(), (const FcChar8 *)path)) {
 		family_jstr = (*env)->NewStringUTF(env, (const char *)family);
+		atl_pango_fonts_changed(); // the font maps of the other threads
 		if (on_main_thread)
 			font_map_config_changed(NULL);
 		else // the font map belongs to the main thread

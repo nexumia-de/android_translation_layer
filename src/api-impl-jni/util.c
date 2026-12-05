@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include <gtk/gtk.h>
+#include <pango/pangofc-fontmap.h>
 
 #include "src/api-impl-jni/defines.h"
 #include "util.h"
@@ -389,41 +390,69 @@ const char *intent_actionname_from_type(int type)
 extern GtkWidget *window;
 extern GThread *main_thread_id;
 
-static void free_thread_pango_context(gpointer context)
+/* bumped when a font file is added, so that the font maps of other threads drop their caches */
+static gint font_generation;
+
+void atl_pango_fonts_changed(void)
 {
-	g_object_unref(context);
+	g_atomic_int_inc(&font_generation);
+}
+
+struct thread_pango {
+	PangoFontMap *font_map;
+	PangoContext *context;
+	gint font_generation;
+};
+
+static void free_thread_pango_context(gpointer data)
+{
+	struct thread_pango *thread_pango = data;
+	g_object_unref(thread_pango->context);
+	g_object_unref(thread_pango->font_map);
+	g_free(thread_pango);
 }
 
 /* Pango objects are not thread-safe, and the window's context belongs to the main thread; apps lay
- * out text on other threads too (Instagram's BackgroundLayoutPreparer crashed inside Pango). Other
- * threads get a context of their own on the same font map, with the window's resolution and font
- * options so that text measures the same. */
+ * out text on other threads too (Instagram's BackgroundLayoutPreparer crashed inside Pango). Font
+ * maps are not thread-safe either: when the main thread's font map dropped its caches for a font
+ * an app had added, React Native measuring text on its JS thread crashed in Pango (Discord). So
+ * other threads get a font map and context of their own, with the window's resolution and font
+ * options so that text measures the same; added fonts reach them through font_generation. */
 PangoContext *atl_pango_context(void)
 {
 	static GPrivate thread_context = G_PRIVATE_INIT(free_thread_pango_context);
-	static PangoFontMap *font_map;
 	static double resolution;
 	static cairo_font_options_t *font_options;
+	static gboolean have_main_settings;
 
 	if (g_thread_self() == main_thread_id) {
 		PangoContext *main_context = gtk_widget_get_pango_context(window);
-		if (!font_map) {
-			font_map = g_object_ref(pango_context_get_font_map(main_context));
+		if (!have_main_settings) {
 			resolution = pango_cairo_context_get_resolution(main_context);
 			const cairo_font_options_t *options = pango_cairo_context_get_font_options(main_context);
 			if (options)
 				font_options = cairo_font_options_copy(options);
+			have_main_settings = TRUE;
 		}
 		return main_context;
 	}
-	PangoContext *context = g_private_get(&thread_context);
-	if (!context) {
-		context = pango_font_map_create_context(font_map ? font_map : pango_cairo_font_map_get_default());
+	struct thread_pango *thread_pango = g_private_get(&thread_context);
+	gint generation = g_atomic_int_get(&font_generation);
+	if (!thread_pango) {
+		thread_pango = g_new0(struct thread_pango, 1);
+		thread_pango->font_map = pango_cairo_font_map_new();
+		thread_pango->context = pango_font_map_create_context(thread_pango->font_map);
+		thread_pango->font_generation = generation;
 		if (resolution > 0)
-			pango_cairo_context_set_resolution(context, resolution);
+			pango_cairo_context_set_resolution(thread_pango->context, resolution);
 		if (font_options)
-			pango_cairo_context_set_font_options(context, font_options);
-		g_private_set(&thread_context, context);
+			pango_cairo_context_set_font_options(thread_pango->context, font_options);
+		g_private_set(&thread_context, thread_pango);
+	} else if (thread_pango->font_generation != generation) {
+		thread_pango->font_generation = generation;
+		if (PANGO_IS_FC_FONT_MAP(thread_pango->font_map))
+			pango_fc_font_map_config_changed(PANGO_FC_FONT_MAP(thread_pango->font_map));
+		pango_context_changed(thread_pango->context);
 	}
-	return context;
+	return thread_pango->context;
 }
