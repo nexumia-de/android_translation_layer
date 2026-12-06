@@ -51,9 +51,12 @@ static void activity_unfocus(JNIEnv *env, jobject activity)
 			atl_callback_exception(env);
 	}
 
-	J__Activity__performStop(env, activity);
-	if ((*env)->ExceptionCheck(env))
-		atl_callback_exception(env);
+	/* not twice: one an app in front had already stopped (see on_window_active) */
+	if (!_GET_BOOL_FIELD(activity, "stopped")) {
+		J__Activity__performStop(env, activity);
+		if ((*env)->ExceptionCheck(env))
+			atl_callback_exception(env);
+	}
 
 	J__Activity__onWindowFocusChanged(env, activity, false);
 	if ((*env)->ExceptionCheck(env))
@@ -353,12 +356,58 @@ JNIEXPORT jboolean JNICALL Java_android_app_Activity_nativeResumeActivity(JNIEnv
 	return found;
 }
 
+/*
+ * An app opened in front of this one (the browser for a login), like Android: the current activity
+ * is paused and stopped while the other app has the focus and resumed when the user comes back.
+ * Login libraries (AppAuth) read the result in onResume and, without a redirect, cancel there;
+ * otherwise their empty activity stayed in front and the app kept a login it thought was running
+ * (Post & DHL). Only after ATL opened something: other focus changes keep the activity running.
+ */
+static gboolean opened_external = FALSE;
+static jobject covered_activity = NULL;
+
+static gboolean resume_covered_activity(gpointer data)
+{
+	JNIEnv *env = get_jni_env();
+	jobject activity = covered_activity;
+	covered_activity = NULL;
+	if (!activity)
+		return G_SOURCE_REMOVE;
+	/* a redirect may have resumed it, or started and finished other activities, meanwhile */
+	if ((*env)->IsSameObject(env, activity, activity_current) && _GET_BOOL_FIELD(activity, "paused"))
+		activity_focus(env, activity);
+	_UNREF(activity);
+	return G_SOURCE_REMOVE;
+}
+
+static void on_window_active(GObject *object, GParamSpec *pspec, gpointer data)
+{
+	JNIEnv *env = get_jni_env();
+	if (!gtk_window_is_active(GTK_WINDOW(object))) {
+		if (opened_external && activity_current && !covered_activity && !_GET_BOOL_FIELD(activity_current, "paused")) {
+			covered_activity = _REF(activity_current);
+			activity_unfocus(env, activity_current);
+		}
+		opened_external = FALSE;
+	} else if (covered_activity) {
+		/* the browser's redirect comes as onNewIntent through D-Bus and may arrive just after the
+		 * focus; on Android onNewIntent comes before onResume, so wait a moment */
+		g_timeout_add(1000, resume_covered_activity, NULL);
+	}
+}
+
 JNIEXPORT void JNICALL Java_android_app_Activity_nativeOpenURI(JNIEnv *env, jclass class, jstring uriString)
 {
 	static XdpPortal *portal = NULL;
 	if (!portal) {
 		portal = xdp_portal_new();
 	}
+	static gboolean watching = FALSE;
+	if (!watching && window) {
+		g_signal_connect(window, "notify::is-active", G_CALLBACK(on_window_active), NULL);
+		watching = TRUE;
+	}
+	opened_external = TRUE;
 
 	const char *uri = (*env)->GetStringUTFChars(env, uriString, NULL);
 	xdp_portal_open_uri(portal, NULL, uri, XDP_OPEN_URI_FLAG_NONE, NULL, NULL, NULL);

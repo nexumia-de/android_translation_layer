@@ -2411,6 +2411,37 @@ public class PackageManager {
 	 * @see #GET_INTENT_FILTERS
 	 * @see #GET_RESOLVED_FILTER
 	 */
+	/* the app's activities whose intent filters take the intent's action, data scheme and
+	 * authority/path and all of its categories */
+	private static List<ResolveInfo> queryOwnActivities(Intent intent) {
+		List<ResolveInfo> list = new ArrayList<ResolveInfo>();
+		ATLLoadedApp app = ATLLoadedApp.getPrimaryApplication();
+		if (app == null || intent.getAction() == null)
+			return list;
+		Uri data = intent.getData();
+		String scheme = data != null ? data.getScheme() : null;
+		for (PackageParser.Activity activity : app.pkg.activities) {
+			for (PackageParser.IntentInfo intentInfo : activity.intents) {
+				if (!intentInfo.matchAction(intent.getAction()))
+					continue;
+				if (intentInfo.match(intent.getAction(), null, scheme, data, null, null) < 0)
+					continue;
+				boolean categories = true;
+				if (intent.getCategories() != null)
+					for (String category : intent.getCategories())
+						categories &= intentInfo.hasCategory(category);
+				if (!categories)
+					continue;
+				ResolveInfo info = new ResolveInfo();
+				info.activityInfo = activity.info;
+				info.filter = intentInfo;
+				list.add(info);
+				break;
+			}
+		}
+		return list;
+	}
+
 	public List<ResolveInfo> queryIntentActivities(Intent intent,
 	                                               int flags) {
 		if ("android.intent.action.VIEW".equals(intent.getAction()) && intent.getData() != null
@@ -2424,7 +2455,12 @@ public class PackageManager {
 			ri.filter.addCategory("android.intent.category.BROWSABLE");
 			ri.filter.addDataScheme("http");
 			ri.filter.addDataScheme("https");
-			return new ArrayList<ResolveInfo>(Arrays.asList(ri));
+			List<ResolveInfo> list = new ArrayList<ResolveInfo>(Arrays.asList(ri));
+			/* like Android, also the app's own activities that take the link (exported or not, the
+			 * caller is the app itself): Post & DHL's alternative login only accepts its own in-app
+			 * CustomTabsActivity as browser, and AppAuth found none and gave up silently */
+			list.addAll(queryOwnActivities(intent));
+			return list;
 		}
 		/* FIXME - we may need to return more than one */
 		/* a modifiable list, as on Android: apps add to it (Auth0 merges two queries with addAll) */
