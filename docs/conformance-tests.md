@@ -97,4 +97,5 @@ reason when the fix is too big for it, and an issue.
 | `Context.fileList()` was always empty | fixed |
 | `Context.MODE_APPEND` missing, `openFileOutput` always truncated | fixed |
 | `Intent` keeps no categories (`addCategory` does nothing) | known failure, issue #260: real categories change intent resolution for every app |
+| All 20 tests pass on Android 14 (emulator, first run of the workflow) | the expected values are confirmed |
 | `Parcel.readBundle()` declares a checked exception Android's does not | noted; apps are compiled against Android and do not notice |

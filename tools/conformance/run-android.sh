@@ -12,7 +12,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 root=$here/../..
 work=$1
 mkdir -p "$work"
-platform=$(ls -d "$ANDROID_HOME"/platforms/android-* | sort -V | tail -1)
+# the newest released platform, no preview
+platform=$(ls -d "$ANDROID_HOME"/platforms/android-* | grep -E "/android-[0-9]+$" | sort -V | tail -1)
 d8=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/d8
 echo "platform $platform, d8 $d8"
 
