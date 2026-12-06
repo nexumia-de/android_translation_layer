@@ -69,7 +69,7 @@ problem, not its absence.
   and `com.google.android.gsf` with Google's certificate to every app
   (`gstub.jar`). Duolingo then binds the integrity service, finds none,
   and is in the "fails" row above. Since 2026-11-02 this fork turns the
-  stub on only for the apps in `GMS_STUB_APPS` (`ATLToggles.java`,
+  stub on only for the apps in `res/app-defaults.txt` ([app defaults](app-defaults.md),
   currently DB Navigator), so Duolingo sees no Play Store, like the
   GrapheneOS profile with the API blocked, which is the row that works.
   Any Duolingo test from before that build, or run with

@@ -68,8 +68,8 @@ packages, and no Google certificate anywhere. An installed microG is
 then also reported with its own certificate, which the client
 libraries reject.
 
-Apps that need it by default are listed in `GMS_STUB_APPS`
-(`ATLToggles.gmsStub()`); `ATL_GMS_STUB=0` still turns it off for them.
+Apps that need it by default are listed in `res/app-defaults.txt`
+([app defaults](app-defaults.md)); `ATL_GMS_STUB=0` still turns it off for them.
 DB Navigator is the first (2026-11-03): without the stub, the client
 library's failed location and messaging connections ended in Google's
 error "DB Navigator won't run without Google Play services, which are

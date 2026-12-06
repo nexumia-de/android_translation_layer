@@ -1,0 +1,4 @@
+# Conformance tests that fail in ATL: Class#method, then what is wrong.
+# The test run fails when a test fails that is not listed here, and when a
+# listed test passes (docs/conformance-tests.md).
+BundleParcelTest#testIntentCategories  issue #260: Intent keeps no categories (addCategory does nothing); real ones change intent resolution for every app

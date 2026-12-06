@@ -84,7 +84,7 @@ custom_target('ghax.jar', build_by_default: true, input: [ghax_jar], output: ['g
 # test-runner.jar
 subdir('src/test-runner')
 
-custom_target('test_runner.jar', build_by_default: false, input: [test_runner_jar], output: ['test_runner.jar'],
+test_runner_dex = custom_target('test_runner.jar', build_by_default: false, input: [test_runner_jar], output: ['test_runner.jar'],
               install: true,
               install_dir : get_option('libdir') / 'java/dex/android_translation_layer',
               command: ['dx', '--dex', '--incremental', '--output='+join_paths(builddir_base, 'test_runner.jar'), test_runner_jar.full_path()])
@@ -96,6 +96,12 @@ install_data([
              	'res/fonts.xml'
              ],
              install_dir: join_paths(get_option('prefix'), get_option('datadir')) + '/atl/system/etc')
+
+# settings single apps need, read by android.atl.AppDefaults next to api-impl.jar
+# (also in the build directory, for RUN_FROM_BUILDDIR)
+configure_file(input: 'res/app-defaults.txt', output: 'app-defaults.txt', copy: true,
+               install: true,
+               install_dir: get_option('libdir') / 'java/dex/android_translation_layer')
 
 # opening an apk file asks to install it, see --install-ask
 install_data('res/desktop/com.gitlab.android_translation_layer.install.desktop',
@@ -164,6 +170,12 @@ upcalls_header_tgt = custom_target('upcalls.h', input: [hax_jar, 'extern_upcalls
                                              '--classpath', bootclasspath, '--short-class-names', '@INPUT1@'])
 
 upcalls_header = declare_dependency(sources: upcalls_header_tgt)
+
+# conformance.apk and the test that runs it in ATL (docs/conformance-tests.md)
+subdir('tests/conformance')
+
+# android.atl.AppDefaults on a plain JVM, and res/app-defaults.txt itself
+test('app-defaults', find_program('tests/app-defaults/run.sh'), args: [meson.current_build_dir() / 'app-defaults-test'], suite: 'tools')
 
 # every ATL_* environment variable is documented (docs/environment-variables.md)
 test('env-docs', find_program('tools/check-env-docs.sh'), suite: 'tools')

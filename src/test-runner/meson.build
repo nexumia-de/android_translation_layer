@@ -80,7 +80,8 @@ if ant.found()
 	                                 '-Dbuild=@PRIVATE_DIR@',
 	                                 '-Djavaargs=' + ' '.join(java_args + ['-classpath', hax_jar.full_path()]),
 	                        ],
-	                        depend_files: srcs + ['build.xml', hax_jar.full_path()],
+	                        depend_files: srcs + ['build.xml'],
+	                        depends: hax_jar,
 	)
 else
 	test_runner_jar = jar('test_runner', srcs,

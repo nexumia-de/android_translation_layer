@@ -65,6 +65,27 @@ the separate user `claude` without sudo or doas.
   Android. Do not trace or fix crash by crash before these ran.
 - Keep each app's feature states in [docs/app-audit.md](docs/app-audit.md).
 
+## Framework code
+
+- Implement what Android documents, for every app. No package names, app
+  names or version checks in `src/`; what one app needs differently is a
+  general setting plus a line in `res/app-defaults.txt`
+  ([app defaults](docs/app-defaults.md)).
+- Fix a bug in the layer it is in (`Layout`, not every `View` that uses
+  it).
+- Behaviour that Android shows but does not document gets a comment
+  starting with `QUIRK:` that says what Android does and how that is known
+  (test on a phone, AOSP source, public report with link), and a
+  conformance test where one is possible.
+- A fix of behaviour that needs no screen comes with a test in
+  `tests/conformance/` ([conformance tests](docs/conformance-tests.md)).
+  Run `meson test -C builddir` before every pull request.
+- A method that still does nothing after a change is named as such in the
+  pull request ("Remaining gaps").
+- If an app fails in its copy protection, DRM or anti-tamper library and
+  not in a missing API, say so in [docs/apps.md](docs/apps.md) before
+  working on it; disguises are the owner's choice per app.
+
 ## Upstream contributions
 
 The owner wants to support upstream without burdening the maintainers

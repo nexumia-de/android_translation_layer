@@ -23,6 +23,8 @@ Change history is in [log.md](log.md).
 
 * [Bringing up and auditing an app](app-bring-up.md) - The order of work for every app: manifest, static gap and stub list, run-time stub log, comparison with real Android, per-feature audit.
 * [Stub log](stub-log.md) - `ATL_STUB_LOG=1` prints every framework stub an app reaches with its caller and number of calls, in every build: log format, the tools that read it, what counts as a stub, how the build adds it, tests.
+* [Conformance tests](conformance-tests.md) - A test APK of framework behaviour, built with ATL without the Android SDK, run in ATL by `meson test` and installable on an Android phone; known failures; what the first tests found.
+* [Default settings per app](app-defaults.md) - `res/app-defaults.txt`: the settings single apps need (`ATL_GMS_STUB`), one line per app, instead of package names in the code.
 * [App status](apps.md) - Every Android app tried with ATL, its state, the cause of failures and the fixes.
 * [App audit](app-audit.md) - Per app and feature: what works, what is stubbed or missing, what is wrong or untested, with the evidence.
 * [Google Play services compatibility](gms-compat.md) - GMS, Firebase and Play APIs in the tested apps, local or server-only, why a local GMS needs Google's certificate, and `ATL_GMS_STUB`.
