@@ -96,34 +96,28 @@ app only touches behind a check (camera, Bluetooth) may never be hit.
 
 ## 3. Stub log
 
-ATL has no switch for this yet. `tools/atl-stublog-rewrite.py` adds a call to
-`android.atl.StubLog.hit` to every method that is empty or only returns a
-default value; each logs once with six stack frames as `ATL-STUB`. The
-rewritten sources are for a local build only and are **never committed**.
-Whether a stub log belongs in ATL itself is a question for upstream
-([fork workflow](fork-workflow.md)).
+Every stub of ATL reports its first call when `ATL_STUB_LOG` is set
+([stub log](stub-log.md)); no extra build is needed:
 
 ```sh
-git worktree add --detach ~/scratch-stublog HEAD && cd ~/scratch-stublog
-python3 -I tools/atl-stublog-rewrite.py .
-meson setup builddir --prefix=$HOME/.local --libdir=lib --buildtype=debugoptimized -Ddownload_tool_deps=true
-ninja -C builddir install        # installs over ~/.local
-# run the app headless, see development environment
-grep -A6 ATL-STUB app.log
+ATL_STUB_LOG=1 tools/headless-shot.sh -l app.log -- android-translation-layer ... app.apk
+grep -A6 '^ATL-STUB ' app.log
 ```
 
-Afterwards install the normal build again with `ninja -C <checkout>/builddir
-install`. A run takes one fresh data directory per app. ATL's own lines
-containing `STUB` or `not implemented` are in the same log.
+A run takes one fresh data directory per app. ATL's own lines containing
+`STUB` or `not implemented` are in the same log.
 
 Read the log before tracing by hand:
 
-- `tools/atl-stub-hits.py app.log` prints each hit with the first frame
-  outside the framework. With `-` there, ATL called itself: mostly noise.
+- `tools/atl-stub-hits.py app.log` prints each hit with its number of calls
+  and the first frame outside the framework. With `-` there, ATL called
+  itself: mostly noise.
 - For "hangs silently", look at the last stubs before the app went quiet,
   above all registration and callback methods (`register*`, `add*Listener`,
   `set*Callback`): the app waits for an event a stub never sends.
-- Compare the hits of two runs when a tap does nothing.
+- Compare the hits of two runs when a tap does nothing
+  (`tools/atl-stub-hits.py --names`), and the hits of all apps before and
+  after a change to shared code (`tools/app-smoke.sh -c OLD_DIR`).
 
 A stub on the log is not a bug in itself; it is one when the app depends on
 what the real method does. Some hits are harmless on purpose (hooks, status
