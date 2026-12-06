@@ -45,12 +45,22 @@ public class Instrumentation {
 
 			System.out.println("targetPackage: " + target_package);
 
-			if (target_package != null) {
+			/* an APK that tests itself is loaded already */
+			if (target_package != null && !target_package.equals(ATLLoadedApp.getPrimaryApplication().pkg.packageName)) {
 				String target_path = android.os.Environment.getExternalStorageDirectory() + "/../_installed_apks_/" + target_package + ".apk";
 
 				ATLLoadedApp.getPrimaryApplication().default_resources.getAssets().addAssetPath(target_path);
 
 				patchClassLoader(ATLLoadedApp.getPrimaryApplication().class_loader, new File(target_path));
+			}
+
+			/* test_runner.jar is on java.class.path, which the app's class loader does not
+			 * see when the framework is on the boot class path */
+			if (ATLLoadedApp.class.getClassLoader() != ClassLoader.getSystemClassLoader()) {
+				for (String path : System.getProperty("java.class.path").split(File.pathSeparator)) {
+					if (path.endsWith("/test_runner.jar"))
+						patchClassLoader(ATLLoadedApp.getPrimaryApplication().class_loader, new File(path));
+				}
 			}
 
 			Class<? extends Instrumentation> cls = ATLLoadedApp.getPrimaryApplication()
