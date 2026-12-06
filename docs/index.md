@@ -16,11 +16,13 @@ Change history is in [log.md](log.md).
 * [Development environment](dev-environment.md) - The owner's phone as test device: separate user, build into `~/.local`, headless test display, required hosts.
 * [Back navigation](navigation.md) - Header bar button, edge swipe and Escape/Alt+Left as Android back (KEYCODE_BACK), the ATL_NAVIGATION setting, headless tests with wl-pointer key.
 * [Base cost of ATL apps](performance.md) - Plan to lower memory and idle cost of every ATL app (Gadgetbridge first): measures, order of work, the code analysis of the base cost, the measured fixes, and the evaluation of all measurements with what can still be implemented (GPU memory, app image, anonymous memory), with what apps can share in per-app Flatpaks.
+* [Environment variables of this fork](environment-variables.md) - Every `ATL_*` variable this fork adds, its effect, default and the page that explains it; checked against the source by `tools/check-env-docs.sh`.
 * [Checks only the phone can do](owner-checks.md) - Measurements and tests cloud sessions left for the phone, with what to run, what to look at and which change waits for each.
 
 # Apps
 
 * [Bringing up and auditing an app](app-bring-up.md) - The order of work for every app: manifest, static gap and stub list, run-time stub log, comparison with real Android, per-feature audit.
+* [Stub log](stub-log.md) - `ATL_STUB_LOG=1` prints every framework stub an app reaches with its caller and number of calls, in every build: log format, the tools that read it, what counts as a stub, how the build adds it, tests.
 * [App status](apps.md) - Every Android app tried with ATL, its state, the cause of failures and the fixes.
 * [App audit](app-audit.md) - Per app and feature: what works, what is stubbed or missing, what is wrong or untested, with the evidence.
 * [Google Play services compatibility](gms-compat.md) - GMS, Firebase and Play APIs in the tested apps, local or server-only, why a local GMS needs Google's certificate, and `ATL_GMS_STUB`.

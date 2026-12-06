@@ -1,0 +1,13 @@
+Fixture$Inner.empty	1
+Fixture.empty	3
+Fixture.onTouch	1
+Fixture.returnsEmptyArray	1
+Fixture.returnsEmptyList	1
+Fixture.returnsEmptyString	1
+Fixture.returnsFalse	1
+Fixture.returnsMinusOne	1
+Fixture.returnsMinusOneLong	1
+Fixture.returnsNewList	1
+Fixture.returnsNull	1
+Fixture.returnsZeroDouble	1
+Fixture.staticEmpty	1

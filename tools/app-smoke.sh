@@ -3,27 +3,35 @@
 # whether it is still running after the delay, with a screenshot each, so a
 # change can be checked for "the apps still start" (issue #118).
 #
-# Usage: tools/app-smoke.sh [-o DIR] [-d SECONDS] [APP...]
+# Usage: tools/app-smoke.sh [-o DIR] [-d SECONDS] [-c OLD_DIR] [APP...]
 #
 #   -o DIR      output directory (default ~/work/perf-runs/smoke-<date>)
 #   -d SECONDS  time from exec to the screenshot (default 45)
+#   -c OLD_DIR  compare with the output directory of an earlier run: prints
+#               the apps whose result changed and the stubs each app reaches
+#               now but did not then, and exits 1 if an app that was ok is
+#               not ok any more
 #   APP         subset of the names below (default all)
 #
-# Prints one line per app: name, result, seconds, and the first crash line
-# of the log if there is one. Results: ok (running at the screenshot, no
-# crash line), crash (running but a crash line in the log), exited (the
-# app was gone before the screenshot), missing (APK not in ~/work/apks).
-# Look at DIR/<app>.png to see what the app showed. APKs are the ones in
-# ~/work/apks (F-Droid, Aurora Store and direct downloads), started as
-# perf-suite.sh starts them: -w 360 -h 720 --sdk-int 26.
+# Prints one line per app: name, result, seconds, the first crash line of
+# the log if there is one, and the number of framework stubs the app reached
+# (docs/stub-log.md). Results: ok (running at the screenshot, no crash
+# line), crash (running but a crash line in the log), exited (the app was
+# gone before the screenshot), missing (APK not in ~/work/apks).
+# Look at DIR/<app>.png to see what the app showed; DIR/<app>.stubs lists
+# the stubs, DIR/commit the ATL commit of the tools' checkout. APKs are the
+# ones in ~/work/apks (F-Droid, Aurora Store and direct downloads), started
+# as perf-suite.sh starts them: -w 360 -h 720 --sdk-int 26.
 set -u
 tools=$(cd "$(dirname "$0")" && pwd)
 out=$HOME/work/perf-runs/smoke-$(date +%Y%m%d-%H%M)
 delay=45
-while getopts "o:d:h" opt; do
+old=
+while getopts "o:d:c:h" opt; do
 	case $opt in
 	o) out=$OPTARG ;;
 	d) delay=$OPTARG ;;
+	c) old=$OPTARG ;;
 	h) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit 0 ;;
 	*) exit 1 ;;
 	esac
@@ -58,12 +66,14 @@ apk_for() {
 }
 
 mkdir -p "$out"
+git -C "$tools" rev-parse --short HEAD >"$out/commit" 2>/dev/null || echo unknown >"$out/commit"
+export ATL_STUB_LOG=1
 crash='FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT|Unable to Launch JVM|Failed to map image|java.lang.UnsatisfiedLinkError|Aborted'
 for app in $all; do
 	apks=$(apk_for "$app")
 	first=${apks%% *}
 	if [ -z "$apks" ] || [ ! -f "$first" ]; then
-		printf '%s\tmissing\t-\t-\n' "$app"
+		printf '%s\tmissing\t-\t-\t-\n' "$app"
 		continue
 	fi
 	t0=$(date +%s)
@@ -76,5 +86,23 @@ for app in $all; do
 	fi
 	line=$(grep -m1 -E "$crash" "$out/$app.log" 2>/dev/null | cut -c1-160)
 	[ "$result" = ok ] && [ -n "$line" ] && result=crash
-	printf '%s\t%s\t%s\t%s\n' "$app" "$result" "$(($(date +%s) - t0))" "${line:--}"
+	grep '^ATL-STUB ' "$out/$app.log" 2>/dev/null | cut -d' ' -f2 | sort -u >"$out/$app.stubs"
+	printf '%s\t%s\t%s\t%s\t%s\n' "$app" "$result" "$(($(date +%s) - t0))" "${line:--}" "$(wc -l <"$out/$app.stubs")"
 done | tee "$out/smoke.tsv"
+
+[ -n "$old" ] || exit 0
+echo
+echo "Compared with $old ($(cat "$old/commit" 2>/dev/null || echo unknown) -> $(cat "$out/commit")):"
+worse=0
+while IFS="$(printf '\t')" read -r app result _; do
+	before=$(awk -F'\t' -v a="$app" '$1 == a { print $2 }' "$old/smoke.tsv")
+	[ -n "$before" ] || continue
+	if [ "$before" != "$result" ]; then
+		echo "$app: $before -> $result"
+		[ "$before" = ok ] && worse=1
+	fi
+	# old runs have no stub lists
+	[ -f "$old/$app.stubs" ] || continue
+	sort -u "$old/$app.stubs" | comm -13 - "$out/$app.stubs" | sed "s/^/$app: new stub /"
+done <"$out/smoke.tsv"
+exit $worse

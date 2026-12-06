@@ -57,11 +57,13 @@ endif
 # hax.jar
 subdir('src/api-impl')
 
-# api-impl.jar
+# api-impl.jar (with -Dstub_log=true it is built further down, from the instrumented hax.jar)
+if not get_option('stub_log')
 custom_target('api-impl.jar', build_by_default: true, input: [hax_jar], output: ['api-impl.jar'],
               install: true,
               install_dir : get_option('libdir') / 'java/dex/android_translation_layer',
               command: ['dx', '--dex', '--incremental', '--output='+join_paths(builddir_base, 'api-impl.jar'), hax_jar.full_path()])
+endif
 
 # gstub.jar
 subdir('src/gstub')
@@ -162,6 +164,19 @@ upcalls_header_tgt = custom_target('upcalls.h', input: [hax_jar, 'extern_upcalls
                                              '--classpath', bootclasspath, '--short-class-names', '@INPUT1@'])
 
 upcalls_header = declare_dependency(sources: upcalls_header_tgt)
+
+# every ATL_* environment variable is documented (docs/environment-variables.md)
+test('env-docs', find_program('tools/check-env-docs.sh'), suite: 'tools')
+
+# api-impl.jar with the stub log: every framework stub calls android.atl.StubLog.hit(),
+# which prints it when ATL_STUB_LOG is set (docs/stub-log.md)
+if get_option('stub_log')
+	subdir('tools/stub_log_gen')
+	custom_target('api-impl.jar', build_by_default: true, input: [hax_stublog_jar], output: ['api-impl.jar'],
+	              install: true,
+	              install_dir : get_option('libdir') / 'java/dex/android_translation_layer',
+	              command: ['dx', '--dex', '--incremental', '--output='+join_paths(builddir_base, 'api-impl.jar'), hax_stublog_jar.full_path()])
+endif
 
 # TODO: switch everything over from relative paths and move this to src/shared_includes
 shared_includes_dir = include_directories('src/api-impl-jni/')

@@ -173,6 +173,8 @@ modules:
   # this checkout, so local changes are built too
   - name: android-translation-layer
     buildsystem: meson
+    # the tool tests of meson.build (stub log, documented variables)
+    run-tests: true
     sources:
       - type: dir
         path: ..
