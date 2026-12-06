@@ -1,0 +1,101 @@
+package de.nexumia.atl.conformance;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.os.Handler;
+import android.os.HandlerThread;
+import android.test.AndroidTestCase;
+import android.util.DisplayMetrics;
+import android.util.TypedValue;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+
+/** What an app gets from its Context. */
+public class ContextTest extends AndroidTestCase {
+	public void testPackage() throws Exception {
+		assertEquals("de.nexumia.atl.conformance", getContext().getPackageName());
+		PackageManager pm = getContext().getPackageManager();
+		PackageInfo info = pm.getPackageInfo(getContext().getPackageName(), 0);
+		assertEquals("1.0", info.versionName);
+		assertEquals(1, info.versionCode);
+		try {
+			pm.getPackageInfo("does.not.exist.anywhere", 0);
+			fail("no NameNotFoundException");
+		} catch (PackageManager.NameNotFoundException expected) {
+		}
+	}
+
+	public void testSharedPreferences() {
+		SharedPreferences prefs = getContext().getSharedPreferences("conformance", 0);
+		prefs.edit().clear().commit();
+		assertFalse(prefs.contains("k"));
+		assertTrue(prefs.edit().putString("k", "v").putInt("n", 3).putBoolean("b", true).commit());
+		assertEquals("v", prefs.getString("k", null));
+		assertEquals(3, prefs.getInt("n", 0));
+		assertTrue(prefs.getBoolean("b", false));
+		assertEquals(3, prefs.getAll().size());
+		prefs.edit().remove("k").apply();
+		assertEquals("gone", prefs.getString("k", "gone"));
+		// a second handle of the same name sees the same data
+		assertEquals(3, getContext().getSharedPreferences("conformance", 0).getInt("n", 0));
+	}
+
+	public void testFiles() throws Exception {
+		File dir = getContext().getFilesDir();
+		assertTrue(dir.isDirectory());
+		FileOutputStream out = getContext().openFileOutput("conformance.txt", 0);
+		out.write("abc".getBytes());
+		out.close();
+		assertEquals(3, new File(dir, "conformance.txt").length());
+		assertTrue(Arrays.asList(getContext().fileList()).contains("conformance.txt"));
+		out = getContext().openFileOutput("conformance.txt", Context.MODE_APPEND);
+		out.write("de".getBytes());
+		out.close();
+		assertEquals(5, new File(dir, "conformance.txt").length());
+		assertTrue(getContext().deleteFile("conformance.txt"));
+		assertNotNull(getContext().getCacheDir());
+	}
+
+	public void testDimensions() {
+		DisplayMetrics metrics = getContext().getResources().getDisplayMetrics();
+		assertTrue(metrics.density > 0);
+		assertEquals(2 * metrics.density, TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 2, metrics), 0.001f);
+		assertEquals(7f, TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_PX, 7, metrics), 0);
+	}
+
+	public void testHandlerOrder() throws Exception {
+		HandlerThread thread = new HandlerThread("conformance");
+		thread.start();
+		Handler handler = new Handler(thread.getLooper());
+		final List<String> order = new ArrayList<>();
+		final CountDownLatch done = new CountDownLatch(3);
+		handler.postDelayed(new Runnable() {
+			public void run() {
+				order.add("delayed");
+				done.countDown();
+			}
+		}, 100);
+		handler.post(new Runnable() {
+			public void run() {
+				order.add("first");
+				done.countDown();
+			}
+		});
+		handler.post(new Runnable() {
+			public void run() {
+				order.add("second");
+				done.countDown();
+			}
+		});
+		assertTrue(done.await(5, TimeUnit.SECONDS));
+		assertEquals(Arrays.asList("first", "second", "delayed"), order);
+		thread.quit();
+	}
+}

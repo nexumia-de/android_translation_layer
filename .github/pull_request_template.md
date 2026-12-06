@@ -12,6 +12,10 @@
 
 <!-- Log excerpt or screenshots before and after; the stubs involved (ATL_STUB_LOG=1). -->
 
+## Remaining gaps
+
+<!-- What this adds only as a declaration or stub, and what is still wrong. "None" if so. -->
+
 ## Checks
 
 - [ ] ATL builds; `meson test -C builddir` passes

@@ -1,0 +1,24 @@
+# Settings single apps need to work in ATL, applied when the variable is not
+# set in the environment (docs/app-defaults.md).
+#
+# One line per app: the package name, a colon, then NAME=value pairs. Text
+# after a hash sign is a comment. Above each line: what fails without it,
+# and since when.
+#
+# Only for settings an app cannot work without. Allowed variables are listed
+# in android.atl.AppDefaults; a variable that sends data to someone (such as
+# ATL_GOOGLE_SERVICES) is never set here.
+
+# Shows Google's "won't run without Google Play services" error (2026-11-03)
+de.hafas.android.db: ATL_GMS_STUB=1
+
+# Gets the location only through Google's fused location client (2026-11-19)
+com.fairtiq.android: ATL_GMS_STUB=1
+
+# People and Liked You need the location, which it gets only through fused
+# location (2026-11-26)
+com.bumble.app: ATL_GMS_STUB=1
+
+# Its Packstation and branch finder map is Google Maps, drawn by microG's
+# Maps on MapLibre (2026-12-01)
+de.dhl.paket: ATL_GMS_STUB=1
