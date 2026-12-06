@@ -83,6 +83,7 @@ public abstract class Context {
 	private final static String TAG = "Context";
 
 	public static final int MODE_PRIVATE = 0;
+	public static final int MODE_APPEND = 0x8000;
 	public static final String ACCOUNT_SERVICE = "account";
 	public static final String ACTIVITY_SERVICE = "activity";
 	public static final String AUDIO_SERVICE = "audio";
@@ -582,7 +583,7 @@ public abstract class Context {
 	public FileOutputStream openFileOutput(String name, int mode) throws java.io.FileNotFoundException {
 		if (Log.isLoggable(TAG, Log.VERBOSE))
 			Slog.v(TAG, "openFileOutput called for: '" + name + "'");
-		return new FileOutputStream(android.os.Environment.getExternalStorageDirectory().getPath() + "/files/" + name);
+		return new FileOutputStream(android.os.Environment.getExternalStorageDirectory().getPath() + "/files/" + name, (mode & MODE_APPEND) != 0);
 	}
 
 	public int checkCallingOrSelfPermission(String permission) {
@@ -855,7 +856,8 @@ public abstract class Context {
 	}
 
 	public String[] fileList() {
-		return new String[0];
+		String[] names = getFilesDir().list();
+		return names != null ? names : new String[0];
 	}
 
 	public void revokeUriPermission(Uri uri, int mode) {
