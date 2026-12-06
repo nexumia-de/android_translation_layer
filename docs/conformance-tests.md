@@ -45,8 +45,7 @@ A test belongs here when:
 - it checks behaviour that Android documents, with a value that is the same
   on every Android phone (not a screen size, a locale or a vendor's choice);
 - it needs no display, account, network or permission dialog;
-- it passes on Android. A test written from the documentation alone and
-  never run on a phone says so in a comment.
+- it passes on Android; the workflow `Conformance on Android` checks that.
 
 # Running it
 
@@ -65,21 +64,20 @@ cage, with its data and ART cache in `builddir/conformance`, and
 Without `cage` the test is skipped; the engine Flatpak build has none, so CI
 builds the APK and does not run it.
 
-On an Android phone with USB debugging, from a computer with `adb`:[^am-instrument]
-
-```sh
-adb install -r builddir/tests/conformance/conformance.apk
-```
+On Android, automatically: the workflow `Conformance on Android` starts an
+Android 14 emulator for every pull request that touches the tests and runs
+`tools/conformance/run-android.sh`. That script builds the APK against the
+Android SDK's `android.jar` (so a test that uses something Android does not
+have fails to compile), installs it with `adb` and runs it:[^am-instrument]
 
 ```sh
 adb shell am instrument -w -r de.nexumia.atl.conformance/android.test.InstrumentationTestRunner
 ```
 
-The APK carries a JAR signature (scheme v1) made for the build directory;
-Android asks for a newer scheme only from `targetSdkVersion` 30 on, and the
-APK has 28. **Not yet done**: neither the install nor a run on a real phone
-was tried so far; until one passed, the tests are checked against Android's
-documentation only.
+Any failure there fails the job: a test that fails on Android is wrong and
+gets corrected, never listed. The script works the same with a phone on USB
+(`ANDROID_HOME` set, USB debugging on). The emulator action is
+`ReactiveCircus/android-emulator-runner` (Apache-2.0), pinned by commit.
 
 # Known failures
 

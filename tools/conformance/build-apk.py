@@ -2,11 +2,12 @@
 """Build the conformance test APK without the Android SDK.
 
 Usage: build-apk.py --src DIR --manifest XML --classpath CP --bootclasspath CP
-                    --work DIR --output APK
+                    --work DIR --output APK [--d8 D8]
 
 Compiles the tests with javac against ATL's own framework classes, turns
 them into classes.dex with dx, compiles the manifest with axml.py and packs
-both. With jarsigner and keytool the APK is signed with a key made for this
+both. With --d8 and the Android SDK's android.jar as boot class path (CI,
+tools/conformance/run-android.sh) it needs no ATL build. With jarsigner and keytool the APK is signed with a key made for this
 build directory (JAR signature, enough for adb install up to targetSdk 29).
 """
 import argparse
@@ -22,6 +23,7 @@ def main():
     parser = argparse.ArgumentParser()
     for name in ("src", "manifest", "classpath", "bootclasspath", "work", "output"):
         parser.add_argument("--" + name, required=True)
+    parser.add_argument("--d8", help="the Android SDK's d8, used instead of dx")
     args = parser.parse_args()
     here = os.path.dirname(os.path.realpath(__file__))
     classes = os.path.join(args.work, "classes")
@@ -33,7 +35,12 @@ def main():
                     "-bootclasspath", args.bootclasspath, "-classpath", args.classpath,
                     "-d", classes] + sources, check=True)
     dex = os.path.join(args.work, "classes.dex")
-    subprocess.run(["dx", "--dex", "--output=" + dex, classes], check=True)
+    if args.d8:
+        class_files = sorted(glob.glob(os.path.join(classes, "**", "*.class"), recursive=True))
+        subprocess.run([args.d8, "--lib", args.bootclasspath.split(":")[0], "--min-api", "21",
+                        "--output", args.work] + class_files, check=True)
+    else:
+        subprocess.run(["dx", "--dex", "--output=" + dex, classes], check=True)
     manifest = os.path.join(args.work, "AndroidManifest.xml")
     subprocess.run([sys.executable, "-I", os.path.join(here, "axml.py"), args.manifest, manifest], check=True)
 
