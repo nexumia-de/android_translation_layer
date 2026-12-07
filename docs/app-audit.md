@@ -164,7 +164,7 @@ Result: the core works on the phone. The date picker is the biggest unknown.
 | Packstation | `wrong` | Compose cards 200 px wide |
 | Mehr, login button | `wrong` | No arrows, white button without text |
 | Login | `owner` | Owner logged in on 2026-11-20: tokens stored, but shipment list and Kundenkonto (dhl.de pages in a WebView) stayed anonymous, because the app hands its dhl.de session to the WebView through `CookieManager`, a stub then. Real `CookieManager` since 2026-11-22: headless, the app's own cookies (CSRF, session) reach WebKit and the page's cookies come back (OneTrust, Adobe). Logged-in shipment list: owner test |
-| Identity check (AusweisApp) | `partly` | "Check device and ID card" passes with the phone's NFC chip (2026-12-07); online identification not yet tried |
+| Identity check (AusweisApp) | `works` | device check and online identification with PIN work with the phone's NFC chip (owner, 2026-12-07) |
 | Device check | `untested` | RootBeer's effect still open |
 | Whatever needs Bluetooth LE | `missing` | `bluetooth.le` absent; what uses it was not traced |
 | Push messages | `out of scope` | FCM |
