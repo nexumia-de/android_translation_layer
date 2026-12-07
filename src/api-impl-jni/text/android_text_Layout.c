@@ -325,6 +325,70 @@ JNIEXPORT void JNICALL Java_android_text_Layout_native_1draw(JNIEnv *env, jobjec
 	gtk_snapshot_append_layout(snapshot, pango_layout, &android_paint->color);
 }
 
+/* gradient types as in android.graphics.Shader */
+#define GRADIENT_LINEAR 1
+
+/* text drawn with a gradient shader (Compose's Brush text, e.g. a shimmer): the glyphs are the
+ * mask the gradient is drawn through; the paint's colour alone is black there */
+JNIEXPORT void JNICALL Java_android_text_Layout_native_1draw_1gradient(JNIEnv *env, jobject object, jlong layout, jlong snapshot_ptr, jlong paint_ptr, jint gradient, jfloatArray geometry_array, jintArray colors_array, jfloatArray offsets_array, jboolean repeating)
+{
+	PangoLayout *pango_layout = PANGO_LAYOUT(_PTR(layout));
+	GtkSnapshot *snapshot = GTK_SNAPSHOT(_PTR(snapshot_ptr));
+	struct AndroidPaint *android_paint = _PTR(paint_ptr);
+
+	jsize n_stops = (*env)->GetArrayLength(env, colors_array);
+	if (n_stops < 2 || (*env)->GetArrayLength(env, offsets_array) < n_stops) {
+		gtk_snapshot_append_layout(snapshot, pango_layout, &android_paint->color);
+		return;
+	}
+	PangoRectangle ink, logical;
+	pango_layout_get_pixel_extents(pango_layout, &ink, &logical);
+	graphene_rect_t bounds, ink_bounds;
+	graphene_rect_init(&bounds, logical.x, logical.y, logical.width, logical.height);
+	graphene_rect_init(&ink_bounds, ink.x, ink.y, ink.width, ink.height);
+	graphene_rect_union(&bounds, &ink_bounds, &bounds);
+
+	jfloat *geometry = (*env)->GetFloatArrayElements(env, geometry_array, NULL);
+	jint *colors = (*env)->GetIntArrayElements(env, colors_array, NULL);
+	jfloat *offsets = (*env)->GetFloatArrayElements(env, offsets_array, NULL);
+	GskColorStop *stops = g_new(GskColorStop, n_stops);
+	for (int i = 0; i < n_stops; i++) {
+		uint32_t color = colors[i];
+		stops[i].offset = CLAMP(offsets[i], i ? stops[i - 1].offset : 0, 1);
+		stops[i].color = (GdkRGBA){
+			((color >> 16) & 0xff) / 255.f,
+			((color >> 8) & 0xff) / 255.f,
+			(color & 0xff) / 255.f,
+			((color >> 24) & 0xff) / 255.f * android_paint->color.alpha,
+		};
+	}
+
+	gtk_snapshot_push_mask(snapshot, GSK_MASK_MODE_ALPHA);
+	gtk_snapshot_append_layout(snapshot, pango_layout, &(GdkRGBA){1, 1, 1, 1});
+	gtk_snapshot_pop(snapshot);
+	if (gradient == GRADIENT_LINEAR) {
+		graphene_point_t start = GRAPHENE_POINT_INIT(geometry[0], geometry[1]);
+		graphene_point_t end = GRAPHENE_POINT_INIT(geometry[2], geometry[3]);
+		if (repeating)
+			gtk_snapshot_append_repeating_linear_gradient(snapshot, &bounds, &start, &end, stops, n_stops);
+		else
+			gtk_snapshot_append_linear_gradient(snapshot, &bounds, &start, &end, stops, n_stops);
+	} else {
+		graphene_point_t center = GRAPHENE_POINT_INIT(geometry[0], geometry[1]);
+		float radius = MAX(geometry[2], 0.001f);
+		if (repeating)
+			gtk_snapshot_append_repeating_radial_gradient(snapshot, &bounds, &center, radius, radius, 0, 1, stops, n_stops);
+		else
+			gtk_snapshot_append_radial_gradient(snapshot, &bounds, &center, radius, radius, 0, 1, stops, n_stops);
+	}
+	gtk_snapshot_pop(snapshot);
+
+	g_free(stops);
+	(*env)->ReleaseFloatArrayElements(env, offsets_array, offsets, JNI_ABORT);
+	(*env)->ReleaseIntArrayElements(env, colors_array, colors, JNI_ABORT);
+	(*env)->ReleaseFloatArrayElements(env, geometry_array, geometry, JNI_ABORT);
+}
+
 JNIEXPORT void JNICALL Java_android_text_Layout_native_1draw_1custom_1canvas(JNIEnv *env, jobject object, jlong layout, jobject canvas, jobject paint)
 {
 	PangoLayout *pango_layout = PANGO_LAYOUT(_PTR(layout));

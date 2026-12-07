@@ -185,6 +185,14 @@ JNIEXPORT void JNICALL Java_android_text_Layout_native_1draw
 
 /*
  * Class:     android_text_Layout
+ * Method:    native_draw_gradient
+ * Signature: (JJJI[F[I[FZ)V
+ */
+JNIEXPORT void JNICALL Java_android_text_Layout_native_1draw_1gradient
+  (JNIEnv *, jobject, jlong, jlong, jlong, jint, jfloatArray, jintArray, jfloatArray, jboolean);
+
+/*
+ * Class:     android_text_Layout
  * Method:    native_draw_custom_canvas
  * Signature: (JLandroid/graphics/Canvas;Landroid/graphics/Paint;)V
  */
