@@ -180,9 +180,22 @@ public class GskCanvas extends RecordingCanvas {
 
 	@Override
 	public void drawRect(float left, float top, float right, float bottom, Paint paint) {
-		// TODO: implement xfermode using gtk_snapshot_push_composite in GTK >= 4.22
-		if (paint != null && paint.getXfermode() != null)
+		/* SRC_OVER is plain drawing: Compose reuses its paints and sets SRC_OVER back after another
+		 * blend mode, so skipping every paint with a transfer mode lost Claude's top bar background */
+		int mode = paint != null ? paint.atlPorterDuffMode() : -1;
+		if (mode >= 0 && mode != PorterDuff.Mode.SRC_OVER.nativeInt) {
+			if (native_pushComposite(snapshot, mode, left, top, right, bottom)) {
+				drawRectPlain(left, top, right, bottom, paint);
+				native_pop(snapshot, 1);
+			}
 			return;
+		}
+		if (paint != null && paint.getXfermode() != null && mode < 0)
+			return;
+		drawRectPlain(left, top, right, bottom, paint);
+	}
+
+	private void drawRectPlain(float left, float top, float right, float bottom, Paint paint) {
 		if (hasGradient(paint)) {
 			Path path = new Path();
 			path.addRect(left, top, right, bottom, Path.Direction.CW);
