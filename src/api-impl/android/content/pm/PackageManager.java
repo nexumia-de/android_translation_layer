@@ -2281,6 +2281,9 @@ public class PackageManager {
 				return android.bluetooth.BluetoothAdapter.atlReachable() || hasBluetoothController();
 			case FEATURE_TELEPHONY:
 				return android.telephony.TelephonyManager.hasModem();
+			case FEATURE_NFC:
+				/* NFC through pcscd: the phone's reader, or any PC/SC reader */
+				return android.nfc.NfcAdapter.getDefaultAdapter(null) != null;
 			default:
 				Slog.e(TAG, "!!!!!!! hasSystemFeature: case >" + name + "< is not implemented yet");
 				return false;
