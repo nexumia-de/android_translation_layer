@@ -257,6 +257,25 @@ JNIEXPORT void JNICALL Java_android_content_Context_nativeShareCopy(JNIEnv *env,
 	}
 }
 
+/* the OpenURI portal with "ask": the desktop's app chooser for the file; takes over fd */
+JNIEXPORT void JNICALL Java_android_content_Context_nativeShareOpenWith(JNIEnv *env, jclass class, jint fd)
+{
+	GDBusConnection *connection = g_bus_get_sync(G_BUS_TYPE_SESSION, NULL, NULL);
+	OpenURI *openuri = open_uri_proxy_new_sync(connection, 0, "org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop", NULL, NULL);
+	GVariantBuilder opt_builder;
+	g_variant_builder_init(&opt_builder, G_VARIANT_TYPE_VARDICT);
+	g_variant_builder_add(&opt_builder, "{sv}", "ask", g_variant_new_boolean(TRUE));
+	GUnixFDList *fd_list = g_unix_fd_list_new_from_array(&fd, 1);
+	GError *error = NULL;
+	if (!open_uri_call_open_file_sync(openuri, "", g_variant_new("h", 0), g_variant_builder_end(&opt_builder), fd_list, NULL, NULL, NULL, &error)) {
+		fprintf(stderr, "share: OpenURI portal: %s\n", error->message);
+		g_error_free(error);
+	}
+	g_object_unref(fd_list);
+	g_object_unref(openuri);
+	g_object_unref(connection);
+}
+
 JNIEXPORT void JNICALL Java_android_content_Context_nativeShareEmail(JNIEnv *env, jclass class, jstring text_jstr, jint fd)
 {
 	GDBusConnection *connection = g_bus_get_sync(G_BUS_TYPE_SESSION, NULL, NULL);

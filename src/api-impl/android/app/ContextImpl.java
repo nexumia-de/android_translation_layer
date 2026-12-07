@@ -396,33 +396,49 @@ public final class ContextImpl extends Context {
 	}
 
 	/* a layer in the app window like every dialog: phoc would show a window of its own over the accent colour */
-	private void showShareDialog(String text, ParcelFileDescriptor fd, Uri stream) {
+	private void showShareDialog(final String text, final ParcelFileDescriptor fd, final Uri stream, final String type) {
 		final int fd_int = fd != null ? fd.getFd() : -1;
-		AlertDialog dialog = new AlertDialog(this);
-		dialog.setTitle("Share");
-		String detail = fd != null ? stream.getLastPathSegment() : text;
-		if (detail != null)
-			dialog.setMessage(detail);
-		dialog.setButton(DialogInterface.BUTTON_POSITIVE, "Copy", new DialogInterface.OnClickListener() {
-			@Override
-			public void onClick(DialogInterface d, int which) {
-				nativeShareCopy(text, fd_int);
-			}
-		});
-		dialog.setButton(DialogInterface.BUTTON_NEUTRAL, "Email", new DialogInterface.OnClickListener() {
-			@Override
-			public void onClick(DialogInterface d, int which) {
-				nativeShareEmail(text, fd_int);
-			}
-		});
-		dialog.setButton(DialogInterface.BUTTON_NEGATIVE, "Cancel", new DialogInterface.OnClickListener() {
-			@Override
-			public void onClick(DialogInterface d, int which) {}
-		});
+		final String name = fd != null ? stream.getLastPathSegment() : null;
+		/* no XDG share portal yet: what the desktop offers for a file instead of Android's share targets */
+		final java.util.ArrayList<String> actions = new java.util.ArrayList<>();
+		if (fd != null) {
+			actions.add("Save…");
+			actions.add("Open with…");
+		}
+		actions.add("Copy");
+		actions.add("Email");
+		final boolean[] keepOpen = {false};
+		AlertDialog dialog = new AlertDialog.Builder(this)
+		    .setTitle(name != null ? "Share " + name : "Share")
+		    .setItems(actions.toArray(new CharSequence[0]), new DialogInterface.OnClickListener() {
+			    @Override
+			    public void onClick(DialogInterface d, int which) {
+				    switch (actions.get(which)) {
+					    case "Save…":
+						    saveSharedFile(stream, name, type);
+						    break;
+					    case "Open with…":
+						    keepOpen[0] = true; // the portal call below takes the descriptor and closes it
+						    nativeShareOpenWith(fd.detachFd());
+						    break;
+					    case "Copy":
+						    nativeShareCopy(text, fd_int);
+						    break;
+					    case "Email":
+						    nativeShareEmail(text, fd_int);
+						    break;
+				    }
+			    }
+		    })
+		    .setNegativeButton("Cancel", new DialogInterface.OnClickListener() {
+			    @Override
+			    public void onClick(DialogInterface d, int which) {}
+		    })
+		    .create();
 		dialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
 			@Override
 			public void onDismiss(DialogInterface d) {
-				if (fd != null) {
+				if (fd != null && !keepOpen[0]) {
 					try {
 						fd.close();
 					} catch (IOException e) {
@@ -432,6 +448,27 @@ public final class ContextImpl extends Context {
 			}
 		});
 		dialog.show();
+	}
+
+	/* the shared file copied to a place the user picks */
+	private void saveSharedFile(final Uri stream, final String name, final String type) {
+		new Thread(new Runnable() {
+			@Override
+			public void run() {
+				String path = android.atl.ATLSaveDialog.choosePath(name, type, type != null && type.startsWith("image/") ? "Pictures" : null);
+				if (path == null)
+					return;
+				try (java.io.InputStream in = getContentResolver().openInputStream(stream);
+				     java.io.OutputStream out = new java.io.FileOutputStream(path)) {
+					byte[] buffer = new byte[65536];
+					int n;
+					while ((n = in.read(buffer)) > 0)
+						out.write(buffer, 0, n);
+				} catch (IOException | NullPointerException e) {
+					Slog.w(TAG, "share: could not save " + stream + " to " + path + ": " + e);
+				}
+			}
+		}, "ATL share save").start();
 	}
 
 	@Override
@@ -458,10 +495,11 @@ public final class ContextImpl extends Context {
 				}
 				final ParcelFileDescriptor fd_final = fd;
 				final Uri stream = (Uri)intent.getParcelableExtra(Intent.EXTRA_STREAM);
+				final String type = intent.getType();
 				Runnable runnable = new Runnable() {
 					@Override
 					public void run() {
-						showShareDialog(text, fd_final, stream);
+						showShareDialog(text, fd_final, stream, type);
 					}
 				};
 				if (Looper.myLooper() == Looper.getMainLooper()) {
