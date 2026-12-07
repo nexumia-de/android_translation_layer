@@ -163,7 +163,16 @@ public class AlertDialog extends Dialog implements DialogInterface {
 			for (int i = 0; i < items.length; i++) {
 				stringItems[i] = String.valueOf(items[i]);
 			}
-			dialog.nativeSetItems(dialog.nativePtr, stringItems, listener);
+			final AlertDialog itemsDialog = dialog;
+			// like Android's AlertController: a tap on an item of a plain list also dismisses the dialog
+			dialog.nativeSetItems(dialog.nativePtr, stringItems, new DialogInterface.OnClickListener() {
+				@Override
+				public void onClick(DialogInterface d, int which) {
+					if (listener != null)
+						listener.onClick(d, which);
+					itemsDialog.dismiss();
+				}
+			});
 			return this;
 		}
 

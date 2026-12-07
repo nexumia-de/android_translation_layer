@@ -369,6 +369,14 @@ JNIEXPORT void JNICALL Java_android_view_View_native_1drawContent
 
 /*
  * Class:     android_view_View
+ * Method:    nativeDrawToSnapshot
+ * Signature: (JJII)Z
+ */
+JNIEXPORT jboolean JNICALL Java_android_view_View_nativeDrawToSnapshot
+  (JNIEnv *, jclass, jlong, jlong, jint, jint);
+
+/*
+ * Class:     android_view_View
  * Method:    native_gtkEventPropagation
  * Signature: ()Z
  */

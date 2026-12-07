@@ -69,6 +69,14 @@ JNIEXPORT void JNICALL Java_android_content_Context_nativeShareEmail
 
 /*
  * Class:     android_content_Context
+ * Method:    nativeShareOpenWith
+ * Signature: (I)V
+ */
+JNIEXPORT void JNICALL Java_android_content_Context_nativeShareOpenWith
+  (JNIEnv *, jclass, jint);
+
+/*
+ * Class:     android_content_Context
  * Method:    nativeExportUnifiedPush
  * Signature: (Ljava/lang/String;Z)V
  */
