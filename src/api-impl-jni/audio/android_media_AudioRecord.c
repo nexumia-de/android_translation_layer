@@ -70,8 +70,12 @@ JNIEXPORT jint JNICALL Java_android_media_AudioRecord_getMinBufferSize(JNIEnv *e
 	unsigned int num_channels;
 
 	ret = snd_pcm_open(&pcm_handle, PCM_DEVICE, SND_PCM_STREAM_CAPTURE, 0);
-	if (ret < 0)
+	if (ret < 0) {
+		/* as AudioTrack: without a sound server the handle is invalid and ALSA crashed
+		 * on it (WebRTC asks at start, Discord); the recording will be silent */
 		printf("Error calling snd_pcm_open: %s\n", snd_strerror(ret));
+		return 4096;
+	}
 
 	snd_pcm_hw_params_alloca(&params);
 	helper_hw_params_init(pcm_handle, params, sampleRateInHz, channelConfig, SND_PCM_FORMAT_S16_LE, &num_channels); // FIXME: a switch?
