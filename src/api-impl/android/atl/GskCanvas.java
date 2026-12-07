@@ -152,8 +152,13 @@ public class GskCanvas extends RecordingCanvas {
 
 	/* DEBUG ONLY (branch claude/debug-draw-trace): ATL_TRACE_DRAW=1 logs wide, flat draws */
 	private static final boolean TRACE = System.getenv("ATL_TRACE_DRAW") != null;
+	public void atlTrace(String op, float l, float t, float r, float b, Paint p) { trace(op, l, t, r, b, p); }
+	public static boolean atlTraceOn() { return TRACE; }
 	private void trace(String op, float l, float t, float r, float b, Paint p) {
-		if (!TRACE || r - l < 250 || b - t > 200 || b - t <= 0)
+		if (!TRACE)
+			return;
+		boolean special = p != null && (p.getShader() != null || p.getXfermode() != null);
+		if (!special && (r - l < 250 || b - t > 200 || b - t <= 0))
 			return;
 		float[] pts = {l, t, r, b};
 		state_stack.peek().mapPoints(pts);

@@ -141,6 +141,7 @@ public class Layout {
 
 	public void draw(Canvas canvas) {
 		if (canvas instanceof GskCanvas) {
+			if (GskCanvas.atlTraceOn()) ((GskCanvas)canvas).atlTrace("text '" + text.toString().substring(0, Math.min(20, text.length())) + "'", 0, 0, getWidth(), getHeight(), paint);
 			Shader shader = paint.getShader();
 			float[] geometry = new float[4];
 			int gradient = shader != null ? shader.getGradient(geometry) : Shader.GRADIENT_NONE;
