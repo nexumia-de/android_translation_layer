@@ -73,12 +73,11 @@ static bool file_exists(char *path)
 	return (!access(path, F_OK));
 }
 
-/* use fontconfig to find a font */
-static char *get_font_path(char *filename)
+/* all fonts fontconfig knows about, loaded once */
+static FcFontSet *get_font_set(void)
 {
 	int ret;
 
-	/* just load the list once on first call to this function */
 	static FcFontSet *font_set = NULL;
 	if (!font_set) {
 		ret = FcInit();
@@ -104,6 +103,15 @@ static char *get_font_path(char *filename)
 			return NULL;
 		}
 	}
+	return font_set;
+}
+
+/* use fontconfig to find a font */
+static char *get_font_path(char *filename)
+{
+	FcFontSet *font_set = get_font_set();
+	if (!font_set)
+		return NULL;
 
 	for (int i = 0; i < font_set->nfont; i++) {
 		FcPattern *font = font_set->fonts[i];
@@ -138,6 +146,43 @@ static const char *cacerts_dirs[] = {
 	"/etc/pki/ca-trust/extracted/pem/directory-hash",
 	NULL,
 };
+
+/* A directory that stands in for /system/fonts when it is listed (not just opened by file name):
+ * a symlink per font file fontconfig knows about. Qt for Android lists /system/fonts to fill its
+ * font database and aborts when the directory does not exist. */
+static const char *get_system_fonts_dir(void)
+{
+	static char *dir = NULL;
+	static bool tried = false;
+
+	if (tried)
+		return dir;
+	tried = true;
+	FcFontSet *font_set = get_font_set();
+	if (!font_set)
+		return NULL;
+	char *candidate = g_build_filename(g_get_user_cache_dir(), "atl-system-fonts", NULL);
+	if (g_mkdir_with_parents(candidate, 0700)) {
+		g_free(candidate);
+		return NULL;
+	}
+	for (int i = 0; i < font_set->nfont; i++) {
+		FcChar8 *file = NULL;
+		if (FcPatternGetString(font_set->fonts[i], FC_FILE, 0, &file) != FcResultMatch || !file)
+			continue;
+		char *base = g_path_get_basename((char *)file);
+		char *link = g_build_filename(candidate, base, NULL);
+		char *old_target = g_file_read_link(link, NULL);
+		/* first font of a name wins, as in get_font_path(); a link left over from an older font set is replaced */
+		if (!old_target || (access(link, F_OK) && !unlink(link)))
+			symlink((char *)file, link);
+		g_free(old_target);
+		g_free(link);
+		g_free(base);
+	}
+	dir = candidate;
+	return dir;
+}
 
 static const char *get_cacerts_dir(void)
 {
@@ -205,6 +250,14 @@ bool apply_path_overrides(char **path)
 				*path = *override;
 				break;
 			}
+		}
+	}
+
+	if (!strcmp(*path, "/system/fonts") || !strcmp(*path, "/system/fonts/")) {
+		const char *fonts_dir = get_system_fonts_dir();
+		if (fonts_dir) {
+			*path = (char *)fonts_dir;
+			return false;
 		}
 	}
 
