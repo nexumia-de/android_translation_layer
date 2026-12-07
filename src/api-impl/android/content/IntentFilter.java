@@ -15,6 +15,17 @@ public class IntentFilter {
 	private List<String> dataSchemes = new ArrayList<>();
 	private List<String> dataAuthorities = new ArrayList<>();
 	private List<PatternMatcher> dataPaths = new ArrayList<>();
+	private List<String> dataTypes = new ArrayList<>();
+
+	/** thrown by addDataType for a type without '/' */
+	public static class MalformedMimeTypeException extends android.util.AndroidException {
+		public MalformedMimeTypeException() {
+		}
+
+		public MalformedMimeTypeException(String name) {
+			super(name);
+		}
+	}
 
 	public IntentFilter() {}
 	public IntentFilter(String action) {
@@ -82,6 +93,27 @@ public class IntentFilter {
 				return true;
 		}
 		return false;
+	}
+
+	/* stored only: match() does not compare MIME types yet */
+	public final void addDataType(String type) throws MalformedMimeTypeException {
+		int slash = type.indexOf('/');
+		if (slash <= 0 || slash == type.length() - 1)
+			throw new MalformedMimeTypeException(type);
+		if (!dataTypes.contains(type))
+			dataTypes.add(type);
+	}
+
+	public final int countDataTypes() {
+		return dataTypes.size();
+	}
+
+	public final String getDataType(int index) {
+		return dataTypes.get(index);
+	}
+
+	public final boolean hasDataType(String type) {
+		return dataTypes.contains(type);
 	}
 
 	public final void addDataSchemeSpecificPart(String ssp, int type) {

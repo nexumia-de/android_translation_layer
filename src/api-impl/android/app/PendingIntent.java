@@ -38,6 +38,11 @@ public class PendingIntent implements Parcelable {
 		return (type * 31 + requestCode) * 31 + intent.filterHashCode();
 	}
 
+	/** @hide the Intent it was made for (NFC foreground dispatch fills it in) */
+	public Intent atlGetIntent() {
+		return intent;
+	}
+
 	public IntentSender getIntentSender() {
 		return new IntentSender(this);
 	}
