@@ -1261,6 +1261,9 @@ public class View implements Drawable.Callback {
 
 	@Export
 	public void draw(Canvas canvas) {
+		/* an app drawing the view into a bitmap: GTK draws its widgets (the Java parts below need a GskCanvas) */
+		if (!(canvas instanceof GskCanvas) && !in_draw && canvas.atlDrawView(this))
+			return;
 		in_draw = true;
 		boolean clipped = false;
 		try {
@@ -1458,6 +1461,7 @@ public class View implements Drawable.Callback {
 	protected native void native_drawBackground(long widget, long snapshot);
 	protected native void native_drawContent(long widget, long snapshot);
 	protected void native_drawChildren(long widget, long snapshot) {} // override in ViewGroup
+	public static native boolean nativeDrawToSnapshot(long widget, long snapshot, int width, int height);
 
 	/* should be called from onTouchEvent() of GtkWidget implementations */
 	protected native boolean native_gtkEventPropagation();

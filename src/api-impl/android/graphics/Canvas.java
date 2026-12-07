@@ -3,7 +3,13 @@ package android.graphics;
 import android.atl.GskCanvas;
 import android.atl.annotation.Export;
 import android.content.res.Resources;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
+import android.view.View;
+import java.util.concurrent.Callable;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 
 public class Canvas {
 	private static final float CLIP_OUT_LIMIT = 32768.0f;
@@ -26,6 +32,35 @@ public class Canvas {
 	public Canvas(Bitmap bmp) {
 		this.bitmap = bmp;
 		gsk_canvas = new GskCanvas(bmp.getSnapshot());
+	}
+
+	/**
+	 * For View.draw: the view's widgets drawn into this canvas's bitmap at the canvas's current
+	 * matrix and clip. GTK calls belong on the main thread; apps may draw a detached view on any.
+	 * @return false if this canvas has no bitmap or the view could not be drawn
+	 */
+	public boolean atlDrawView(final View view) {
+		if (bitmap == null || view.widget == 0)
+			return false;
+		if (Looper.myLooper() != Looper.getMainLooper()) {
+			FutureTask<Boolean> task = new FutureTask<>(new Callable<Boolean>() {
+				@Override
+				public Boolean call() {
+					return atlDrawView(view);
+				}
+			});
+			new Handler(Looper.getMainLooper()).post(task);
+			try {
+				return task.get(5, TimeUnit.SECONDS);
+			} catch (Exception e) {
+				Log.w("Canvas", "could not draw " + view + " into a bitmap: " + e);
+				return false;
+			}
+		}
+		synchronized (bitmap) {
+			gsk_canvas.snapshot = bitmap.getSnapshot();
+			return View.nativeDrawToSnapshot(view.widget, gsk_canvas.snapshot, view.getWidth(), view.getHeight());
+		}
 	}
 
 	public int save() {

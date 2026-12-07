@@ -1178,3 +1178,39 @@ JNIEXPORT void JNICALL Java_android_view_View_native_1registerTouchEventPropagat
 	WRAPPER_WIDGET(wrapper)->custom_dispatch_touch = TRUE;
 	_setOnTouchListener(env, this, wrapper);
 }
+
+/* View.draw into a bitmap: GTK draws only mapped widgets, so a view that is in no window (share cards,
+ * map markers, anything an app renders off screen) is put into the activity window for the draw, without
+ * being allocated or drawn there, and taken out again */
+JNIEXPORT jboolean JNICALL Java_android_view_View_nativeDrawToSnapshot(JNIEnv *env, jclass class, jlong widget_ptr, jlong snapshot_ptr, jint width, jint height)
+{
+	GtkWidget *wrapper = gtk_widget_get_parent(GTK_WIDGET(_PTR(widget_ptr)));
+	GdkSnapshot *snapshot = GDK_SNAPSHOT(_PTR(snapshot_ptr));
+	GtkWidget *parent = gtk_widget_get_parent(wrapper);
+	gboolean borrowed = FALSE;
+	if (!parent) {
+		if (!window)
+			return JNI_FALSE;
+		parent = GTK_WIDGET(window);
+		gtk_widget_set_parent(wrapper, parent);
+		borrowed = TRUE;
+		int min, nat;
+		gtk_widget_measure(wrapper, GTK_ORIENTATION_HORIZONTAL, -1, &min, &nat, NULL, NULL);
+		gtk_widget_measure(wrapper, GTK_ORIENTATION_VERTICAL, width, &min, &nat, NULL, NULL);
+		gtk_widget_size_allocate(wrapper, &(GtkAllocation){0, 0, width, height}, -1);
+	}
+	gboolean drawn = FALSE;
+	graphene_point_t origin;
+	if (gtk_widget_get_mapped(wrapper) && gtk_widget_compute_point(wrapper, parent, &GRAPHENE_POINT_INIT(0, 0), &origin)) {
+		/* snapshot_child draws at the child's place in its parent; the bitmap wants the view at 0,0 */
+		gtk_snapshot_save(snapshot);
+		gtk_snapshot_translate(snapshot, &GRAPHENE_POINT_INIT(-origin.x, -origin.y));
+		gtk_widget_snapshot_child(parent, wrapper, snapshot);
+		gtk_snapshot_restore(snapshot);
+		drawn = TRUE;
+	}
+	if (borrowed)
+		gtk_widget_unparent(wrapper);
+	return drawn;
+}
+
