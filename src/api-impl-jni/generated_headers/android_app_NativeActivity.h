@@ -9,6 +9,8 @@ extern "C" {
 #endif
 #undef android_app_NativeActivity_MODE_PRIVATE
 #define android_app_NativeActivity_MODE_PRIVATE 0L
+#undef android_app_NativeActivity_MODE_APPEND
+#define android_app_NativeActivity_MODE_APPEND 32768L
 #undef android_app_NativeActivity_RECEIVER_VISIBLE_TO_INSTANT_APPS
 #define android_app_NativeActivity_RECEIVER_VISIBLE_TO_INSTANT_APPS 1L
 #undef android_app_NativeActivity_RECEIVER_EXPORTED

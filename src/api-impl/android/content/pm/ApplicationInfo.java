@@ -341,7 +341,13 @@ public class ApplicationInfo extends PackageItemInfo {
 	 *
 	 * {@hide}
 	 */
-	public static final int FLAG_CANT_SAVE_STATE = 1 << 28;
+	public static final int PRIVATE_FLAG_CANT_SAVE_STATE = 1 << 1;
+
+	/**
+	 * Value for {@link #flags}: When set installer extracts native libs from .apk files.
+	 * Bit 28 is this flag since API 23; FLAG_CANT_SAVE_STATE moved to {@link #privateFlags}.
+	 */
+	public static final int FLAG_EXTRACT_NATIVE_LIBS = 1 << 28;
 
 	/**
 	 * Value for {@link #flags}: true if the application is blocked via restrictions and for
@@ -364,6 +370,12 @@ public class ApplicationInfo extends PackageItemInfo {
 	 * {@link #FLAG_INSTALLED}.
 	 */
 	public int flags = 0;
+
+	/**
+	 * Private/hidden flags. See {@code PRIVATE_FLAG_...} constants.
+	 * {@hide}
+	 */
+	public int privateFlags;
 
 	/**
 	 * The required smallest screen width the application can run on.  If 0,
@@ -590,6 +602,7 @@ public class ApplicationInfo extends PackageItemInfo {
 		className = orig.className;
 		theme = orig.theme;
 		flags = orig.flags;
+		privateFlags = orig.privateFlags;
 		requiresSmallestWidthDp = orig.requiresSmallestWidthDp;
 		compatibleWidthLimitDp = orig.compatibleWidthLimitDp;
 		largestWidthLimitDp = orig.largestWidthLimitDp;

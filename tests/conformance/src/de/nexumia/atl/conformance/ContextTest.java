@@ -2,6 +2,7 @@ package de.nexumia.atl.conformance;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.os.Handler;
@@ -30,6 +31,15 @@ public class ContextTest extends AndroidTestCase {
 			fail("no NameNotFoundException");
 		} catch (PackageManager.NameNotFoundException expected) {
 		}
+	}
+
+	/* No android:extractNativeLibs in the manifest: Android extracts and sets the flag (bit 28
+	 * since API 23). Loaders such as Qt's read it to decide where the app's .so files are. */
+	public void testExtractNativeLibsFlag() {
+		assertEquals(1 << 28, ApplicationInfo.FLAG_EXTRACT_NATIVE_LIBS);
+		ApplicationInfo info = getContext().getApplicationInfo();
+		assertTrue((info.flags & ApplicationInfo.FLAG_EXTRACT_NATIVE_LIBS) != 0);
+		assertNotNull(info.nativeLibraryDir);
 	}
 
 	public void testSharedPreferences() {

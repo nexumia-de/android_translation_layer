@@ -1993,6 +1993,11 @@ public class PackageParser {
 			ai.flags |= ApplicationInfo.FLAG_HAS_CODE;
 		}
 
+		/* ATL always extracts native libraries to nativeLibraryDir and its linker cannot load
+		 * them from inside the APK, whatever android:extractNativeLibs says. Report what was done:
+		 * loaders such as Qt's QtLoader build "<apk>!/lib/<abi>/" paths when the flag is unset. */
+		ai.flags |= ApplicationInfo.FLAG_EXTRACT_NATIVE_LIBS;
+
 		if (sa.getBoolean(
 			com.android.internal.R.styleable.AndroidManifestApplication_allowTaskReparenting,
 			false)) {
@@ -2069,7 +2074,7 @@ public class PackageParser {
 				if (sa.getBoolean(
 					com.android.internal.R.styleable.AndroidManifestApplication_cantSaveState,
 					false)) {
-					ai.flags |= ApplicationInfo.FLAG_CANT_SAVE_STATE;
+					ai.privateFlags |= ApplicationInfo.PRIVATE_FLAG_CANT_SAVE_STATE;
 
 					// A heavy-weight application can not be in a custom process.
 					// We can do direct compare because we intern all strings.
@@ -2525,7 +2530,7 @@ public class PackageParser {
 
 		sa.recycle();
 
-		if (receiver && (owner.applicationInfo.flags & ApplicationInfo.FLAG_CANT_SAVE_STATE) != 0) {
+		if (receiver && (owner.applicationInfo.privateFlags & ApplicationInfo.PRIVATE_FLAG_CANT_SAVE_STATE) != 0) {
 			// A heavy-weight application can not have receives in its main process
 			// We can do direct compare because we intern all strings.
 			if (a.info.processName == owner.packageName) {
@@ -2849,7 +2854,7 @@ public class PackageParser {
 
 		sa.recycle();
 
-		if ((owner.applicationInfo.flags & ApplicationInfo.FLAG_CANT_SAVE_STATE) != 0) {
+		if ((owner.applicationInfo.privateFlags & ApplicationInfo.PRIVATE_FLAG_CANT_SAVE_STATE) != 0) {
 			// A heavy-weight application can not have providers in its main process
 			// We can do direct compare because we intern all strings.
 			if (p.info.processName == owner.packageName) {
@@ -3106,7 +3111,7 @@ public class PackageParser {
 
 		sa.recycle();
 
-		if ((owner.applicationInfo.flags & ApplicationInfo.FLAG_CANT_SAVE_STATE) != 0) {
+		if ((owner.applicationInfo.privateFlags & ApplicationInfo.PRIVATE_FLAG_CANT_SAVE_STATE) != 0) {
 			// A heavy-weight application can not have services in its main process
 			// We can do direct compare because we intern all strings.
 			if (s.info.processName == owner.packageName) {
