@@ -2495,6 +2495,11 @@ int main(int argc, char **argv)
 	// for correct functionality
 	setenv("LC_ALL", "C.UTF-8", 1);
 
+	/* A desktop session exports QT_QPA_PLATFORM (e.g. "wayland") for its own Qt apps. An Android
+	 * app that ships Qt only has Qt's "android" platform plugin and aborts when another one is
+	 * requested; on Android the variable is never set. */
+	unsetenv("QT_QPA_PLATFORM");
+
 	libc_bio_set_apply_path_overrides_func(apply_path_overrides);
 
 	/* zeroed: only some options are set below, the others stay unset unless given */
