@@ -4,6 +4,7 @@ import android.atl.GskCanvas;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.Shader;
 import android.text.style.CharacterStyle;
 import android.text.style.ReplacementSpan;
 
@@ -139,9 +140,16 @@ public class Layout {
 	}
 
 	public void draw(Canvas canvas) {
-		if (canvas instanceof GskCanvas)
-			native_draw(layout, ((GskCanvas)canvas).snapshot, paint.paint);
-		else
+		if (canvas instanceof GskCanvas) {
+			Shader shader = paint.getShader();
+			float[] geometry = new float[4];
+			int gradient = shader != null ? shader.getGradient(geometry) : Shader.GRADIENT_NONE;
+			if (gradient != Shader.GRADIENT_NONE)
+				native_draw_gradient(layout, ((GskCanvas)canvas).snapshot, paint.paint, gradient, geometry,
+				                     shader.getGradientColors(), shader.getGradientOffsets(), shader.isGradientRepeating());
+			else
+				native_draw(layout, ((GskCanvas)canvas).snapshot, paint.paint);
+		} else
 			native_draw_custom_canvas(layout, canvas, paint);
 	}
 
@@ -408,6 +416,7 @@ public class Layout {
 	protected native void native_set_ellipsize(long layout, int ellipsize_mode, float ellipsize_width);
 	protected native int native_get_ellipsis_count(long layout, int line);
 	protected native void native_draw(long layout, long snapshot, long paint);
+	protected native void native_draw_gradient(long layout, long snapshot, long paint, int gradient, float[] geometry, int[] colors, float[] offsets, boolean repeating);
 	protected native void native_draw_custom_canvas(long layout, Canvas canvas, Paint paint);
 	protected native int native_get_line_for_offset(long layout, int offset);
 	protected native float native_get_primary_horizontal(long layout, int offset);
