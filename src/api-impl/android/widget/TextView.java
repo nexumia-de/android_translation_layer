@@ -49,7 +49,10 @@ public class TextView extends View {
 	private boolean include_padding = false;
 	private int break_strategy = 0 /*BREAK_STRATEGY_SIMPLE*/;
 	private int hyphenation_frequency = 0 /*HYPHENATION_FREQUENCY_NONE*/;
-	private int gravity = Gravity.CENTER;
+	/* as on Android, and as the label starts out; React Native's ReactTextView sets a
+	 * centred textAlign only when the gravity it reads differs, so CENTER here left
+	 * centred texts at the left (Discord) */
+	private int gravity = Gravity.TOP | Gravity.START;
 	private int maxLines = -1;
 	private CharSequence hint;
 	private Typeface typeface;
