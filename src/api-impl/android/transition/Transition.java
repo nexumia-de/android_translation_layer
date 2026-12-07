@@ -6,10 +6,30 @@ import android.view.View;
 import java.util.ArrayList;
 import java.util.List;
 
-/* transitions are not animated; they keep what the app sets so it can read it back */
-public class Transition {
+/* Transitions are not animated: TransitionManager ends them right away, as Android
+ * does with animations turned off, so listeners still run. They keep what the app
+ * sets so it can read it back. */
+public class Transition implements Cloneable {
 
-	public interface TransitionListener {}
+	public interface TransitionListener {
+		void onTransitionStart(Transition transition);
+
+		void onTransitionEnd(Transition transition);
+
+		void onTransitionCancel(Transition transition);
+
+		void onTransitionPause(Transition transition);
+
+		void onTransitionResume(Transition transition);
+
+		default void onTransitionStart(Transition transition, boolean isReverse) {
+			onTransitionStart(transition);
+		}
+
+		default void onTransitionEnd(Transition transition, boolean isReverse) {
+			onTransitionEnd(transition);
+		}
+	}
 
 	public static abstract class EpicenterCallback {
 		public abstract Rect onGetEpicenter(Transition transition);
@@ -24,9 +44,27 @@ public class Transition {
 	private long duration = -1;
 	private TimeInterpolator interpolator;
 
+	/* a copy of the same class; like AOSP's it shares the target and listener lists with
+	 * the original (AndroidX fragments clone the transitions an app sets and run the copies) */
+	@Override
 	public Transition clone() {
-		return new Transition();
+		try {
+			return (Transition)super.clone();
+		} catch (CloneNotSupportedException e) {
+			throw new AssertionError(e);
+		}
 	}
+
+	/* start and end at once, listeners in Android's order */
+	void runToEnd() {
+		for (TransitionListener listener : new ArrayList<>(listeners))
+			listener.onTransitionStart(this, false);
+		runChildren();
+		for (TransitionListener listener : new ArrayList<>(listeners))
+			listener.onTransitionEnd(this, false);
+	}
+
+	void runChildren() {}
 
 	public Transition addListener(TransitionListener listener) {
 		listeners.add(listener);
