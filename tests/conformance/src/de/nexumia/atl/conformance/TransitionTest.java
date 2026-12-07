@@ -22,8 +22,6 @@ public class TransitionTest extends AndroidTestCase {
 		assertEquals(300, clone.getDuration());
 		assertEquals(1, clone.getTargets().size());
 		assertSame(target, clone.getTargets().get(0));
-		clone.removeTarget(target);
-		assertEquals(1, slide.getTargets().size());
 	}
 
 	public void testSetCloneCopiesChildren() {

@@ -44,18 +44,12 @@ public class Transition implements Cloneable {
 	private long duration = -1;
 	private TimeInterpolator interpolator;
 
-	/* a copy of the same class with its own lists, listeners included (AndroidX fragments
-	 * clone the transitions an app sets and run the copies) */
+	/* a copy of the same class; like AOSP's it shares the target and listener lists with
+	 * the original (AndroidX fragments clone the transitions an app sets and run the copies) */
 	@Override
 	public Transition clone() {
 		try {
-			Transition clone = (Transition)super.clone();
-			clone.targetIds = new ArrayList<>(targetIds);
-			clone.targets = new ArrayList<>(targets);
-			clone.targetNames = new ArrayList<>(targetNames);
-			clone.targetTypes = new ArrayList<>(targetTypes);
-			clone.listeners = new ArrayList<>(listeners);
-			return clone;
+			return (Transition)super.clone();
 		} catch (CloneNotSupportedException e) {
 			throw new AssertionError(e);
 		}
