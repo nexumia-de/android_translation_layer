@@ -145,6 +145,71 @@ JNIEXPORT void JNICALL Java_android_widget_TextView_native_1setTextSize(JNIEnv *
 	pango_attr_list_unref(attrs);
 }
 
+/* The label's own attributes (font features, setTextSize) cover the whole text; those
+ * of the text's spans have the span's range and are replaced. */
+static gboolean is_span_attr(PangoAttribute *attr, gpointer data)
+{
+	return attr->end_index != PANGO_ATTR_INDEX_TO_TEXT_END;
+}
+
+static void insert_span_attr(PangoAttrList *attrs, PangoAttribute *attr, guint start_index, guint end_index)
+{
+	attr->start_index = start_index;
+	attr->end_index = end_index;
+	pango_attr_list_insert(attrs, attr);
+}
+
+/* layout is an android.text.Layout of the text with its spans applied as Pango
+ * attributes (Layout.applyCharacterStyles); offset is the length in bytes of what the
+ * label shows before the text. A span's font is split into the fields that differ from
+ * the layout's own font, so a size span keeps the label's family and the other way round. */
+JNIEXPORT void JNICALL Java_android_widget_TextView_native_1setSpanStyles(JNIEnv *env, jobject this, jlong widget_ptr, jobject layout, jint offset)
+{
+	GtkWidget *widget = GTK_WIDGET(_PTR(widget_ptr));
+	if (!GTK_IS_BOX(widget)) // Button and EditText
+		return;
+	GtkLabel *label = box_get_label(env, widget);
+
+	PangoAttrList *old_attrs = gtk_label_get_attributes(label);
+	PangoAttrList *attrs = old_attrs ? pango_attr_list_copy(old_attrs) : pango_attr_list_new();
+	PangoAttrList *removed = pango_attr_list_filter(attrs, is_span_attr, NULL);
+	if (removed)
+		pango_attr_list_unref(removed);
+
+	PangoLayout *pango_layout = layout ? PANGO_LAYOUT(_PTR(_GET_LONG_FIELD(layout, "layout"))) : NULL;
+	PangoAttrList *span_attrs = pango_layout ? pango_layout_get_attributes(pango_layout) : NULL;
+	GSList *list = span_attrs ? pango_attr_list_get_attributes(span_attrs) : NULL;
+	const PangoFontDescription *base = pango_layout ? pango_layout_get_font_description(pango_layout) : NULL;
+	for (GSList *l = list; l; l = l->next) {
+		PangoAttribute *attr = l->data;
+		guint start_index = attr->start_index + offset;
+		guint end_index = attr->end_index + offset;
+		if (attr->klass->type == PANGO_ATTR_FONT_DESC) {
+			const PangoFontDescription *font = ((PangoAttrFontDesc *)attr)->desc;
+			PangoFontMask mask = pango_font_description_get_set_fields(font);
+			if ((mask & PANGO_FONT_MASK_FAMILY) && (!base || g_strcmp0(pango_font_description_get_family(font), pango_font_description_get_family(base))))
+				insert_span_attr(attrs, pango_attr_family_new(pango_font_description_get_family(font)), start_index, end_index);
+			if ((mask & PANGO_FONT_MASK_WEIGHT) && (!base || pango_font_description_get_weight(font) != pango_font_description_get_weight(base)))
+				insert_span_attr(attrs, pango_attr_weight_new(pango_font_description_get_weight(font)), start_index, end_index);
+			if ((mask & PANGO_FONT_MASK_STYLE) && (!base || pango_font_description_get_style(font) != pango_font_description_get_style(base)))
+				insert_span_attr(attrs, pango_attr_style_new(pango_font_description_get_style(font)), start_index, end_index);
+			if ((mask & PANGO_FONT_MASK_SIZE) && (!base || pango_font_description_get_size(font) != pango_font_description_get_size(base))) {
+				int size = pango_font_description_get_size(font);
+				insert_span_attr(attrs, pango_font_description_get_size_is_absolute(font) ? pango_attr_size_new_absolute(size) : pango_attr_size_new(size), start_index, end_index);
+			}
+			pango_attribute_destroy(attr);
+		} else if (attr->klass->type == PANGO_ATTR_SHAPE) {
+			pango_attribute_destroy(attr); // replacement spans: GtkLabel draws no placeholders
+		} else {
+			insert_span_attr(attrs, attr, start_index, end_index);
+		}
+	}
+	g_slist_free(list);
+
+	gtk_label_set_attributes(label, attrs);
+	pango_attr_list_unref(attrs);
+}
+
 JNIEXPORT void JNICALL Java_android_widget_TextView_native_1set_1markup(JNIEnv *env, jobject this, jint value)
 {
 	GtkLabel *label = box_get_label(env, _PTR(_GET_LONG_FIELD(this, "widget")));
