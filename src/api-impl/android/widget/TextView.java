@@ -25,6 +25,8 @@ import android.text.method.KeyListener;
 import android.text.method.MovementMethod;
 import android.text.method.PasswordTransformationMethod;
 import android.text.method.TransformationMethod;
+import android.text.Spanned;
+import android.text.style.CharacterStyle;
 import android.text.style.LeadingMarginSpan;
 import android.text.style.URLSpan;
 import android.util.AttributeSet;
@@ -33,6 +35,7 @@ import android.view.ActionMode;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
+import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.ArrayList;
 
@@ -166,6 +169,7 @@ public class TextView extends View {
 		native_setText(text != null ? leadingMarginPrefix + text : null);
 		cutText = null;
 		showHintIfEmpty();
+		applySpanStyles();
 		/* the label shows the plain text: Html.fromHtml parses the markup, and a Spanned's
 		 * text (URLs with '&', a literal '<') is no Pango markup */
 		requestLayout();
@@ -207,6 +211,7 @@ public class TextView extends View {
 			leadingMarginPrefix = makeLeadingMarginPrefix(margin);
 			native_setText(leadingMarginPrefix + text);
 			cutText = null;
+			applySpanStyles();
 		}
 		cutToMaxLines(widthMeasureSpec);
 		super.onMeasure(widthMeasureSpec, heightMeasureSpec);
@@ -241,10 +246,12 @@ public class TextView extends View {
 			if (!shown.equals(cutText)) {
 				native_setText(shown);
 				cutText = shown;
+				applySpanStyles();
 			}
 		} else if (cutText != null) {
 			native_setText(full);
 			cutText = null;
+			applySpanStyles();
 		}
 	}
 
@@ -264,6 +271,28 @@ public class TextView extends View {
 
 	public native final void native_setText(String text);
 
+	/* Colours, sizes, fonts, underlines and backgrounds of the text's spans become
+	 * attributes of the label, taken from what each span does to a copy of the paint
+	 * (as Layout does). Apps that put a text's whole style into spans, such as
+	 * Discord's React Native text views, showed small black text before. */
+	private boolean spanStyled;
+
+	private void applySpanStyles() {
+		boolean styled = text instanceof Spanned && text.length() != 0
+		                 && ((Spanned)text).getSpans(0, text.length(), CharacterStyle.class).length != 0;
+		if (!styled) {
+			if (spanStyled)
+				native_setSpanStyles(widget, null, 0);
+			spanStyled = false;
+			return;
+		}
+		Layout layout = new BoringLayout(text, paint, -1, Layout.Alignment.ALIGN_NORMAL, 1, 0, new BoringLayout.Metrics(), false);
+		/* the label's text starts with the no-break spaces of a LeadingMarginSpan */
+		native_setSpanStyles(widget, layout, leadingMarginPrefix.getBytes(StandardCharsets.UTF_8).length);
+		spanStyled = true;
+	}
+	private native void native_setSpanStyles(long widget, Layout layout, int offset);
+
 	public void setTextSize(int unit, float size) {
 		setTextSize(TypedValue.applyDimension(unit, size, getResources().getDisplayMetrics()));
 	}
@@ -272,6 +301,9 @@ public class TextView extends View {
 		/* the paint is what getLayout() measures with */
 		paint.setTextSize(size);
 		native_setTextSize(size);
+		/* the label's size replaced the sizes of the spans */
+		if (spanStyled)
+			applySpanStyles();
 	}
 	private native void native_setTextSize(float size);
 
@@ -638,7 +670,9 @@ public class TextView extends View {
 	public Layout getLayout() {
 		int width = getMeasuredWidth() != 0 ? getMeasuredWidth() : getWidth();
 		width = Math.max(width - getPaddingLeft() - getPaddingRight(), 0);
-		return new BoringLayout(leadingMarginPrefix + getText(), getPaint(), width, Layout.Alignment.ALIGN_NORMAL, 1, 0, new BoringLayout.Metrics(), false);
+		/* with the text's spans, which change the size of its lines */
+		CharSequence shown = leadingMarginPrefix.isEmpty() ? getText() : leadingMarginPrefix + getText();
+		return new BoringLayout(shown, getPaint(), width, Layout.Alignment.ALIGN_NORMAL, 1, 0, new BoringLayout.Metrics(), false);
 	}
 
 	/* As on Android: top padding plus the first line's baseline. View's default (-1) made

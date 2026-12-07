@@ -265,6 +265,14 @@ JNIEXPORT void JNICALL Java_android_widget_TextView_native_1setText
 
 /*
  * Class:     android_widget_TextView
+ * Method:    native_setSpanStyles
+ * Signature: (JLandroid/text/Layout;I)V
+ */
+JNIEXPORT void JNICALL Java_android_widget_TextView_native_1setSpanStyles
+  (JNIEnv *, jobject, jlong, jobject, jint);
+
+/*
+ * Class:     android_widget_TextView
  * Method:    native_setTextSize
  * Signature: (F)V
  */
