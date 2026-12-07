@@ -59,3 +59,5 @@ Off by default, per app, on the owner's decision
 |---|---|---|---|
 | `ATL_MAKE_FLATPAK=<file>` | Program that builds an app Flatpak from an APK | the installed `make-app-flatpak` (`flatpak/make-app.sh`) | [Installing apps](installing-apps.md) |
 | `ATL_BINARY=<file>` | The `android-translation-layer` the installer and permission services start | the one installed with them | `src/installer-service/` |
+
+- `ATL_TRACE_DRAW` (debug branch only): logs wide, flat draws of GskCanvas.
