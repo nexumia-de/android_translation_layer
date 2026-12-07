@@ -218,15 +218,25 @@ public class Layout {
 		return native_get_line_for_offset(layout, offset);
 	}
 
+	/* Android keeps one more line top than lines: getLineTop(getLineCount()) is the
+	 * bottom of the last line, and getLineBottom(line) is getLineTop(line + 1), so
+	 * getLineBottom(-1) is the top of the first line. Compose asks for that when the
+	 * only line of a text field is empty (TextLayout.getLineBottom). */
 	public int getLineTop(int line) {
-		if (line < 0 || line >= getLineCount())
+		int count = getLineCount();
+		if (line < 0 || line > count)
 			throw new ArrayIndexOutOfBoundsException();
+		if (line == count)
+			return count == 0 ? 0 : native_get_line_bottom(layout, line - 1);
 		return native_get_line_top(layout, line);
 	}
 
 	public int getLineBottom(int line) {
-		if (line < 0 || line >= getLineCount())
+		int count = getLineCount();
+		if (line < -1 || line >= count)
 			throw new ArrayIndexOutOfBoundsException();
+		if (line == -1)
+			return count == 0 ? 0 : native_get_line_top(layout, 0);
 		return native_get_line_bottom(layout, line);
 	}
 
