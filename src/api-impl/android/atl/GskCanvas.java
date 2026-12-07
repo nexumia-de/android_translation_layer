@@ -150,8 +150,38 @@ public class GskCanvas extends RecordingCanvas {
 			native_drawBitmap(snapshot, bitmap.getTexture(), dst.left, dst.top, dst.width(), dst.height(), src.left, src.top, src.width(), src.height(), paint != null ? paint.paint : default_paint.paint);
 	}
 
+	/* DEBUG ONLY (branch claude/debug-draw-trace): ATL_TRACE_DRAW=1 logs wide, flat draws */
+	private static final boolean TRACE = System.getenv("ATL_TRACE_DRAW") != null;
+	private void trace(String op, float l, float t, float r, float b, Paint p) {
+		if (!TRACE || r - l < 250 || b - t > 200 || b - t <= 0)
+			return;
+		float[] pts = {l, t, r, b};
+		state_stack.peek().mapPoints(pts);
+		StringBuilder sb = new StringBuilder();
+		sb.append("ATLTRACE ").append(op).append(' ').append(java.util.Arrays.toString(pts));
+		if (p != null) {
+			sb.append(String.format(" color=%08x", p.getColor())).append(" style=").append(p.getStyle());
+			sb.append(" mode=").append(p.atlPorterDuffMode());
+			if (p.getXfermode() != null) sb.append(" xfer=").append(p.getXfermode().getClass().getSimpleName());
+			if (p.getShader() != null) {
+				sb.append(" shader=").append(p.getShader().getClass().getSimpleName());
+				int[] c = p.getShader().getGradientColors();
+				if (c != null) for (int x : c) sb.append(String.format(" %08x", x));
+			}
+			if (p.getColorFilter() != null) sb.append(" cf=").append(p.getColorFilter().getClass().getSimpleName());
+		} else sb.append(" paint=null");
+		StackTraceElement[] st = new Throwable().getStackTrace();
+		for (int i = 2; i < Math.min(st.length, 9); i++) sb.append(" < ").append(st[i].getClassName()).append('.').append(st[i].getMethodName());
+		System.err.println(sb);
+	}
+
 	@Override
 	public void drawPath(Path path, Paint paint) {
+		if (TRACE && path != null) { RectF bb = new RectF(); path.computeBounds(bb, true); trace("path", bb.left, bb.top, bb.right, bb.bottom, paint); }
+		drawPathImpl(path, paint);
+	}
+
+	private void drawPathImpl(Path path, Paint paint) {
 		if (path == null)
 			return;
 		/* no transfer modes yet; drawn plainly, ShapeableImageView's DST_OUT mask (white, to erase
@@ -180,6 +210,7 @@ public class GskCanvas extends RecordingCanvas {
 
 	@Override
 	public void drawRect(float left, float top, float right, float bottom, Paint paint) {
+		trace("rect", left, top, right, bottom, paint);
 		/* SRC_OVER is plain drawing: Compose reuses its paints and sets SRC_OVER back after another
 		 * blend mode, so skipping every paint with a transfer mode lost Claude's top bar background */
 		int mode = paint != null ? paint.atlPorterDuffMode() : -1;
@@ -234,6 +265,7 @@ public class GskCanvas extends RecordingCanvas {
 
 	@Override
 	public void drawRoundRect(float left, float top, float right, float bottom, float rx, float ry, Paint paint) {
+		trace("rrect", left, top, right, bottom, paint);
 		if (hasGradient(paint)) {
 			Path path = new Path();
 			path.addRoundRect(left, top, right, bottom, rx, ry, Path.Direction.CW);
