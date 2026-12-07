@@ -1,5 +1,6 @@
 package de.nexumia.atl.conformance;
 
+import android.content.IntentFilter;
 import android.graphics.Color;
 import android.text.TextUtils;
 import android.util.Base64;
@@ -9,6 +10,21 @@ import junit.framework.TestCase;
 import org.json.JSONObject;
 
 public class UtilTest extends TestCase {
+	/* Qt's NFC module registers a filter with a MIME type; a type needs a '/' */
+	public void testIntentFilterDataType() throws Exception {
+		IntentFilter filter = new IntentFilter("android.nfc.action.NDEF_DISCOVERED");
+		filter.addDataType("text/plain");
+		filter.addDataType("*/*");
+		assertEquals(2, filter.countDataTypes());
+		assertEquals("text/plain", filter.getDataType(0));
+		assertTrue(filter.hasDataType("text/plain"));
+		try {
+			filter.addDataType("plain");
+			fail("no MalformedMimeTypeException");
+		} catch (IntentFilter.MalformedMimeTypeException expected) {
+		}
+	}
+
 	public void testTextUtils() {
 		assertTrue(TextUtils.isEmpty(null));
 		assertTrue(TextUtils.isEmpty(""));

@@ -819,6 +819,11 @@ public class Activity extends ContextThemeWrapper implements Window.Callback, Ke
 	@Export
 	protected void onNewIntent(Intent intent) {}
 
+	/** @hide like Android's dispatch of a new intent to a running activity (NFC foreground dispatch) */
+	public void atlDeliverNewIntent(Intent intent) {
+		onNewIntent(intent);
+	}
+
 	public final Activity getParent() {
 		return null;
 	}

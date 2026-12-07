@@ -129,6 +129,27 @@ modules:
         url: https://gitlab.com/android_translation_layer/libopensles-standalone
         commit: bdb857a4baadbc8c036db85a5da26c5269a751c5
 
+  # PC/SC client library for android.nfc (src/api-impl-jni/nfc): apps reach the host's pcscd
+  # through --socket=pcsc (PCSCLITE_CSOCK_NAME); the daemon itself is not used
+  - name: pcsc-lite
+    buildsystem: meson
+    config-opts:
+      - -Dlibsystemd=false
+      - -Dlibudev=false
+      - -Dpolkit=false
+      - -Dusb=false
+      - -Dserial=false
+    cleanup:
+      - /sbin
+      - /include
+      - /lib/pkgconfig
+      - /lib/systemd
+      - /share
+    sources:
+      - type: archive
+        url: https://pcsclite.apdu.fr/files/pcsc-lite-2.5.2.tar.xz
+        sha256: 60a08942d8c00a1d86a3bf4c64eddbf7a5569c7c54f6904e3f07801bb5316acd
+
   # not in the GNOME 50 SDK
   - name: libportal
     buildsystem: meson

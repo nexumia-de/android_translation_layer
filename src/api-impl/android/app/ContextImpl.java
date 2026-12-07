@@ -217,6 +217,8 @@ public final class ContextImpl extends Context {
 				return new WifiManager();
 			case "bluetooth":
 				return new BluetoothManager();
+			case "nfc":
+				return new android.nfc.NfcManager();
 			case "companiondevice":
 				return new CompanionDeviceManager();
 			case "jobscheduler":

@@ -1,7 +1,7 @@
 package android.nfc;
 
-public class NfcManager {
+public final class NfcManager {
 	public NfcAdapter getDefaultAdapter() {
-		return null;
+		return NfcAdapter.getDefaultAdapter(null);
 	}
 }

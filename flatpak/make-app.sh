@@ -87,6 +87,8 @@ for perm in $(printf '%s' "$permissions" | tr ';' ' '); do
 	android.permission.REQUEST_INSTALL_PACKAGES) finish="$finish --talk-name=de.nexumia.atl.Installer" ;;
 	# BlueZ on the system bus (asked separately, like the network)
 	android.permission.BLUETOOTH | android.permission.BLUETOOTH_ADMIN | android.permission.BLUETOOTH_CONNECT | android.permission.BLUETOOTH_SCAN) wants_bluetooth=1 ;;
+	# NFC tags through the host's pcscd (android.nfc on PC/SC, docs/nfc.md)
+	android.permission.NFC) finish="$finish --socket=pcsc" ;;
 	esac
 done
 

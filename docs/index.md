@@ -30,6 +30,7 @@ Change history is in [log.md](log.md).
 * [Google Play services compatibility](gms-compat.md) - GMS, Firebase and Play APIs in the tested apps, local or server-only, why a local GMS needs Google's certificate, and `ATL_GMS_STUB`.
 * [Duolingo login and Play Integrity](duolingo-login.md) - Why Duolingo rejects a correct password as "Wrong username or password" on devices that show a Play Store but fail Play Integrity, what ATL's GMS stub has to do with it, and the two ways to log in without Google.
 * [Push messages](push.md) - FCM, UnifiedPush or own connection per app, why FCM cannot be routed to ntfy, the UnifiedPush D-Bus bridge, Linux distributors.
+* [NFC on PC/SC](nfc.md) - How android.nfc (reader mode, foreground dispatch, Tag, IsoDep) maps onto the host's pcscd; kernel NFC chips through ifdnlnfc; what is left out.
 * [Bluetooth on BlueZ](bluetooth.md) - How android.bluetooth maps onto BlueZ over D-Bus: adapter, discovery, bonding, GATT client, notifications; what is not implemented and how to test.
 * [Android keyboards as the Phosh keyboard](android-keyboard.md) - Feasibility of HeliBoard as Phosh OSK through ATL's IME host: sm.puri.OSK0, input-method-v2, existing host, gaps, size M, risks.
 * [Installing apps with F-Droid and Aurora Store](installing-apps.md) - How ATL installs, lists and uninstalls APKs, also split APKs from Google Play, how to set up F-Droid and Aurora Store, and the gaps.
