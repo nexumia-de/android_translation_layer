@@ -1,6 +1,6 @@
 package android.transition;
 
-/* ATL never calls this; it exists so that app classes extending it load */
+/* the listener TransitionManager calls when a transition starts and ends */
 public abstract class TransitionListenerAdapter implements Transition.TransitionListener {
 	public void onTransitionStart(Transition transition) {}
 

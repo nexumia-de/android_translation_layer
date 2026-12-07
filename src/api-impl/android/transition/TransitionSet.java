@@ -37,4 +37,19 @@ public class TransitionSet extends Transition {
 	public int getOrdering() {
 		return ordering;
 	}
+
+	@Override
+	public TransitionSet clone() {
+		TransitionSet clone = (TransitionSet)super.clone();
+		clone.transitions = new ArrayList<>();
+		for (Transition transition : transitions)
+			clone.transitions.add(transition.clone());
+		return clone;
+	}
+
+	@Override
+	void runChildren() {
+		for (Transition transition : new ArrayList<>(transitions))
+			transition.runToEnd();
+	}
 }
