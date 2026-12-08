@@ -10,6 +10,8 @@ import android.content.ContextWrapper;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageParser;
 import android.content.res.Configuration;
+import android.content.res.Resources;
+import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.util.DisplayMetrics;
 import android.util.TypedValue;
@@ -60,7 +62,25 @@ public class Application extends ContextWrapper {
 
 	@Export
 	private long get_app_icon_paintable() {
-		return getPackageManager().getApplicationIcon(this.get_atl_loaded_app().pkg.applicationInfo).paintable;
+		/* adaptive and other XML icons: with resources for xxxhdpi, like get_app_icon_path. With ATL's
+		 * own density a bitmap layer was the 108 px mdpi one and looked blurry in the launcher; the
+		 * bigger bitmaps are drawn at the same size, only sharper */
+		ATLLoadedApp app = this.get_atl_loaded_app();
+		try {
+			Configuration config = new Configuration(app.default_resources.getConfiguration());
+			config.densityDpi = DisplayMetrics.DENSITY_XXXHIGH;
+			DisplayMetrics metrics = new DisplayMetrics();
+			metrics.setTo(app.default_resources.getDisplayMetrics());
+			Resources resources = app.createResources(metrics, config);
+			Resources.Theme theme = resources.newTheme();
+			theme.applyStyle(app.pkg.applicationInfo.theme, true);
+			Drawable icon = resources.getDrawable(app.pkg.applicationInfo.icon, theme);
+			if (icon != null && icon.paintable != 0)
+				return icon.paintable;
+		} catch (RuntimeException e) {
+			e.printStackTrace();
+		}
+		return getPackageManager().getApplicationIcon(app.pkg.applicationInfo).paintable;
 	}
 
 	@Export
