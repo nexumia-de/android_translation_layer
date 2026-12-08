@@ -82,4 +82,12 @@ public class UtilTest extends TestCase {
 		assertEquals(1.5, o.getJSONObject("c").getDouble("d"), 0);
 		assertEquals("fallback", o.optString("missing", "fallback"));
 	}
+
+	/* Discord's network info module asks for the Wi-Fi signal level */
+	public void testWifiSignalLevel() {
+		assertEquals(0, android.net.wifi.WifiManager.calculateSignalLevel(-100, 5));
+		assertEquals(4, android.net.wifi.WifiManager.calculateSignalLevel(-55, 5));
+		assertEquals(2, android.net.wifi.WifiManager.calculateSignalLevel(-70, 5));
+		assertTrue(android.net.wifi.WifiManager.compareSignalLevel(-60, -70) > 0);
+	}
 }
