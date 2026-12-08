@@ -62,7 +62,9 @@ public class ScrollViewTest extends AndroidTestCase {
 	private RecordingScrollView laidOut() {
 		RecordingScrollView scroll = new RecordingScrollView(getContext());
 		View child = new View(getContext());
-		scroll.addView(child, new FrameLayout.LayoutParams(100, 1000));
+		/* a ScrollView measures its child unbounded, so the height comes from the child */
+		child.setMinimumHeight(1000);
+		scroll.addView(child, new FrameLayout.LayoutParams(100, FrameLayout.LayoutParams.WRAP_CONTENT));
 		scroll.measure(View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.EXACTLY));
 		scroll.layout(0, 0, 100, 200);
 		return scroll;

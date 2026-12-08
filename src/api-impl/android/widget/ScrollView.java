@@ -314,8 +314,8 @@ public class ScrollView extends FrameLayout {
 			View child = getChildAt(0);
 			ViewGroup.LayoutParams lp = child.getLayoutParams();
 			int childWidthMeasureSpec = getChildMeasureSpec(widthMeasureSpec, 0, lp.width);
-			/* AOSP: the child's height is unbounded unless its layout params fix it */
-			int childHeightMeasureSpec = getChildMeasureSpec(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), 0, lp.height);
+			/* AOSP: the child's height is unbounded, whatever its layout params say */
+			int childHeightMeasureSpec = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
 			child.measure(childWidthMeasureSpec, childHeightMeasureSpec);
 			width = child.getMeasuredWidth();
 			height = child.getMeasuredHeight();
