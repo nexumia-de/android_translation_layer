@@ -13,6 +13,7 @@ import android.os.LocaleList;
 import android.text.BoringLayout;
 import android.text.Editable;
 import android.text.InputFilter;
+import android.text.InputType;
 import android.text.Layout;
 import android.text.SpannableStringBuilder;
 import android.text.TextDirectionHeuristic;
@@ -41,6 +42,8 @@ import java.util.ArrayList;
 
 public class TextView extends View {
 	private int inputType;
+	private KeyListener keyListener;
+	private boolean singleLine;
 	private TransformationMethod transformationMethod;
 
 	private ColorStateList colors = new ColorStateList(new int[][] {new int[0]}, new int[1]);
@@ -551,7 +554,24 @@ public class TextView extends View {
 	}
 
 	public void setSingleLine(boolean singleLine) {
+		this.singleLine = singleLine;
+		setInputTypeSingleLine(singleLine);
 		setMaxLines(singleLine ? 1 : -1);
+	}
+
+	/* AOSP: single line text drops TYPE_TEXT_FLAG_MULTI_LINE, other text gets it */
+	void setInputTypeSingleLine(boolean singleLine) {
+		if ((inputType & InputType.TYPE_MASK_CLASS) != InputType.TYPE_CLASS_TEXT)
+			return;
+		int type = singleLine ? inputType & ~InputType.TYPE_TEXT_FLAG_MULTI_LINE : inputType | InputType.TYPE_TEXT_FLAG_MULTI_LINE;
+		if (type != inputType) {
+			inputType = type;
+			onInputTypeChanged();
+		}
+	}
+
+	boolean isSingleLineFlag() {
+		return singleLine;
 	}
 
 	private native void native_setMaxLines(long widget, int maxLines);
@@ -612,7 +632,7 @@ public class TextView extends View {
 
 	public void setEditableFactory(Editable.Factory factory) {}
 
-	public KeyListener getKeyListener() { return null; }
+	public KeyListener getKeyListener() { return keyListener; }
 
 	public int getInputType() { return inputType; }
 
@@ -872,7 +892,19 @@ public class TextView extends View {
 
 	public int getExtendedPaddingTop() { return 0; }
 
-	public void setRawInputType(int type) {}
+	/**
+	 * Sets the input type without changing the transformation method.
+	 */
+	public void setRawInputType(int type) {
+		inputType = type;
+		onInputTypeChanged();
+	}
+
+	void onInputTypeChanged() {}
+
+	void setKeyListenerOnly(KeyListener keyListener) {
+		this.keyListener = keyListener;
+	}
 
 	public TextUtils.TruncateAt getEllipsize() { return null; }
 
@@ -996,7 +1028,16 @@ public class TextView extends View {
 
 	public void clearComposingText() {}
 
-	public void setKeyListener(KeyListener keyListener) {}
+	/**
+	 * Sets the key listener; like on Android, the input type becomes the
+	 * listener's (or TYPE_NULL without one), the transformation method stays.
+	 */
+	public void setKeyListener(KeyListener keyListener) {
+		setKeyListenerOnly(keyListener);
+		inputType = keyListener != null ? keyListener.getInputType() : InputType.TYPE_NULL;
+		onInputTypeChanged();
+		setInputTypeSingleLine(singleLine);
+	}
 
 	public int getAutoLinkMask() { return 0; }
 

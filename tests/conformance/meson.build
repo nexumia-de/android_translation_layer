@@ -6,6 +6,7 @@ conformance_srcs = files(
 	'src/de/nexumia/atl/conformance/BundleParcelTest.java',
 	'src/de/nexumia/atl/conformance/ConstantsTest.java',
 	'src/de/nexumia/atl/conformance/ContextTest.java',
+	'src/de/nexumia/atl/conformance/KeyListenerTest.java',
 	'src/de/nexumia/atl/conformance/MediaStoreTest.java',
 	'src/de/nexumia/atl/conformance/TextLayoutTest.java',
 	'src/de/nexumia/atl/conformance/TextViewTest.java',
