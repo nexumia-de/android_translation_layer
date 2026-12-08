@@ -305,6 +305,14 @@ JNIEXPORT void JNICALL Java_android_widget_ScrollView_native_1addView
 JNIEXPORT void JNICALL Java_android_widget_ScrollView_native_1removeView
   (JNIEnv *, jobject, jlong, jlong);
 
+/*
+ * Class:     android_widget_ScrollView
+ * Method:    native_scrollTo
+ * Signature: (JII)V
+ */
+JNIEXPORT void JNICALL Java_android_widget_ScrollView_native_1scrollTo
+  (JNIEnv *, jobject, jlong, jint, jint);
+
 #ifdef __cplusplus
 }
 #endif

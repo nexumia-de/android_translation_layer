@@ -1,0 +1,117 @@
+package de.nexumia.atl.conformance;
+
+import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.test.AndroidTestCase;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewConfiguration;
+import android.widget.FrameLayout;
+import android.widget.ScrollView;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+
+/** ScrollView's position and when it takes a touch from its children. */
+public class ScrollViewTest extends AndroidTestCase {
+	static class RecordingScrollView extends ScrollView {
+		final List<String> changes = new ArrayList<>();
+
+		RecordingScrollView(Context context) {
+			super(context);
+		}
+
+		@Override
+		protected void onScrollChanged(int l, int t, int oldl, int oldt) {
+			super.onScrollChanged(l, t, oldl, oldt);
+			changes.add(oldt + "->" + t);
+		}
+	}
+
+	private interface Body {
+		void run() throws Exception;
+	}
+
+	private void onMainThread(final Body body) throws Exception {
+		final Exception[] failure = new Exception[1];
+		final AssertionError[] assertion = new AssertionError[1];
+		final CountDownLatch done = new CountDownLatch(1);
+		new Handler(Looper.getMainLooper()).post(new Runnable() {
+			@Override
+			public void run() {
+				try {
+					body.run();
+				} catch (Exception e) {
+					failure[0] = e;
+				} catch (AssertionError e) {
+					assertion[0] = e;
+				}
+				done.countDown();
+			}
+		});
+		assertTrue(done.await(10, TimeUnit.SECONDS));
+		if (failure[0] != null)
+			throw failure[0];
+		if (assertion[0] != null)
+			throw assertion[0];
+	}
+
+	private RecordingScrollView laidOut() {
+		RecordingScrollView scroll = new RecordingScrollView(getContext());
+		View child = new View(getContext());
+		scroll.addView(child, new FrameLayout.LayoutParams(100, 1000));
+		scroll.measure(View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.EXACTLY));
+		scroll.layout(0, 0, 100, 200);
+		return scroll;
+	}
+
+	private static MotionEvent event(long down, int action, float x, float y) {
+		return MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0);
+	}
+
+	public void testScrollToClampsAndReports() throws Exception {
+		onMainThread(new Body() {
+			public void run() {
+				RecordingScrollView scroll = laidOut();
+				scroll.scrollTo(0, 300);
+				assertEquals(300, scroll.getScrollY());
+				scroll.scrollTo(0, 5000);
+				assertEquals(800, scroll.getScrollY()); // child 1000 - view 200
+				scroll.scrollTo(0, -10);
+				assertEquals(0, scroll.getScrollY());
+				assertEquals("[0->300, 300->800, 800->0]", scroll.changes.toString());
+			}
+		});
+	}
+
+	/* React Native's ReactScrollView cancels the JS touch when this says true,
+	 * so a tap on a button in a scroll view must not be intercepted */
+	public void testTapIsNotIntercepted() throws Exception {
+		onMainThread(new Body() {
+			public void run() {
+				RecordingScrollView scroll = laidOut();
+				long down = SystemClock.uptimeMillis();
+				assertFalse(scroll.onInterceptTouchEvent(event(down, MotionEvent.ACTION_DOWN, 50, 100)));
+				assertFalse(scroll.onInterceptTouchEvent(event(down, MotionEvent.ACTION_MOVE, 50, 101)));
+				assertFalse(scroll.onInterceptTouchEvent(event(down, MotionEvent.ACTION_UP, 50, 101)));
+			}
+		});
+	}
+
+	public void testDragIsInterceptedAndScrolls() throws Exception {
+		onMainThread(new Body() {
+			public void run() {
+				RecordingScrollView scroll = laidOut();
+				int slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
+				long down = SystemClock.uptimeMillis();
+				assertFalse(scroll.onInterceptTouchEvent(event(down, MotionEvent.ACTION_DOWN, 50, 150)));
+				assertTrue(scroll.onInterceptTouchEvent(event(down, MotionEvent.ACTION_MOVE, 50, 150 - slop - 10)));
+				scroll.onTouchEvent(event(down, MotionEvent.ACTION_MOVE, 50, 150 - slop - 40));
+				assertEquals(30, scroll.getScrollY());
+			}
+		});
+	}
+}
