@@ -13,6 +13,7 @@ JNIEXPORT jlong JNICALL Java_android_widget_DatePicker_native_1constructor(JNIEn
 	GtkWidget *calendar = gtk_calendar_new();
 
 	wrapper_widget_set_child(WRAPPER_WIDGET(wrapper), calendar);
+	wrapper_widget_zoom_gtk_child(WRAPPER_WIDGET(wrapper));
 	wrapper_widget_set_jobject(WRAPPER_WIDGET(wrapper), env, this);
 
 	return _INTPTR(calendar);

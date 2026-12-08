@@ -1,9 +1,11 @@
+#include <math.h>
 #include <assert.h>
 #include <stdio.h>
 
 #include <gtk/gtk.h>
 
 #include "../defines.h"
+#include "../widgets/atl_rotate_box.h"
 #include "../util.h"
 
 #include "../views/AndroidLayout.h"
@@ -170,15 +172,7 @@ static void call_hover_callback(GtkWidget *widget, jobject this, int action, flo
 	JNIEnv *env = get_jni_env();
 	double raw_x = x;
 	double raw_y = y;
-	GtkWidget *window = GTK_WIDGET(gtk_widget_get_native(widget));
-	graphene_point_t p;
-	if (window && gtk_widget_compute_point(widget, window, &GRAPHENE_POINT_INIT(x, y), &p)) {
-		double off_x;
-		double off_y;
-		gtk_native_get_surface_transform(GTK_NATIVE(window), &off_x, &off_y);
-		raw_x = p.x + off_x;
-		raw_y = p.y + off_y;
-	}
+	atl_compute_app_point(widget, x, y, &raw_x, &raw_y);
 	jobject motion_event = J_new__MotionEvent__single(env, SOURCE_CLASS_POINTER, action, g_get_monotonic_time() / 1000, x, y, raw_x, raw_y);
 	J__View__dispatchHoverEvent(env, this, motion_event);
 	if ((*env)->ExceptionCheck(env))
@@ -324,6 +318,8 @@ static gboolean on_pointer_event(GtkEventControllerLegacy *event_controller, Gdk
 	gdk_event_get_position(event, &raw_x, &raw_y);
 	x = raw_x, y = raw_y;
 	transform_coords_to_widget_relative(widget, &x, &y);
+	/* raw coordinates in the app's pixels, relative to its content (see getGlobalVisibleRect) */
+	atl_compute_app_point(widget, x, y, &raw_x, &raw_y);
 
 	if ((event_type == GDK_BUTTON_PRESS || event_type == GDK_TOUCH_BEGIN) && pointer_indices->len == 0)
 		hover_end_all();
@@ -476,6 +472,7 @@ static gboolean scroll_cb(GtkEventControllerScroll *controller, gdouble dx, gdou
 	hacky_get_cursor_position(widget, &raw_x, &raw_y);
 	x = raw_x, y = raw_y;
 	transform_coords_to_widget_relative(widget, &x, &y);
+	atl_compute_app_point(widget, x, y, &raw_x, &raw_y);
 
 	if (scroll_unit == GDK_SCROLL_UNIT_SURFACE) {
 		dx /= MAGIC_SCROLL_FACTOR;
@@ -697,6 +694,15 @@ JNIEXPORT void JNICALL Java_android_view_View_native_1setPadding(JNIEnv *env, jo
 		gtk_style_context_remove_provider(style_context, GTK_STYLE_PROVIDER(old_provider));
 	GtkCssProvider *css_provider = gtk_css_provider_new();
 
+	/* the app's pixels; a GTK-styled child is shown enlarged (WrapperWidget.child_zoom) */
+	GtkWidget *parent = gtk_widget_get_parent(widget);
+	if (WRAPPER_IS_WIDGET(parent) && WRAPPER_WIDGET(parent)->child_zoom > 0) {
+		double zoom = WRAPPER_WIDGET(parent)->child_zoom;
+		left = round(left / zoom);
+		top = round(top / zoom);
+		right = round(right / zoom);
+		bottom = round(bottom / zoom);
+	}
 	char *css_string = g_markup_printf_escaped("*{ padding-left: %dpx; padding-top: %dpx; padding-right: %dpx; padding-bottom: %dpx; }", left, top, right, bottom);
 	gtk_css_provider_load_from_string(css_provider, css_string);
 	g_free(css_string);
@@ -915,26 +921,17 @@ JNIEXPORT void JNICALL Java_android_view_View_native_1setBackgroundDrawable(JNIE
 JNIEXPORT jboolean JNICALL Java_android_view_View_native_1getGlobalVisibleRect(JNIEnv *env, jobject this, jlong widget_ptr, jobject rect)
 {
 	GtkWidget *widget = gtk_widget_get_parent(GTK_WIDGET(_PTR(widget_ptr)));
-	graphene_point_t point_in = {0, 0};
-	graphene_point_t point_out;
-	double off_x;
-	double off_y;
-	gboolean ret;
-	GtkWidget *window = GTK_WIDGET(gtk_widget_get_native(widget));
-	if (!window)
+	/* in the app's pixels, relative to the app's content (the window's box), like touch events' raw
+	 * coordinates and WindowManager's x and y */
+	double x, y;
+	if (!gtk_widget_get_native(widget) || !atl_compute_app_point(widget, 0, 0, &x, &y))
 		return false;
-	gtk_native_get_surface_transform(GTK_NATIVE(window), &off_x, &off_y);
-	ret = gtk_widget_compute_point(widget, window, &point_in, &point_out);
-	if (!ret)
+	_SET_INT_FIELD(rect, "left", round(x));
+	_SET_INT_FIELD(rect, "top", round(y));
+	if (!atl_compute_app_point(widget, Java_android_view_View_getWidth(env, this), Java_android_view_View_getHeight(env, this), &x, &y))
 		return false;
-	_SET_INT_FIELD(rect, "left", point_out.x + off_x);
-	_SET_INT_FIELD(rect, "top", point_out.y + off_y);
-	point_in = (graphene_point_t){Java_android_view_View_getWidth(env, this), Java_android_view_View_getHeight(env, this)};
-	ret = gtk_widget_compute_point(widget, window, &point_in, &point_out);
-	if (!ret)
-		return false;
-	_SET_INT_FIELD(rect, "right", point_out.x + off_x);
-	_SET_INT_FIELD(rect, "bottom", point_out.y + off_y);
+	_SET_INT_FIELD(rect, "right", round(x));
+	_SET_INT_FIELD(rect, "bottom", round(y));
 	return true;
 }
 
@@ -1025,6 +1022,10 @@ JNIEXPORT void JNICALL Java_android_view_View_nativeSetFullscreen(JNIEnv *env, j
 				GdkMonitor *monitor = gdk_display_get_monitor_at_surface(display, surface);
 				GdkRectangle geometry;
 				gdk_monitor_get_geometry(monitor, &geometry);
+				/* the layout's size is in the app's pixels */
+				double scale = atl_display_scale();
+				geometry.width = round(geometry.width * scale);
+				geometry.height = round(geometry.height * scale);
 				// check if fullscreen is slightly larger than the window, if so, we can safely mock the new size
 				if (layout->real_width <= geometry.width && layout->real_width > geometry.width - 200 && layout->real_height <= geometry.height && layout->real_height > geometry.height - 200) {
 					layout->real_width = geometry.width;
@@ -1160,6 +1161,10 @@ JNIEXPORT void JNICALL Java_android_view_View_getWindowVisibleDisplayFrame(JNIEn
 	int width;
 	int height;
 	gtk_window_get_default_size(window, &width, &height);
+	/* in the app's pixels */
+	double scale = atl_display_scale();
+	width = round(width * scale);
+	height = round(height * scale);
 	_SET_INT_FIELD(rect, "left", 0);
 	_SET_INT_FIELD(rect, "top", 0);
 	_SET_INT_FIELD(rect, "right", width);

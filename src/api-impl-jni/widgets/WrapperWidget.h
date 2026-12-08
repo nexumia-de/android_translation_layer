@@ -25,6 +25,10 @@ struct _WrapperWidget {
 	bool have_custom_draw_method;
 	bool have_custom_computeScroll;
 	bool clip_children; // ViewGroup.clipChildren: whether the children's wrappers clip
+	/* a GTK-styled child (check button, switch, progress bar, calendar), whose theme sizes are GTK
+	 * pixels: shown enlarged by this (the density scale), so it keeps its size in the app's pixels;
+	 * 0 for none */
+	double child_zoom;
 };
 
 struct _WrapperWidgetClass {
@@ -35,6 +39,8 @@ extern GtkWidget *currently_unmapping;
 
 GtkWidget *wrapper_widget_new(void);
 void wrapper_widget_set_child(WrapperWidget *parent, GtkWidget *child);
+/* for a child drawn by the GTK theme: see child_zoom */
+void wrapper_widget_zoom_gtk_child(WrapperWidget *wrapper);
 void wrapper_widget_set_jobject(WrapperWidget *wrapper, JNIEnv *env, jobject jobj);
 void wrapper_widget_queue_draw(WrapperWidget *wrapper);
 void wrapper_widget_set_layout_params(WrapperWidget *wrapper, int width, int height);

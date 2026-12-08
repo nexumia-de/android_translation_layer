@@ -26,14 +26,8 @@ static GtkOverlay *window_overlay(void)
 
 static void place_view(GtkWidget *wrapper, int x, int y, int width, int height)
 {
-	/* x and y are in the coordinates of the window's surface (see View.getGlobalVisibleRect) */
-	graphene_point_t origin;
-	double off_x = 0, off_y = 0;
-	gtk_native_get_surface_transform(GTK_NATIVE(window), &off_x, &off_y);
-	if (gtk_widget_compute_point(GTK_WIDGET(window_overlay()), GTK_WIDGET(window), &GRAPHENE_POINT_INIT(0, 0), &origin)) {
-		x -= origin.x + off_x;
-		y -= origin.y + off_y;
-	}
+	/* x and y are in the app's pixels relative to its content, the overlay (see
+	 * View.getGlobalVisibleRect) */
 	gtk_widget_set_halign(wrapper, width == MATCH_PARENT ? GTK_ALIGN_FILL : GTK_ALIGN_START);
 	gtk_widget_set_valign(wrapper, height == MATCH_PARENT ? GTK_ALIGN_FILL : GTK_ALIGN_START);
 	gtk_widget_set_margin_start(wrapper, MAX(x, 0));

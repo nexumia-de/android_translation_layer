@@ -23,6 +23,7 @@ JNIEXPORT jlong JNICALL Java_android_widget_CompoundButton_native_1constructor(J
 	GtkWidget *switcher = gtk_switch_new();
 	gtk_box_append(GTK_BOX(box), switcher);
 	wrapper_widget_set_child(WRAPPER_WIDGET(wrapper), box);
+	wrapper_widget_zoom_gtk_child(WRAPPER_WIDGET(wrapper));
 	wrapper_widget_set_jobject(WRAPPER_WIDGET(wrapper), env, this);
 	g_signal_connect(switcher, "notify::active", G_CALLBACK(on_checked_state_changed), wrapper);
 	return _INTPTR(box);

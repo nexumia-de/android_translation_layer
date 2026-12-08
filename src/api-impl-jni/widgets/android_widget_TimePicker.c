@@ -60,6 +60,7 @@ JNIEXPORT jlong JNICALL Java_android_widget_TimePicker_native_1constructor(JNIEn
 	gtk_box_append(GTK_BOX(vbox), button_hbox);
 
 	wrapper_widget_set_child(WRAPPER_WIDGET(wrapper), vbox);
+	wrapper_widget_zoom_gtk_child(WRAPPER_WIDGET(wrapper));
 	wrapper_widget_set_jobject(WRAPPER_WIDGET(wrapper), env, this);
 
 	_SET_LONG_FIELD(this, "hour_spin_widget", _INTPTR(hours_spin_btn));

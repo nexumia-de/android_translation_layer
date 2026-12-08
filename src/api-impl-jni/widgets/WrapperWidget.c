@@ -1,3 +1,4 @@
+#include <math.h>
 #include <gtk/gtk.h>
 
 #include "../defines.h"
@@ -6,6 +7,7 @@
 #include "../generated_headers/android_view_View.h"
 
 #include "WrapperWidget.h"
+#include "atl_rotate_box.h"
 #include "src/api-impl-jni/views/AndroidLayout.h"
 
 G_DEFINE_TYPE(WrapperWidget, wrapper_widget, GTK_TYPE_WIDGET)
@@ -125,7 +127,18 @@ GtkSizeRequestMode wrapper_widget_get_request_mode(GtkWidget *widget)
 void wrapper_widget_measure(GtkWidget *widget, GtkOrientation orientation, int for_size, int *minimum, int *natural, int *minimum_baseline, int *natural_baseline)
 {
 	WrapperWidget *wrapper = WRAPPER_WIDGET(widget);
-	gtk_widget_measure(wrapper->child, orientation, for_size, minimum, natural, minimum_baseline, natural_baseline);
+	if (wrapper->child_zoom > 0) {
+		double zoom = wrapper->child_zoom;
+		gtk_widget_measure(wrapper->child, orientation, for_size >= 0 ? (int)(for_size / zoom) : -1, minimum, natural, NULL, NULL);
+		*minimum = ceil(*minimum * zoom);
+		*natural = ceil(*natural * zoom);
+		if (minimum_baseline)
+			*minimum_baseline = -1;
+		if (natural_baseline)
+			*natural_baseline = -1;
+	} else {
+		gtk_widget_measure(wrapper->child, orientation, for_size, minimum, natural, minimum_baseline, natural_baseline);
+	}
 	if (orientation == GTK_ORIENTATION_HORIZONTAL && (wrapper->layout_width > 0)) {
 		*minimum = *natural = wrapper->layout_width;
 	} else if (orientation == GTK_ORIENTATION_VERTICAL && (wrapper->layout_height > 0)) {
@@ -173,6 +186,11 @@ void wrapper_widget_allocate(GtkWidget *widget, int width, int height, int basel
 			gtk_widget_size_allocate(wrapper->child, &allocation, baseline);
 		else
 			gtk_widget_size_allocate(wrapper->child, &(GtkAllocation){.x = allocation.x, .y = allocation.y}, baseline);
+	} else if (wrapper->child_zoom > 0) {
+		double zoom = wrapper->child_zoom;
+		GskTransform *transform = gsk_transform_translate(NULL, &GRAPHENE_POINT_INIT(allocation.x, allocation.y));
+		transform = gsk_transform_scale(transform, zoom, zoom);
+		gtk_widget_allocate(wrapper->child, floor(width / zoom), floor(height / zoom), -1, transform);
 	} else {
 		gtk_widget_size_allocate(wrapper->child, &allocation, baseline);
 	}
@@ -598,4 +616,11 @@ void wrapper_widget_register_invalidation_listener(WrapperWidget *wrapper)
 {
 	g_signal_connect(wrapper, "realize", G_CALLBACK(on_realize), NULL);
 	g_signal_connect(wrapper, "unrealize", G_CALLBACK(on_unrealize), NULL);
+}
+
+void wrapper_widget_zoom_gtk_child(WrapperWidget *wrapper)
+{
+	double scale = atl_display_scale();
+	wrapper->child_zoom = scale != 1 ? scale : 0;
+	gtk_widget_queue_resize(GTK_WIDGET(wrapper));
 }

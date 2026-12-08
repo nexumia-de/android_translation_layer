@@ -223,8 +223,8 @@ public class DisplayMetrics {
 	}
 
 	public void setToDefaults() {
-		widthPixels = Display.window_width;
-		heightPixels = Display.window_height;
+		widthPixels = Display.pixelWidth();
+		heightPixels = Display.pixelHeight();
 		density = DENSITY_DEVICE / (float)DENSITY_DEFAULT;
 		densityDpi = DENSITY_DEVICE;
 		scaledDensity = density;
@@ -282,6 +282,7 @@ public class DisplayMetrics {
 		// when running in the emulator, allowing for dynamic configurations.
 		// The reason for this is that ro.sf.lcd_density is write-once and is
 		// set by the init process when it parses build.prop before anything else.
-		return DENSITY_DEFAULT;
+		// ATL: main sets Display.scale before any app code runs (and these fields again)
+		return Math.round(DENSITY_DEFAULT * Display.scale);
 	}
 }
