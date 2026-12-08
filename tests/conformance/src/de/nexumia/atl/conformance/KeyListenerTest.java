@@ -78,7 +78,7 @@ public class KeyListenerTest extends AndroidTestCase {
 		assertEquals("", digits.filter(".", 0, 1, dest, 3, 3).toString());
 
 		assertEquals(InputType.TYPE_CLASS_NUMBER, DigitsKeyListener.getInstance().getInputType());
-		assertEquals(InputType.TYPE_CLASS_TEXT, DigitsKeyListener.getInstance("abc").getInputType());
+		assertEquals(InputType.TYPE_CLASS_NUMBER, DigitsKeyListener.getInstance("abc").getInputType());
 		assertEquals("ab", DigitsKeyListener.getInstance("abc").filter("xaby", 0, 4, empty, 0, 0).toString());
 	}
 
@@ -125,8 +125,8 @@ public class KeyListenerTest extends AndroidTestCase {
 		/* a new EditText is multi-line text; React Native's secureTextEntry only adds
 		 * TYPE_TEXT_VARIATION_PASSWORD to it */
 		assertEquals(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE, r[6]);
-		/* the listener's type, with TYPE_TEXT_FLAG_MULTI_LINE unless single line */
-		assertEquals(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE, r[3]);
+		/* the listener's type; setInputType(TYPE_CLASS_NUMBER) made the field single line */
+		assertEquals(InputType.TYPE_CLASS_TEXT, r[3]);
 		assertEquals(InputType.TYPE_CLASS_TEXT, r[7]);
 		assertEquals(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE, r[8]);
 		assertEquals(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, r[4]);

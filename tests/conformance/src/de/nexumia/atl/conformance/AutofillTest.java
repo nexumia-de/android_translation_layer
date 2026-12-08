@@ -23,31 +23,26 @@ public class AutofillTest extends AndroidTestCase {
 				EditText edit = new EditText(getContext());
 				parent.addView(edit);
 				mode.set(edit.getImportantForAutofill());
-				boolean auto = edit.isImportantForAutofill();
-				edit.setId(42); // generated-style id, not a resource of the app
-				boolean generatedId = edit.isImportantForAutofill();
-				edit.setAutofillHints("username"); // View.AUTOFILL_HINT_USERNAME
-				boolean hints = edit.isImportantForAutofill();
-				edit.setAutofillHints((String[])null);
-				edit.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_YES);
-				boolean yes = edit.isImportantForAutofill();
+				boolean editDefault = edit.isImportantForAutofill();
 				parent.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
 				boolean excluded = edit.isImportantForAutofill();
 				parent.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_AUTO);
 				edit.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
 				boolean no = edit.isImportantForAutofill();
-				result.set(new boolean[] {auto, generatedId, hints, yes, excluded, no});
+				View plain = new View(getContext());
+				plain.setAutofillHints("username"); // View.AUTOFILL_HINT_USERNAME
+				boolean hints = plain.isImportantForAutofill();
+				result.set(new boolean[] {editDefault, excluded, no, hints});
 				done.countDown();
 			}
 		});
 		assertTrue(done.await(10, TimeUnit.SECONDS));
 		boolean[] r = result.get();
-		assertEquals(View.IMPORTANT_FOR_AUTOFILL_AUTO, (int)mode.get());
-		assertFalse("auto without id", r[0]);
-		assertFalse("generated id", r[1]);
-		assertTrue("hints", r[2]);
-		assertTrue("yes", r[3]);
-		assertFalse("parent excludes descendants", r[4]);
-		assertFalse("no", r[5]);
+		/* a text view is important unless the app says otherwise */
+		assertEquals(View.IMPORTANT_FOR_AUTOFILL_YES, (int)mode.get());
+		assertTrue("edit text", r[0]);
+		assertFalse("parent excludes descendants", r[1]);
+		assertFalse("no", r[2]);
+		assertTrue("hints", r[3]);
 	}
 }

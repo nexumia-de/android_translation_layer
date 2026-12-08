@@ -396,6 +396,9 @@ public class TextView extends View {
 
 	public void setInputType(int type) {
 		inputType = type;
+		/* AOSP: only multi-line text stays multi-line (applySingleLine); ATL keeps
+		 * the flag for the input type and leaves the line count alone */
+		singleLine = (type & (InputType.TYPE_MASK_CLASS | InputType.TYPE_TEXT_FLAG_MULTI_LINE)) != (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
 		int klass = type & 0xf; // InputType.TYPE_MASK_CLASS
 		int variation = type & 0xff0; // InputType.TYPE_MASK_VARIATION
 		boolean password = (klass == 1 && (variation == 0x80 || variation == 0xe0)) // text: password, web password

@@ -38,6 +38,9 @@ public class EditText extends TextView {
 	 * removes it. React Native only adds variations (password, email) to the
 	 * type a new EditText has. */
 	private void initKeyListener() {
+		/* AOSP's TextView constructor: text is important for autofill unless the app says otherwise */
+		if (getImportantForAutofill() == IMPORTANT_FOR_AUTOFILL_AUTO)
+			setImportantForAutofill(IMPORTANT_FOR_AUTOFILL_YES);
 		if (getInputType() == InputType.TYPE_NULL) {
 			setRawInputType(InputType.TYPE_CLASS_TEXT);
 			setInputTypeSingleLine(isSingleLineFlag());

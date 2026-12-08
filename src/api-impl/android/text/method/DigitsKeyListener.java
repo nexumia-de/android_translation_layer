@@ -74,13 +74,9 @@ public class DigitsKeyListener extends NumberKeyListener {
 		mDecimal = false;
 		mAccepted = new char[accepted.length()];
 		accepted.getChars(0, accepted.length(), mAccepted, 0);
+		/* Android 14 reports TYPE_CLASS_NUMBER for any accepted string
+		 * (conformance run on Android) */
 		mNeedsAdvancedInput = false;
-		for (char c : mAccepted) {
-			if (!ok(COMPATIBILITY_CHARACTERS[SIGN | DECIMAL], c)) {
-				mNeedsAdvancedInput = true;
-				break;
-			}
-		}
 	}
 
 	/**
