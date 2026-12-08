@@ -239,6 +239,16 @@ extern "C" {
 #define android_view_View_IMPORTANT_FOR_ACCESSIBILITY_NO 2L
 #undef android_view_View_IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
 #define android_view_View_IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS 4L
+#undef android_view_View_IMPORTANT_FOR_AUTOFILL_AUTO
+#define android_view_View_IMPORTANT_FOR_AUTOFILL_AUTO 0L
+#undef android_view_View_IMPORTANT_FOR_AUTOFILL_YES
+#define android_view_View_IMPORTANT_FOR_AUTOFILL_YES 1L
+#undef android_view_View_IMPORTANT_FOR_AUTOFILL_NO
+#define android_view_View_IMPORTANT_FOR_AUTOFILL_NO 2L
+#undef android_view_View_IMPORTANT_FOR_AUTOFILL_YES_EXCLUDE_DESCENDANTS
+#define android_view_View_IMPORTANT_FOR_AUTOFILL_YES_EXCLUDE_DESCENDANTS 4L
+#undef android_view_View_IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+#define android_view_View_IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS 8L
 /*
  * Class:     android_view_View
  * Method:    nativeSetOnTouchListener
