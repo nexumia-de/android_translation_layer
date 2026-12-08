@@ -180,6 +180,9 @@ static WebKitWebView *get_web_view(GtkWidget *box, gboolean javascript_enabled)
 			webkit_security_manager_register_uri_scheme_as_secure(security_manager, "atl-bridge");
 			uri_scheme_registered = TRUE;
 		}
+		/* debugging: the page's console.log and errors on stdout */
+		if (getenv("ATL_WEBVIEW_CONSOLE"))
+			webkit_settings_set_enable_write_console_messages_to_stdout(webkit_web_view_get_settings(WEBKIT_WEB_VIEW(webview)), TRUE);
 		g_signal_connect(webview, "load-changed", G_CALLBACK(web_view_load_changed), wrapper);
 		g_signal_connect(webview, "decide-policy", G_CALLBACK(decide_policy), wrapper);
 		g_signal_connect(webview, "notify::uri", G_CALLBACK(web_view_uri_changed), wrapper);
@@ -294,4 +297,17 @@ JNIEXPORT jstring JNICALL Java_android_webkit_WebView_native_1getUrl(JNIEnv *env
 	WebKitWebView *webview = existing_web_view(widget_ptr);
 	const char *uri = webview ? webkit_web_view_get_uri(webview) : NULL;
 	return uri ? _JSTRING(uri) : NULL;
+}
+
+JNIEXPORT jstring JNICALL Java_android_webkit_WebView_native_1getTitle(JNIEnv *env, jobject this, jlong widget_ptr)
+{
+	WebKitWebView *webview = existing_web_view(widget_ptr);
+	const char *title = webview ? webkit_web_view_get_title(webview) : NULL;
+	return title ? _JSTRING(title) : NULL;
+}
+
+JNIEXPORT jint JNICALL Java_android_webkit_WebView_native_1getProgress(JNIEnv *env, jobject this, jlong widget_ptr)
+{
+	WebKitWebView *webview = existing_web_view(widget_ptr);
+	return webview ? (jint)(webkit_web_view_get_estimated_load_progress(webview) * 100) : 0;
 }

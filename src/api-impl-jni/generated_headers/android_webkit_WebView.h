@@ -281,6 +281,22 @@ extern "C" {
 #define android_webkit_WebView_FLAG_TOUCHSCREEN_BLOCKS_FOCUS 67108864L
 /*
  * Class:     android_webkit_WebView
+ * Method:    native_getTitle
+ * Signature: (J)Ljava/lang/String;
+ */
+JNIEXPORT jstring JNICALL Java_android_webkit_WebView_native_1getTitle
+  (JNIEnv *, jobject, jlong);
+
+/*
+ * Class:     android_webkit_WebView
+ * Method:    native_getProgress
+ * Signature: (J)I
+ */
+JNIEXPORT jint JNICALL Java_android_webkit_WebView_native_1getProgress
+  (JNIEnv *, jobject, jlong);
+
+/*
+ * Class:     android_webkit_WebView
  * Method:    native_constructor
  * Signature: (Landroid/content/Context;Landroid/util/AttributeSet;)J
  */

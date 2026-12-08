@@ -269,6 +269,56 @@ public class WebView extends ViewGroup {
 		return webkitLoaded ? native_getUrl(widget) : null;
 	}
 
+	private native String native_getTitle(long widget);
+	private native int native_getProgress(long widget);
+
+	public String getTitle() {
+		return webkitLoaded ? native_getTitle(widget) : null;
+	}
+
+	/**
+	 * The progress of the current page, 0 to 100.
+	 */
+	public int getProgress() {
+		return webkitLoaded ? native_getProgress(widget) : 0;
+	}
+
+	public WebChromeClient getWebChromeClient() {
+		return webChromeClient;
+	}
+
+	public WebViewClient getWebViewClient() {
+		return webViewClient;
+	}
+
+	/* the class loader of the WebView implementation; ATL's is the framework's */
+	public static ClassLoader getWebViewClassLoader() {
+		return WebView.class.getClassLoader();
+	}
+
+	/**
+	 * Loads the URL with postData as a POST request. ATL loads it with GET:
+	 * WebKitGTK has no POST for loading a page.
+	 */
+	public void postUrl(String url, byte[] postData) {
+		loadUrl(url);
+	}
+
+	/**
+	 * Transfers a WebView to another thread for a new window (onCreateWindow).
+	 */
+	public class WebViewTransport {
+		private WebView webview;
+
+		public synchronized void setWebView(WebView webview) {
+			this.webview = webview;
+		}
+
+		public synchronized WebView getWebView() {
+			return webview;
+		}
+	}
+
 	// to be used by native code
 	@Export
 	AssetManager internalGetAssetManager() {
