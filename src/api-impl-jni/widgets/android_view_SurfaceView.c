@@ -123,6 +123,7 @@ void surface_view_widget_redraw(SurfaceViewWidget *surface_view_widget)
 struct jni_callback_data {
 	JavaVM *jvm;
 	jobject this;
+	GtkWidget *widget;
 	gint resize_width;
 	gint resize_height;
 };
@@ -149,11 +150,19 @@ static void on_resize(GtkWidget *self, gint width, gint height, struct jni_callb
 
 static gboolean on_realize_delayed(struct jni_callback_data *d)
 {
+	/* unrealized again before this ran: no surface to announce */
+	if (!gtk_widget_get_realized(d->widget))
+		return G_SOURCE_REMOVE;
+
 	JNIEnv *env;
 	(*d->jvm)->GetEnv(d->jvm, (void **)&env, JNI_VERSION_1_6);
 
 	// NOTE: we want to call the private method of android.view.SurfaceView, not the related method with this name in the API
 	J__SurfaceView__surfaceCreated(env, d->this);
+	if ((*env)->ExceptionCheck(env)) {
+		(*env)->ExceptionDescribe(env);
+		(*env)->ExceptionClear(env);
+	}
 
 	return G_SOURCE_REMOVE;
 }
@@ -161,6 +170,25 @@ static gboolean on_realize_delayed(struct jni_callback_data *d)
 static void on_realize(GtkWidget *self, struct jni_callback_data *d)
 {
 	g_idle_add_full(G_PRIORITY_HIGH_IDLE + 20, G_SOURCE_FUNC(on_realize_delayed), d, NULL);
+}
+
+/*
+ * The widget left the window (its activity was destroyed or the view removed).
+ * Android calls surfaceDestroyed then; apps detach their renderer from the surface
+ * in it. Without it CoMaps kept rendering into the old surface after the activity
+ * was recreated (night mode switch) and the new map stayed black.
+ */
+static void on_unrealize(GtkWidget *self, struct jni_callback_data *d)
+{
+	JNIEnv *env;
+	(*d->jvm)->GetEnv(d->jvm, (void **)&env, JNI_VERSION_1_6);
+
+	/* not delayed: the app must stop rendering before the widget is gone */
+	J__SurfaceView__surfaceDestroyed(env, d->this);
+	if ((*env)->ExceptionCheck(env)) {
+		(*env)->ExceptionDescribe(env);
+		(*env)->ExceptionClear(env);
+	}
 }
 
 JNIEXPORT jlong JNICALL Java_android_view_SurfaceView_native_1constructor(JNIEnv *env, jobject this, jobject context, jobject attrs)
@@ -181,9 +209,11 @@ JNIEXPORT jlong JNICALL Java_android_view_SurfaceView_native_1constructor(JNIEnv
 	struct jni_callback_data *callback_data = malloc(sizeof(struct jni_callback_data));
 	callback_data->jvm = jvm;
 	callback_data->this = _REF(this);
+	callback_data->widget = dummy;
 
 	g_signal_connect(dummy, "resize", G_CALLBACK(on_resize), callback_data);
 	g_signal_connect(dummy, "realize", G_CALLBACK(on_realize), callback_data);
+	g_signal_connect(dummy, "unrealize", G_CALLBACK(on_unrealize), callback_data);
 
 	return _INTPTR(graphics_offload);
 }

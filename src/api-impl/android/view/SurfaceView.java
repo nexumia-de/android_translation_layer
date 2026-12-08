@@ -44,15 +44,36 @@ public class SurfaceView extends View {
 	private void surfaceChanged(int format, int width, int height) {
 		surfaceWidth = width;
 		surfaceHeight = height;
-		for (SurfaceHolder.Callback c : mCallbacks) {
+		for (SurfaceHolder.Callback c : getCallbacks()) {
 			c.surfaceChanged(mSurfaceHolder, format, width, height);
+		}
+	}
+
+	/* between surfaceCreated and surfaceDestroyed */
+	private boolean surfaceExists = false;
+
+	private SurfaceHolder.Callback[] getCallbacks() {
+		synchronized (mCallbacks) {
+			return mCallbacks.toArray(new SurfaceHolder.Callback[0]);
 		}
 	}
 
 	@Export
 	private void surfaceCreated() {
-		for (SurfaceHolder.Callback c : mCallbacks) {
+		surfaceExists = true;
+		for (SurfaceHolder.Callback c : getCallbacks()) {
 			c.surfaceCreated(mSurfaceHolder);
+		}
+	}
+
+	/* the widget left the window */
+	@Export
+	private void surfaceDestroyed() {
+		if (!surfaceExists)
+			return;
+		surfaceExists = false;
+		for (SurfaceHolder.Callback c : getCallbacks()) {
+			c.surfaceDestroyed(mSurfaceHolder);
 		}
 	}
 
@@ -88,9 +109,9 @@ public class SurfaceView extends View {
 
 		@Override
 		public void removeCallback(Callback callback) {
-			/*		synchronized (mCallbacks) {
-					mCallbacks.remove(callback);
-					}*/
+			synchronized (mCallbacks) {
+				mCallbacks.remove(callback);
+			}
 		}
 
 		@Override
