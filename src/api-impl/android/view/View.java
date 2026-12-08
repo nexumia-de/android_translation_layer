@@ -2392,8 +2392,15 @@ public class View implements Drawable.Callback {
 	protected boolean awakenScrollBars() { return false; }
 
 	protected native boolean native_getMatrix(long widget, long matrix);
+	/**
+	 * The transform of this view relative to its position in the parent. ATL
+	 * draws translation only (scale and rotation are not implemented), so the
+	 * matrix holds translationX/Y; gesture libraries map touches with it.
+	 */
 	public Matrix getMatrix() {
-		return Matrix.IDENTITY_MATRIX;
+		Matrix matrix = new Matrix();
+		matrix.setTranslate(getTranslationX(), getTranslationY());
+		return matrix;
 	}
 
 	protected static final int[] EMPTY_STATE_SET = new int[0];
