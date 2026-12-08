@@ -186,8 +186,10 @@ unless it existed before. Exit status: 0 done, 2 cancelled, 1 failed.
 
 PNG icons are taken for xxxhdpi (640 dpi), the largest an APK has, for
 the page and the launcher; the one for ATL's own density is 48 px and
-looked blurry at 128 px. Launchers made earlier keep their icon until
-the app is installed again.
+looked blurry at 128 px. Adaptive and other XML icons are drawn into an
+SVG with resources for xxxhdpi too, so their bitmap layers are the
+432 px ones instead of the 108 px mdpi ones. Launchers made earlier keep
+their icon until the app is installed again.
 
 The page is libadwaita (`src/main-executable/prompt_page.c`):
 `AdwStatusPage` with the buttons at the bottom, in reach of the thumb,
