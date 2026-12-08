@@ -133,6 +133,23 @@ static void web_view_uri_changed(WebKitWebView *web_view, GParamSpec *pspec, Wra
 	atl_cookies_fetch_then(page_finished_cb, p);
 }
 
+/* the app's WebViewClient.shouldOverrideUrlLoading for a main-frame navigation */
+static gboolean should_override(WrapperWidget *wrapper, const gchar *uri, gboolean redirect, gboolean gesture, const gchar *method)
+{
+	JNIEnv *env = get_jni_env();
+	jboolean result = J__WebView__internalShouldOverrideUrlLoading(env, wrapper->jobj, _JSTRING(uri), redirect, gesture, _JSTRING(method));
+	if ((*env)->ExceptionCheck(env))
+		atl_callback_exception(env);
+	return result;
+}
+
+/* Android asks the WebViewClient before main-frame navigations; WebKitGTK's
+ * navigation decision comes for iframes too and does not say which frame it is.
+ * A script navigation without a gesture to an http(s) page is what iframes do
+ * (and some main-frame redirects), so those wait for the response, which says
+ * whether it is the main frame's. Before, iframes reached the app as main-frame
+ * navigations, and react-native-webview loaded them into the main frame
+ * (Discord's hCaptcha page turned white). */
 static gboolean decide_policy(WebKitWebView *web_view, WebKitPolicyDecision *decision, WebKitPolicyDecisionType type, WrapperWidget *wrapper)
 {
 	if (type == WEBKIT_POLICY_DECISION_TYPE_NAVIGATION_ACTION) {
@@ -140,17 +157,35 @@ static gboolean decide_policy(WebKitWebView *web_view, WebKitPolicyDecision *dec
 		WebKitNavigationAction *action = webkit_navigation_policy_decision_get_navigation_action(nav);
 		WebKitURIRequest *request = webkit_navigation_action_get_request(action);
 		const gchar *uri = webkit_uri_request_get_uri(request);
+		gboolean gesture = webkit_navigation_action_is_user_gesture(action);
+		gboolean redirect = webkit_navigation_action_is_redirect(action);
 
-		JNIEnv *env = get_jni_env();
-		jboolean result = J__WebView__internalShouldOverrideUrlLoading(env, wrapper->jobj, _JSTRING(uri),
-		                                                               webkit_navigation_action_is_redirect(action),
-		                                                               webkit_navigation_action_is_user_gesture(action),
-		                                                               _JSTRING(webkit_uri_request_get_http_method(request)));
+		if (!gesture && !redirect && webkit_navigation_action_get_navigation_type(action) == WEBKIT_NAVIGATION_TYPE_OTHER &&
+		    (g_str_has_prefix(uri, "https:") || g_str_has_prefix(uri, "http:"))) {
+			g_object_set_data(G_OBJECT(web_view), "atl-ask-on-response", GINT_TO_POINTER(1));
+			webkit_policy_decision_use(decision);
+			return TRUE;
+		}
+		g_object_set_data(G_OBJECT(web_view), "atl-ask-on-response", NULL);
+		gboolean result = should_override(wrapper, uri, redirect, gesture, webkit_uri_request_get_http_method(request));
 		if (result)
 			webkit_policy_decision_ignore(decision);
 		else
 			webkit_policy_decision_use(decision);
-		return result;
+		return TRUE;
+	}
+	if (type == WEBKIT_POLICY_DECISION_TYPE_RESPONSE) {
+		WebKitResponsePolicyDecision *response = WEBKIT_RESPONSE_POLICY_DECISION(decision);
+		if (!webkit_response_policy_decision_is_main_frame_main_resource(response) ||
+		    !g_object_get_data(G_OBJECT(web_view), "atl-ask-on-response"))
+			return FALSE;
+		g_object_set_data(G_OBJECT(web_view), "atl-ask-on-response", NULL);
+		WebKitURIRequest *request = webkit_response_policy_decision_get_request(response);
+		if (should_override(wrapper, webkit_uri_request_get_uri(request), FALSE, FALSE, webkit_uri_request_get_http_method(request))) {
+			webkit_policy_decision_ignore(decision);
+			return TRUE;
+		}
+		return FALSE;
 	}
 	return FALSE;
 }
