@@ -14,7 +14,7 @@ static void changed_cb(GtkEditable *self)
 
 	const char *text = gtk_editable_get_text(self);
 	jobject text_obj = J_new__SpannableStringBuilder(env, _JSTRING(text));
-	J__TextView__onTextChanged(env, wrapper->jobj, text_obj, 0, 0, strlen(text));
+	J__TextView__onWidgetTextChanged(env, wrapper->jobj, text_obj);
 	if ((*env)->ExceptionCheck(env))
 		atl_callback_exception(env);
 }

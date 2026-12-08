@@ -432,14 +432,65 @@ public class TextView extends View {
 		onEditorActionListener = l;
 	}
 
+	/**
+	 * Called when the text changed, after the TextWatchers' onTextChanged
+	 * and before their afterTextChanged; does nothing by default.
+	 */
+	protected void onTextChanged(CharSequence text, int start, int lengthBefore, int lengthAfter) {}
+
+	/* the text the TextWatchers saw last */
+	private String watchedText = "";
+	/* set while setText replaces the widget's text; its changes are reported once after */
+	boolean replacingText;
+
+	/* The widget's text changed (typing or setText). Like Android, report the
+	 * changed range: beforeTextChanged with the old text, then onTextChanged,
+	 * the onTextChanged hook and afterTextChanged with the new one. React
+	 * Native keeps the old text from beforeTextChanged and fails without it. */
 	@Export
-	protected void onTextChanged(CharSequence text, int start, int lengthBefore, int lengthAfter) {
-		if (textChangeListeners == null)
+	final void onWidgetTextChanged(CharSequence text) {
+		if (!replacingText)
+			dispatchTextChanged(text, false);
+	}
+
+	/* setText: Android reports the whole text as replaced, even by the same text */
+	final void dispatchTextReplaced(CharSequence text) {
+		dispatchTextChanged(text, true);
+	}
+
+	private void dispatchTextChanged(CharSequence text, boolean replaced) {
+		String old = watchedText;
+		String now = text.toString();
+		if (old.equals(now) && !replaced)
 			return;
-		for (TextWatcher listener : textChangeListeners)
-			listener.onTextChanged(text, start, lengthBefore, lengthAfter);
-		for (TextWatcher listener : textChangeListeners)
-			listener.afterTextChanged((Editable)text);
+		int start = 0;
+		int oldEnd = old.length();
+		int newEnd = now.length();
+		if (!replaced) { // typing: the range between common prefix and suffix
+			int max = Math.min(old.length(), now.length());
+			while (start < max && old.charAt(start) == now.charAt(start))
+				start++;
+			while (oldEnd > start && newEnd > start && old.charAt(oldEnd - 1) == now.charAt(newEnd - 1)) {
+				oldEnd--;
+				newEnd--;
+			}
+		}
+		int lengthBefore = oldEnd - start;
+		int lengthAfter = newEnd - start;
+		watchedText = now;
+
+		ArrayList<TextWatcher> watchers = textChangeListeners != null ? new ArrayList<>(textChangeListeners) : null;
+		if (watchers != null) {
+			for (TextWatcher watcher : watchers)
+				watcher.beforeTextChanged(old, start, lengthBefore, lengthAfter);
+			for (TextWatcher watcher : watchers)
+				watcher.onTextChanged(text, start, lengthBefore, lengthAfter);
+		}
+		onTextChanged(text, start, lengthBefore, lengthAfter);
+		if (watchers != null) {
+			for (TextWatcher watcher : watchers)
+				watcher.afterTextChanged((Editable)text);
+		}
 	}
 
 	@Export

@@ -112,7 +112,14 @@ public class EditText extends TextView {
 
 	@Override
 	public void setText(CharSequence text) {
-		native_setText(widget, text == null ? "" : text.toString());
+		String s = text == null ? "" : text.toString();
+		replacingText = true;
+		try {
+			native_setText(widget, s);
+		} finally {
+			replacingText = false;
+		}
+		dispatchTextReplaced(new SpannableStringBuilder(native_getText(widget)));
 	}
 	@Override
 	public void setTextSize(float size) {
