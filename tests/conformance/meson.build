@@ -3,12 +3,15 @@
 # Android SDK; the same APK installs on a phone.
 conformance_srcs = files(
 	'src/de/nexumia/atl/conformance/AnimatorSetTest.java',
+	'src/de/nexumia/atl/conformance/AutofillTest.java',
 	'src/de/nexumia/atl/conformance/BundleParcelTest.java',
 	'src/de/nexumia/atl/conformance/ConstantsTest.java',
 	'src/de/nexumia/atl/conformance/ContextTest.java',
+	'src/de/nexumia/atl/conformance/KeyListenerTest.java',
 	'src/de/nexumia/atl/conformance/MediaStoreTest.java',
 	'src/de/nexumia/atl/conformance/TextLayoutTest.java',
 	'src/de/nexumia/atl/conformance/TextViewTest.java',
+	'src/de/nexumia/atl/conformance/TextWatcherTest.java',
 	'src/de/nexumia/atl/conformance/TransitionTest.java',
 	'src/de/nexumia/atl/conformance/UriTest.java',
 	'src/de/nexumia/atl/conformance/UtilTest.java',

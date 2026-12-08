@@ -3140,9 +3140,44 @@ public class View implements Drawable.Callback {
 
 	public void setTooltipText(CharSequence tooltip) {}
 
-	public int getImportantForAutofill() { return 0; }
+	public static final int IMPORTANT_FOR_AUTOFILL_AUTO = 0x0;
+	public static final int IMPORTANT_FOR_AUTOFILL_YES = 0x1;
+	public static final int IMPORTANT_FOR_AUTOFILL_NO = 0x2;
+	public static final int IMPORTANT_FOR_AUTOFILL_YES_EXCLUDE_DESCENDANTS = 0x4;
+	public static final int IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS = 0x8;
 
-	public void setImportantForAutofill(int flag) {}
+	private int importantForAutofill = IMPORTANT_FOR_AUTOFILL_AUTO;
+
+	public int getImportantForAutofill() { return importantForAutofill; }
+
+	public void setImportantForAutofill(int mode) {
+		importantForAutofill = mode;
+	}
+
+	/**
+	 * Whether an autofill service would look at this view: not when an
+	 * ancestor excludes its descendants; for AUTO, when the view has a
+	 * resource id of the app (not a generated one, not one of the android
+	 * package) or autofill hints, AOSP's heuristic.
+	 */
+	public final boolean isImportantForAutofill() {
+		ViewParent parent = getParent();
+		while (parent instanceof View) {
+			int parentImportance = ((View)parent).getImportantForAutofill();
+			if (parentImportance == IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS || parentImportance == IMPORTANT_FOR_AUTOFILL_YES_EXCLUDE_DESCENDANTS)
+				return false;
+			parent = parent.getParent();
+		}
+		int importance = getImportantForAutofill();
+		if (importance == IMPORTANT_FOR_AUTOFILL_YES_EXCLUDE_DESCENDANTS || importance == IMPORTANT_FOR_AUTOFILL_YES)
+			return true;
+		if (importance == IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS || importance == IMPORTANT_FOR_AUTOFILL_NO)
+			return false;
+		int id = getId();
+		if (id != NO_ID && (id & 0xFF000000) != 0 && (id >>> 24) != 0x01)
+			return true;
+		return getAutofillHints() != null;
+	}
 
 	// there is no autofill service; the hints are kept for apps that read them back
 	private String[] autofillHints;

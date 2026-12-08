@@ -3033,7 +3033,23 @@ public class KeyEvent extends InputEvent implements Parcelable {
 	 * @return The matching associated character, or 0 if none.
 	 */
 	public char getMatch(char[] chars, int metaState) {
-		return getKeyCharacterMap().getMatch(mKeyCode, chars, metaState);
+		if (chars == null)
+			throw new IllegalArgumentException("chars must not be null.");
+		/* ATL has no key character maps; the event carries the character GDK
+		 * made of the key with the pressed modifiers */
+		int c = getUnicodeChar(metaState);
+		for (char ch : chars) {
+			if (ch == c)
+				return ch;
+		}
+		if (mKeyCode >= KEYCODE_0 && mKeyCode <= KEYCODE_9) {
+			char digit = (char)('0' + mKeyCode - KEYCODE_0);
+			for (char ch : chars) {
+				if (ch == digit)
+					return ch;
+			}
+		}
+		return 0;
 	}
 
 	/**
