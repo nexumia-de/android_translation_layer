@@ -1,9 +1,12 @@
+#include <math.h>
+
 #include <gtk/gtk.h>
 
 #include "../defines.h"
 #include "../util.h"
 
 #include "WrapperWidget.h"
+#include "atl_rotate_box.h"
 
 #include "../generated_headers/android_widget_PopupWindow.h"
 
@@ -19,13 +22,23 @@ JNIEXPORT jlong JNICALL Java_android_widget_PopupWindow_native_1constructor(JNIE
 JNIEXPORT void JNICALL Java_android_widget_PopupWindow_native_1setContentView(JNIEnv *env, jobject this, jlong popover_ptr, jlong content_ptr)
 {
 	WrapperWidget *content = WRAPPER_WIDGET(gtk_widget_get_parent(GTK_WIDGET(_PTR(content_ptr))));
-	gtk_popover_set_child(GTK_POPOVER(_PTR(popover_ptr)), GTK_WIDGET(content));
+	/* a popover is its own surface, outside the window's box: its own box lays the content out in
+	 * the app's pixels and draws it at the output's resolution */
+	gtk_popover_set_child(GTK_POPOVER(_PTR(popover_ptr)), atl_rotate_box_new(GTK_WIDGET(content)));
+}
+
+/* a size in app pixels as a size request of the popover (GTK pixels); -1 (unset) stays */
+static int to_popover_size(int size)
+{
+	return size < 0 ? -1 : (int)ceil(size / atl_display_scale());
 }
 
 static inline void set_offset(GtkPopover *popover, GtkWidget *anchor, int x, int y)
 {
-	/* FIXME: assumes GTK_POS_BOTTOM */
-	gtk_popover_set_offset(popover, x - gtk_widget_get_width(anchor) / 2, y - gtk_widget_get_height(anchor));
+	/* FIXME: assumes GTK_POS_BOTTOM; x, y and the anchor's size are app pixels, the offset is the
+	 * popover's (GTK pixels) */
+	double scale = atl_display_scale();
+	gtk_popover_set_offset(popover, (x - gtk_widget_get_width(anchor) / 2) / scale, (y - gtk_widget_get_height(anchor)) / scale);
 	gtk_popover_set_pointing_to(popover, &(GdkRectangle){.x = 0, .y = 0, .width = gtk_widget_get_width(anchor), .height = gtk_widget_get_height(anchor)});
 }
 
@@ -56,7 +69,7 @@ JNIEXPORT void JNICALL Java_android_widget_PopupWindow_native_1setWidth(JNIEnv *
 	int height;
 	GtkWidget *popover = GTK_WIDGET(_PTR(popover_ptr));
 	gtk_widget_get_size_request(popover, NULL, &height);
-	gtk_widget_set_size_request(popover, width, height);
+	gtk_widget_set_size_request(popover, to_popover_size(width), height);
 }
 
 JNIEXPORT void JNICALL Java_android_widget_PopupWindow_native_1setHeight(JNIEnv *env, jobject this, jlong popover_ptr, jint height)
@@ -64,7 +77,7 @@ JNIEXPORT void JNICALL Java_android_widget_PopupWindow_native_1setHeight(JNIEnv 
 	int width;
 	GtkWidget *popover = GTK_WIDGET(_PTR(popover_ptr));
 	gtk_widget_get_size_request(popover, &width, NULL);
-	gtk_widget_set_size_request(popover, width, height);
+	gtk_widget_set_size_request(popover, width, to_popover_size(height));
 }
 
 JNIEXPORT jint JNICALL Java_android_widget_PopupWindow_native_1getWidth(JNIEnv *env, jobject this, jlong popover_ptr)
@@ -72,7 +85,7 @@ JNIEXPORT jint JNICALL Java_android_widget_PopupWindow_native_1getWidth(JNIEnv *
 	GtkWidget *popover = GTK_WIDGET(_PTR(popover_ptr));
 	GtkRequisition natural_size;
 	gtk_widget_get_preferred_size(popover, &natural_size, NULL);
-	return natural_size.width;
+	return round(natural_size.width * atl_display_scale());
 }
 
 JNIEXPORT jint JNICALL Java_android_widget_PopupWindow_native_1getHeight(JNIEnv *env, jobject this, jlong popover_ptr)
@@ -80,7 +93,7 @@ JNIEXPORT jint JNICALL Java_android_widget_PopupWindow_native_1getHeight(JNIEnv 
 	GtkWidget *popover = GTK_WIDGET(_PTR(popover_ptr));
 	GtkRequisition natural_size;
 	gtk_widget_get_preferred_size(popover, &natural_size, NULL);
-	return natural_size.height;
+	return round(natural_size.height * atl_display_scale());
 }
 
 JNIEXPORT void JNICALL Java_android_widget_PopupWindow_native_1setTouchable(JNIEnv *env, jobject this, jlong popover_ptr, jboolean touchable)
@@ -141,7 +154,7 @@ JNIEXPORT void JNICALL Java_android_widget_PopupWindow_native_1update(JNIEnv *en
 {
 	GtkPopover *popover = GTK_POPOVER(_PTR(popover_ptr));
 	WrapperWidget *anchor = WRAPPER_WIDGET(gtk_widget_get_parent(GTK_WIDGET(_PTR(anchor_ptr))));
-	gtk_widget_set_size_request(GTK_WIDGET(popover), width, height);
+	gtk_widget_set_size_request(GTK_WIDGET(popover), to_popover_size(width), to_popover_size(height));
 	set_offset(popover, GTK_WIDGET(anchor), x, y);
 	gtk_widget_insert_before(GTK_WIDGET(popover), GTK_WIDGET(anchor), NULL);
 	if (!gtk_widget_is_visible(GTK_WIDGET(popover)))

@@ -11,6 +11,18 @@ public final class Display {
 	/* the app window's size in logical pixels: -w/-h, or the monitor's size; follows the window when it is resized */
 	public static int window_width = 960;
 	public static int window_height = 540;
+	/* the density scale (DisplayMetrics.density), set by main from the output's scale: the window's
+	 * size in the app's pixels is window_width/height times this */
+	public static float scale = 1;
+
+	public static int pixelWidth() {
+		return Math.round(window_width * scale);
+	}
+
+	public static int pixelHeight() {
+		return Math.round(window_height * scale);
+	}
+
 	/* whether -w/-h gave the size; only then do apps this one installs get it */
 	public static boolean window_size_explicit = false;
 
@@ -26,8 +38,7 @@ public final class Display {
 	// FIXME: what do we return here?
 	// we don't want to hardcode this stuff, but at the same time the apps can cache it
 	public void getMetrics(DisplayMetrics outMetrics) {
-		outMetrics.widthPixels = this.window_width;
-		outMetrics.heightPixels = this.window_height;
+		outMetrics.setToDefaults();
 	}
 
 	public void getRealMetrics(DisplayMetrics outMetrics) {
@@ -35,19 +46,19 @@ public final class Display {
 	}
 
 	public int getWidth() {
-		return window_width;
+		return pixelWidth();
 	}
 
 	public int getHeight() {
-		return window_height;
+		return pixelHeight();
 	}
 
 	public int getRawWidth() {
-		return window_width; // what's the difference?
+		return pixelWidth(); // what's the difference?
 	}
 
 	public int getRawHeight() {
-		return window_height; // what's the difference?
+		return pixelHeight(); // what's the difference?
 	}
 
 	/* ROTATION_90 while ATL shows the app turned for landscape (Activity.setRequestedOrientation) */
@@ -112,11 +123,11 @@ public final class Display {
 	public static final class Mode {
 
 		public int getPhysicalWidth() {
-			return window_width;
+			return pixelWidth();
 		}
 
 		public int getPhysicalHeight() {
-			return window_height;
+			return pixelHeight();
 		}
 
 		public int getModeId() {

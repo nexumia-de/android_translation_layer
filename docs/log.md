@@ -1,5 +1,8 @@
 # Directory Update Log
 
+## 2026-12-08 (4)
+* **Apps at the output's resolution** (owner: CoMaps' map and AusweisApp blurry on the phone at scale 3; upstream [#54](https://gitlab.com/android_translation_layer/android_translation_layer/-/issues/54)): ATL ran every app at density 1, so `SurfaceView`/`TextureView` buffers, bitmaps and canvas drawings had a third of the output's resolution. Apps now get the output's scale as their density (`xxhdpi` at 3); the window's `AtlRotateBox` lays the content out in the app's pixels and draws it scaled down; raw and screen coordinates, `getWindowVisibleDisplayFrame`, popups and ATL's style sheet follow; GTK-styled widgets (check box, switch, progress bar, seek bar, date and time picker) are shown enlarged so they keep their size. `ATL_SCALE` overrides it ([HiDPI](hidpi.md)). Checked headless at the phone's mode with eight apps and CoMaps' map against `ATL_SCALE=1`; conformance unchanged.
+
 ## 2026-12-08 (3)
 * **Blurry launcher icons of apps with adaptive icons** (owner: AusweisApp, Discord; upstream [#54](https://gitlab.com/android_translation_layer/android_translation_layer/-/issues/54)): `get_app_icon_paintable()` drew the icon with ATL's own density, so bitmap foreground layers were the 108 px mdpi files, scaled up in the launcher. It now loads the icon from Resources for xxxhdpi (own AssetManager, as for any other configuration), like `get_app_icon_path()` for PNG icons; on an error it falls back to the old way. Checked with `--install-flatpak` and a stub `ATL_MAKE_FLATPAK` that only keeps the icon: Discord and AusweisApp sharp, CoMaps (vector icon) byte-identical. Launchers made before keep their icon until the app is installed again.
 

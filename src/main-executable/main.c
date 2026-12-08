@@ -4,6 +4,7 @@
 #include <cairo-svg.h>
 #include <gdk/wayland/gdkwayland.h>
 #include <gio/gdesktopappinfo.h>
+#include <math.h>
 #include <gtk/gtk.h>
 #include <libportal/portal.h>
 
@@ -606,6 +607,33 @@ static char *flatpak_installed_line(const char *package_name, const char *name)
 	}
 	g_free(path);
 	return contents;
+}
+
+static gboolean scale_css_px(const GMatchInfo *match, GString *result, gpointer user_data)
+{
+	char *number = g_match_info_fetch(match, 1);
+	g_string_append_printf(result, "%gpx", g_ascii_strtod(number, NULL) * atl_display_scale());
+	g_free(number);
+	return FALSE;
+}
+
+/* ATL's style sheet styles the app's content, which the window's box lays out in the app's pixels
+ * (see atl_rotate_box.c): its px sizes are multiplied by the density scale */
+static void load_stylesheet(GtkCssProvider *provider, const char *resource)
+{
+	GBytes *bytes = g_resources_lookup_data(resource, 0, NULL);
+	if (!bytes) {
+		gtk_css_provider_load_from_resource(provider, resource);
+		return;
+	}
+	char *css = g_strndup(g_bytes_get_data(bytes, NULL), g_bytes_get_size(bytes));
+	GRegex *regex = g_regex_new("([0-9]+(?:\\.[0-9]+)?)px", 0, 0, NULL);
+	char *scaled = g_regex_replace_eval(regex, css, -1, 0, 0, scale_css_px, NULL, NULL);
+	gtk_css_provider_load_from_string(provider, scaled ? scaled : css);
+	g_free(scaled);
+	g_regex_unref(regex);
+	g_free(css);
+	g_bytes_unref(bytes);
 }
 
 /* the launcher icon: the apk's own file, or the adaptive or vector Drawable rendered into an SVG */
@@ -1958,6 +1986,14 @@ static void open(GtkApplication *app, GFile **files, gint nfiles, const gchar *h
 	jclass display_class = _CACHED_CLASS(Display);
 	_SET_STATIC_INT_FIELD(display_class, "window_width", window_width);
 	_SET_STATIC_INT_FIELD(display_class, "window_height", window_height);
+	/* the app gets the output's scale as its density and is drawn at the output's resolution, see
+	 * atl_rotate_box.c; DisplayMetrics may have read Display.scale before it was set */
+	float display_scale = atl_display_scale();
+	(*env)->SetStaticFloatField(env, display_class, _STATIC_FIELD_ID(display_class, "scale", "F"), display_scale);
+	jclass display_metrics_class = (*env)->FindClass(env, "android/util/DisplayMetrics");
+	_SET_STATIC_INT_FIELD(display_metrics_class, "DENSITY_DEVICE", (int)round(160 * display_scale));
+	_SET_STATIC_INT_FIELD(display_metrics_class, "DENSITY_DEVICE_STABLE", (int)round(160 * display_scale));
+	printf("display scale %g (densityDpi %d)\n", display_scale, (int)round(160 * display_scale));
 	(*env)->SetStaticBooleanField(env, display_class, _STATIC_FIELD_ID(display_class, "window_size_explicit", "Z"), d->window_width && d->window_height);
 
 	/* -- register our JNI library under the appropriate classloader -- */
@@ -2019,7 +2055,7 @@ static void open(GtkApplication *app, GFile **files, gint nfiles, const gchar *h
 
 	// Load default css stylesheet
 	GtkCssProvider *cssProvider = gtk_css_provider_new();
-	gtk_css_provider_load_from_resource(cssProvider, "/com/gitlab/android-translation-layer/android-translation-layer/default-stylesheet.css");
+	load_stylesheet(cssProvider, "/com/gitlab/android-translation-layer/android-translation-layer/default-stylesheet.css");
 	gtk_style_context_add_provider_for_display(gdk_display_get_default(), GTK_STYLE_PROVIDER(cssProvider), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
 
 	prepare_main_looper(env);

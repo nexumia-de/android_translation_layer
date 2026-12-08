@@ -1,3 +1,4 @@
+#include <math.h>
 #define _GNU_SOURCE
 
 #include "../widgets/atl_rotate_box.h"
@@ -132,6 +133,8 @@ JNIEXPORT void JNICALL Java_android_content_Context_native_1updateConfig(JNIEnv 
 	GdkDisplay *display = gdk_display_get_default();
 	GdkMonitor *monitor = g_list_model_get_item(gdk_display_get_monitors(display), 0);
 	monitor_changed_cb(NULL, monitor, config);
+	/* the density apps get (DisplayMetrics.densityDpi); the window's box draws at it */
+	_SET_INT_FIELD(config, "densityDpi", (int)round(160 * atl_display_scale()));
 
 #ifdef XDP_TYPE_INPUT_CAPTURE_SESSION // libportal >= 0.8
 	if (!xdp_settings) {

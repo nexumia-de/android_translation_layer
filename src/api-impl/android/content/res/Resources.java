@@ -269,8 +269,8 @@ public class Resources {
 			config.orientation = sys.orientation;
 			DisplayMetrics metrics = new DisplayMetrics();
 			metrics.setTo(r.mMetrics);
-			metrics.widthPixels = metrics.noncompatWidthPixels = android.view.Display.window_width;
-			metrics.heightPixels = metrics.noncompatHeightPixels = android.view.Display.window_height;
+			metrics.widthPixels = metrics.noncompatWidthPixels = android.view.Display.pixelWidth();
+			metrics.heightPixels = metrics.noncompatHeightPixels = android.view.Display.pixelHeight();
 			r.updateConfiguration(config, metrics);
 		}
 	}

@@ -16,6 +16,7 @@ JNIEXPORT jlong JNICALL Java_android_widget_CheckBox_native_1constructor(JNIEnv 
 	GtkWidget *wrapper = g_object_ref(wrapper_widget_new());
 	GtkWidget *button = gtk_check_button_new();
 	wrapper_widget_set_child(WRAPPER_WIDGET(wrapper), button);
+	wrapper_widget_zoom_gtk_child(WRAPPER_WIDGET(wrapper));
 	wrapper_widget_set_jobject(WRAPPER_WIDGET(wrapper), env, this);
 	g_signal_connect(button, "notify::active", G_CALLBACK(on_checked_state_changed), wrapper);
 	return _INTPTR(button);

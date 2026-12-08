@@ -15,6 +15,7 @@ JNIEXPORT jlong JNICALL Java_android_widget_ProgressBar_native_1constructor(JNIE
 	GtkWidget *progress_bar = gtk_progress_bar_new();
 	GtkWidget *spinner = gtk_spinner_new();
 	wrapper_widget_set_child(WRAPPER_WIDGET(wrapper), box);
+	wrapper_widget_zoom_gtk_child(WRAPPER_WIDGET(wrapper));
 	gtk_box_append(GTK_BOX(box), progress_bar);
 	gtk_box_append(GTK_BOX(box), spinner);
 	gtk_widget_set_name(box, "ProgressBar");

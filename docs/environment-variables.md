@@ -24,6 +24,7 @@ id>` or `flatpak run --env=NAME=value <app id>`.
 |---|---|---|---|
 | `ATL_GMS_STUB=1` | Report Google Play services, GSF and Play Store as installed (upstream's `gstub.jar`, with microG's Maps) | off: the app sees a phone without GMS; on for the apps in [app-defaults.txt](app-defaults.md) | [GMS compatibility](gms-compat.md#atl_gms_stub) |
 | `ATL_GMS_MAPS_APK=<file>` | microG Maps APK the GMS stub loads | the one installed with ATL | [GMS compatibility](gms-compat.md) |
+| `ATL_SCALE=<factor>` | Density scale of the app (`DisplayMetrics.density`); the window is drawn at the output's resolution | the output's scale | [HiDPI](hidpi.md) |
 | `ATL_NAVIGATION=buttons\|gesture\|both` | How Android's back is offered: header button, edge swipe or both | `both` | [Back navigation](navigation.md) |
 | `ATL_ENABLE_NOTIFICATION_LISTENER=1` | Give the app's `NotificationListenerService` the phone's notifications (Gadgetbridge) | off | [App audit](app-audit.md) |
 | `ATL_UNIFIEDPUSH_DISTRIBUTOR=<name>` | UnifiedPush distributor to use when several are installed | the first found | [Push messages](push.md) |
