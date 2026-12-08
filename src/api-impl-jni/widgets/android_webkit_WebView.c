@@ -295,3 +295,16 @@ JNIEXPORT jstring JNICALL Java_android_webkit_WebView_native_1getUrl(JNIEnv *env
 	const char *uri = webview ? webkit_web_view_get_uri(webview) : NULL;
 	return uri ? _JSTRING(uri) : NULL;
 }
+
+JNIEXPORT jstring JNICALL Java_android_webkit_WebView_native_1getTitle(JNIEnv *env, jobject this, jlong widget_ptr)
+{
+	WebKitWebView *webview = existing_web_view(widget_ptr);
+	const char *title = webview ? webkit_web_view_get_title(webview) : NULL;
+	return title ? _JSTRING(title) : NULL;
+}
+
+JNIEXPORT jint JNICALL Java_android_webkit_WebView_native_1getProgress(JNIEnv *env, jobject this, jlong widget_ptr)
+{
+	WebKitWebView *webview = existing_web_view(widget_ptr);
+	return webview ? (jint)(webkit_web_view_get_estimated_load_progress(webview) * 100) : 0;
+}

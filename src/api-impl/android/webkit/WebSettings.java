@@ -100,4 +100,29 @@ public class WebSettings {
 	public boolean getSafeBrowsingEnabled() {
 		return false;
 	}
+
+	public static final int FORCE_DARK_OFF = 0;
+	public static final int FORCE_DARK_AUTO = 1;
+	public static final int FORCE_DARK_ON = 2;
+
+	private int forceDark = FORCE_DARK_AUTO;
+	private int minimumFontSize = 8;
+
+	/* kept for the app; WebKitGTK follows the page's color-scheme */
+	public void setForceDark(int forceDark) {
+		this.forceDark = forceDark;
+	}
+
+	public int getForceDark() {
+		return forceDark;
+	}
+
+	/* kept for the app; not passed to WebKitGTK yet */
+	public void setMinimumFontSize(int size) {
+		minimumFontSize = Math.max(1, Math.min(size, 72));
+	}
+
+	public int getMinimumFontSize() {
+		return minimumFontSize;
+	}
 }
