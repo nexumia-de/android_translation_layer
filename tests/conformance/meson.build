@@ -6,6 +6,7 @@ conformance_srcs = files(
 	'src/de/nexumia/atl/conformance/AutofillTest.java',
 	'src/de/nexumia/atl/conformance/BundleParcelTest.java',
 	'src/de/nexumia/atl/conformance/ConstantsTest.java',
+	'src/de/nexumia/atl/conformance/DrawActivity.java',
 	'src/de/nexumia/atl/conformance/ContextTest.java',
 	'src/de/nexumia/atl/conformance/KeyListenerTest.java',
 	'src/de/nexumia/atl/conformance/KeyframeTest.java',
@@ -19,6 +20,7 @@ conformance_srcs = files(
 	'src/de/nexumia/atl/conformance/UriTest.java',
 	'src/de/nexumia/atl/conformance/UtilTest.java',
 	'src/de/nexumia/atl/conformance/ViewMatrixTest.java',
+	'src/de/nexumia/atl/conformance/ViewRedrawTest.java',
 	'src/de/nexumia/atl/conformance/ViewDrawTest.java',
 )
 
