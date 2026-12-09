@@ -52,7 +52,6 @@ Off by default, per app, on the owner's decision
 | `ATL_WEBVIEW_CONSOLE=1` | Write the console messages of pages in a `WebView` (`console.log`, script errors) to stdout | off | `src/api-impl-jni/widgets/android_webkit_WebView.c` |
 | `ATL_CLOSE_GUARD=1` | Keep ART's CloseGuard on (a stack trace at every guarded open, a report for each resource never closed) | off, as for apps on Android | `src/main-executable/main.c` |
 | `ATL_DRAW_STATS=1` | Print every 5 seconds how many `View.draw()` calls ran and how many were replaced by the view's recording, per class | off | `src/api-impl-jni/widgets/WrapperWidget.c` |
-| `ATL_TEXTURE_FRAMES=direct` | Show a new frame of a `TextureView` without `invalidate()`: the views above replace its node in their recordings and no Java code runs; a view whose frames do not arrive that way (drawn into a Compose layer) goes back to `invalidate()` by itself. Experimental (#285) | off: `invalidate()` for every frame, as on Android | `src/api-impl-jni/widgets/android_view_SurfaceView.c` |
 | `ATL_VIEW_DISPLAY_LISTS=0` | Run `draw()` of every view on the way to a changed view in every frame, as before the recordings (to tell a stale drawing from another bug) | on | `src/api-impl-jni/widgets/WrapperWidget.c` |
 | `ATL_TRANSPARENT_HUGE_PAGES=1` | Keep the system's transparent huge page setting instead of turning it off for the process | off | [Base cost](performance.md) |
 

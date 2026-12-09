@@ -13,10 +13,6 @@ struct _SurfaceViewWidget {
 	gpointer texture_callback_data;
 	/* when a redraw was last asked for with a new texture (monotonic time) */
 	gint64 last_redraw;
-	/* ATL_TEXTURE_FRAMES=direct: frames asked for since the widget was last snapshotted, and
-	 * whether a new frame needs a Java invalidate() to be shown (see texture_view_on_texture()) */
-	guint frames_not_shown;
-	gboolean needs_invalidate;
 };
 
 struct _SurfaceViewWidgetClass {
