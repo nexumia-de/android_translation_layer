@@ -42,9 +42,12 @@ JNIEXPORT void JNICALL Java_android_widget_Button_native_1setText(JNIEnv *env, j
 	((*env)->ReleaseStringUTFChars(env, text, nativeText));
 }
 
-JNIEXPORT void JNICALL Java_android_widget_Button_setTextSize(JNIEnv *env, jobject this, jfloat size)
+JNIEXPORT void JNICALL Java_android_widget_Button_native_1setTextSize(JNIEnv *env, jobject this, jfloat size)
 {
-	GtkButton *button = GTK_BUTTON(_PTR(_GET_LONG_FIELD(this, "widget")));
+	GtkWidget *widget = _PTR(_GET_LONG_FIELD(this, "widget"));
+	if (!GTK_IS_BUTTON(widget)) // CompoundButton
+		return;
+	GtkButton *button = GTK_BUTTON(widget);
 	GtkLabel *label = box_get_label(env, gtk_button_get_child(button));
 	PangoAttrList *attrs = pango_attr_list_new();
 	pango_attr_list_insert(attrs, pango_attr_size_new_absolute(size * PANGO_SCALE));

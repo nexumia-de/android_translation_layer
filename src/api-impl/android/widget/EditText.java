@@ -125,8 +125,7 @@ public class EditText extends TextView {
 		dispatchTextReplaced(new SpannableStringBuilder(native_getText(widget)));
 	}
 	@Override
-	public void setTextSize(float size) {
-		getPaint().setTextSize(size);
+	void applyTextSize(float size) {
 		native_setTextSize(widget, size);
 	}
 	private native void native_setTextSize(long widget, float size);

@@ -115,6 +115,9 @@ public abstract class CompoundButton extends Button implements Checkable {
 	public void setTextColor(int color) {}
 	@Override
 	public void setTextSize(float size) {}
+	/* the GTK-drawn check box or switch has no label of its own (see Button) */
+	@Override
+	void applyTextSize(float size) {}
 	@Override
 	public CharSequence getText() {
 		return label;
