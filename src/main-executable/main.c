@@ -173,6 +173,7 @@ JNIEnv *create_vm(char *api_impl_jar, char *apk_classpath, char *framework_res_a
 
 	if (check_jni)
 		args.nOptions += 1;
+	args.nOptions += 2; /* heap head room */
 	if (jdwp_port)
 		args.nOptions += 2;
 	if (sdk_int)
@@ -200,6 +201,13 @@ JNIEnv *create_vm(char *api_impl_jar, char *apk_classpath, char *framework_res_a
 	options[4].optionString = getenv("ATL_RELOCATE_BOOT_IMAGE") ? "-Xrelocate" : "-Xnorelocate";
 	if (check_jni)
 		options[option_counter++].optionString = "-Xcheck:jni";
+	/* ART's defaults leave 0.5 to 2 MB of the heap free after a collection, so an app
+	 * that allocates collects all the time (Duolingo: 171 collections in 9 minutes).
+	 * Android phones set dalvik.vm.heapminfree/heapmaxfree instead. ART doubles both
+	 * for the foreground app: 4 to 32 MB of head room. The -X options given on the
+	 * command line come later and win. See docs/performance.md. */
+	options[option_counter++].optionString = "-XX:HeapMinFree=2m";
+	options[option_counter++].optionString = "-XX:HeapMaxFree=16m";
 	if (jdwp_port) {
 		strncat(jdwp_option_string, jdwp_port, 5); // 5 chars is enough for a port number, and won't overflow our array
 		options[option_counter++].optionString = "-XjdwpProvider:internal";

@@ -3,6 +3,97 @@
 #include "../defines.h"
 
 #include "../generated_headers/android_graphics_Path.h"
+#include "path_refs.h"
+
+/*
+ * GskPath's reference count is not atomic (gsk_path_ref() is a plain increment), and
+ * a Path's GskPath is released wherever the app drops it: on the finalizer thread, on
+ * a worker that resets the Path. So the count of a Path object's GskPath is changed
+ * only here and under one lock, and that GskPath is never handed to GTK, whose render
+ * nodes would take and drop references without the lock: GTK gets atl_path_for_gtk().
+ */
+static GMutex path_ref_mutex;
+
+GskPath *atl_path_ref(GskPath *path)
+{
+	g_mutex_lock(&path_ref_mutex);
+	gsk_path_ref(path);
+	g_mutex_unlock(&path_ref_mutex);
+	return path;
+}
+
+void atl_path_unref(GskPath *path)
+{
+	g_mutex_lock(&path_ref_mutex);
+	gsk_path_unref(path);
+	g_mutex_unlock(&path_ref_mutex);
+}
+
+static GskPath *path_copy(GskPath *path)
+{
+	GskPathBuilder *builder = gsk_path_builder_new();
+	gsk_path_builder_add_path(builder, path);
+	return gsk_path_builder_free_to_path(builder);
+}
+
+extern GThread *main_thread_id;
+
+#define GTK_PATHS_MAX 2048
+/* Path object's GskPath (referenced, so that its address is not reused) -> the copy
+ * GTK's nodes reference, or NULL while the path was seen once. Main thread only. */
+static GHashTable *gtk_paths;
+static GHashTable *gtk_paths_old; /* the generation before */
+
+static void gtk_path_unref(gpointer path)
+{
+	if (path)
+		gsk_path_unref(path);
+}
+
+static GHashTable *gtk_paths_new(void)
+{
+	return g_hash_table_new_full(NULL, NULL, (GDestroyNotify)atl_path_unref, gtk_path_unref);
+}
+
+/*
+ * The path to give to GTK for a Path object's GskPath: a new reference to a copy that
+ * only the calling thread and the nodes it builds reference. Release it with
+ * gsk_path_unref() on the same thread.
+ *
+ * On the main thread the copy is kept, so that a Path the app did not change is the
+ * same GskPath in every frame and GTK finds its rasterized fill or stroke in its
+ * cache. With always == FALSE the result is NULL for a path seen for the first time
+ * (and on other threads): the caller then draws it without GTK's cache, see
+ * android_atl_GskCanvas.c.
+ */
+GskPath *atl_path_for_gtk(GskPath *path, gboolean always)
+{
+	if (g_thread_self() != main_thread_id)
+		return always ? path_copy(path) : NULL;
+
+	gpointer key, value = NULL;
+	if (!gtk_paths)
+		gtk_paths = gtk_paths_new();
+	gboolean before = g_hash_table_lookup_extended(gtk_paths, path, NULL, &value);
+	if (!before) {
+		if (g_hash_table_size(gtk_paths) >= GTK_PATHS_MAX) {
+			g_clear_pointer(&gtk_paths_old, g_hash_table_unref);
+			gtk_paths_old = gtk_paths;
+			gtk_paths = gtk_paths_new();
+		}
+		if (gtk_paths_old && g_hash_table_steal_extended(gtk_paths_old, path, &key, &value)) {
+			before = TRUE;
+			g_hash_table_insert(gtk_paths, key, value);
+		} else {
+			g_hash_table_insert(gtk_paths, atl_path_ref(path), NULL);
+		}
+	}
+	if (!value && (before || always)) {
+		value = path_copy(path);
+		g_hash_table_insert(gtk_paths, atl_path_ref(path), value);
+	}
+	return value ? gsk_path_ref(value) : NULL;
+}
 
 JNIEXPORT jlong JNICALL Java_android_graphics_Path_native_1create_1builder(JNIEnv *env, jclass this, jlong path_ptr, jlong builder_ptr)
 {
@@ -12,7 +103,7 @@ JNIEXPORT jlong JNICALL Java_android_graphics_Path_native_1create_1builder(JNIEn
 	if (path_ptr) {
 		GskPath *path = _PTR(path_ptr);
 		gsk_path_builder_add_path(builder, path);
-		gsk_path_unref(path);
+		atl_path_unref(path);
 	}
 	return _INTPTR(builder);
 }
@@ -27,13 +118,13 @@ JNIEXPORT jlong JNICALL Java_android_graphics_Path_native_1create_1path(JNIEnv *
 
 JNIEXPORT jlong JNICALL Java_android_graphics_Path_native_1ref_1path(JNIEnv *env, jclass this, jlong path_ptr)
 {
-	return _INTPTR(gsk_path_ref(_PTR(path_ptr)));
+	return _INTPTR(atl_path_ref(_PTR(path_ptr)));
 }
 
 JNIEXPORT void JNICALL Java_android_graphics_Path_native_1reset(JNIEnv *env, jclass this, jlong path_ptr, jlong builder_ptr)
 {
 	if (path_ptr)
-		gsk_path_unref(_PTR(path_ptr));
+		atl_path_unref(_PTR(path_ptr));
 	if (builder_ptr)
 		gsk_path_builder_unref(_PTR(builder_ptr));
 }
@@ -201,7 +292,7 @@ JNIEXPORT jlong JNICALL Java_android_graphics_Path_native_1transform(JNIEnv *env
 		.matrix = matrix,
 	};
 	gsk_path_foreach(path, GSK_PATH_FOREACH_ALLOW_QUAD | GSK_PATH_FOREACH_ALLOW_CUBIC | GSK_PATH_FOREACH_ALLOW_CONIC, path_foreach_transform, &data);
-	gsk_path_unref(path);
+	atl_path_unref(path);
 	return _INTPTR(data.builder);
 }
 
