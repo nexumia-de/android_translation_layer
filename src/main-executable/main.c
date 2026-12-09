@@ -156,7 +156,7 @@ JNIEnv *create_vm(char *api_impl_jar, char *apk_classpath, char *framework_res_a
 	JNIEnv *env;
 	JavaVMInitArgs args = {
 		.version = JNI_VERSION_1_6,
-		.nOptions = 5,
+		.nOptions = 7,
 	};
 	JavaVMOption *options;
 
@@ -198,6 +198,11 @@ JNIEnv *create_vm(char *api_impl_jar, char *apk_classpath, char *framework_res_a
 	 * shares one relocated copy instead); ATL_RELOCATE_BOOT_IMAGE=1 restores
 	 * ART's default */
 	options[4].optionString = getenv("ATL_RELOCATE_BOOT_IMAGE") ? "-Xrelocate" : "-Xnorelocate";
+	/* how much free heap ART leaves after a collection: its own defaults (0.5 MB to
+	 * 2 MB) made an app with a 64 MB heap collect every 3 seconds; phones with this
+	 * much RAM set these values through dalvik.vm.heapminfree / heapmaxfree */
+	options[5].optionString = "-XX:HeapMinFree=8m";
+	options[6].optionString = "-XX:HeapMaxFree=32m";
 	if (check_jni)
 		options[option_counter++].optionString = "-Xcheck:jni";
 	if (jdwp_port) {
@@ -225,6 +230,17 @@ JNIEnv *create_vm(char *api_impl_jar, char *apk_classpath, char *framework_res_a
 		fprintf(stderr, "Unable to Launch JVM\n");
 	} else {
 		fprintf(stderr, "JVM launched successfully\n");
+		/* CloseGuard records a stack trace at every guarded open (streams, Inflater,
+		 * cursors) to report the ones never closed. Android turns it off for apps
+		 * (ActivityThread) unless StrictMode asks for it; ATL_CLOSE_GUARD=1 keeps it. */
+		if (!getenv("ATL_CLOSE_GUARD")) {
+			jclass close_guard = (*env)->FindClass(env, "dalvik/system/CloseGuard");
+			jmethodID set_enabled = close_guard ? (*env)->GetStaticMethodID(env, close_guard, "setEnabled", "(Z)V") : NULL;
+			if (set_enabled)
+				(*env)->CallStaticVoidMethod(env, close_guard, set_enabled, JNI_FALSE);
+			if ((*env)->ExceptionCheck(env))
+				(*env)->ExceptionClear(env);
+		}
 	}
 
 	free(options);

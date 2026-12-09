@@ -50,6 +50,7 @@ Off by default, per app, on the owner's decision
 | `ATL_ABORT_ON_CALLBACK_EXCEPTION=1` | Abort when a Java exception escapes a callback ATL called from native code, instead of printing and clearing it | off (`0` or empty also mean off) | `src/api-impl-jni/util.c` |
 | `ATL_FRAMEWORK_ON_CLASSPATH=1` | Load the framework from `java.class.path` instead of the boot class path and its boot image | off | [Base cost](performance.md) |
 | `ATL_WEBVIEW_CONSOLE=1` | Write the console messages of pages in a `WebView` (`console.log`, script errors) to stdout | off | `src/api-impl-jni/widgets/android_webkit_WebView.c` |
+| `ATL_CLOSE_GUARD=1` | Keep ART's CloseGuard on (a stack trace at every guarded open, a report for each resource never closed) | off, as for apps on Android | `src/main-executable/main.c` |
 | `ATL_TRANSPARENT_HUGE_PAGES=1` | Keep the system's transparent huge page setting instead of turning it off for the process | off | [Base cost](performance.md) |
 
 `ATL_CHECK_JNI` and `ATL_RELOCATE_BOOT_IMAGE`, which this fork made opt-in
