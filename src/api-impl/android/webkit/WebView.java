@@ -63,7 +63,58 @@ public class WebView extends ViewGroup {
 
 	@Override
 	public boolean onTouchEvent(MotionEvent event) {
-		return native_gtkEventPropagation();
+		if (event.getActionMasked() == MotionEvent.ACTION_DOWN)
+			coveredGesture = webkitLoaded && isCoveredForGtk(event.getX(), event.getY());
+		if (!coveredGesture)
+			return native_gtkEventPropagation();
+		dispatchCoveredTouch(event);
+		return true;
+	}
+
+	/* GTK gives the WebKitWebView no events while a later sibling of it or of a parent covers
+	 * the point (React Native apps keep full screen portal and keyboard views above their
+	 * screens; Doctolib's home page could not be tapped). The touch then goes to the page from
+	 * here: a tap as pointer and mouse events with a click on the element at that point, a
+	 * drag as scrolling. Pages see these events as untrusted (isTrusted false). */
+	private boolean coveredGesture;
+	private float coveredDownX, coveredDownY, coveredLastX, coveredLastY;
+	private boolean coveredDragging;
+
+	private void dispatchCoveredTouch(MotionEvent event) {
+		float density = getResources().getDisplayMetrics().density;
+		float x = event.getX(), y = event.getY();
+		switch (event.getActionMasked()) {
+			case MotionEvent.ACTION_DOWN:
+				coveredDownX = coveredLastX = x;
+				coveredDownY = coveredLastY = y;
+				coveredDragging = false;
+				break;
+			case MotionEvent.ACTION_MOVE:
+				if (!coveredDragging && Math.hypot(x - coveredDownX, y - coveredDownY) > android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop())
+					coveredDragging = true;
+				if (coveredDragging) {
+					evaluateJavascript("window.scrollBy(" + (coveredLastX - x) / density + "," + (coveredLastY - y) / density + ")", null);
+					coveredLastX = x;
+					coveredLastY = y;
+				}
+				break;
+			case MotionEvent.ACTION_UP:
+				if (!coveredDragging) {
+					requestFocus();
+					evaluateJavascript("(function(x,y){var e=document.elementFromPoint(x,y);if(!e)return;"
+					    + "var o={bubbles:true,cancelable:true,composed:true,view:window,clientX:x,clientY:y,button:0,pointerId:1,pointerType:'touch',isPrimary:true};"
+					    + "function p(t){if(window.PointerEvent)e.dispatchEvent(new PointerEvent(t,o))}"
+					    + "p('pointerdown');e.dispatchEvent(new MouseEvent('mousedown',o));"
+					    + "if(e.focus)e.focus();"
+					    + "p('pointerup');e.dispatchEvent(new MouseEvent('mouseup',o));e.dispatchEvent(new MouseEvent('click',o))"
+					    + "})(" + x / density + "," + y / density + ")", null);
+				}
+				coveredGesture = false;
+				break;
+			case MotionEvent.ACTION_CANCEL:
+				coveredGesture = false;
+				break;
+		}
 	}
 
 	public WebSettings getSettings() {
