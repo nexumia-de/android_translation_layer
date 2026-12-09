@@ -559,6 +559,25 @@ static void redraw_later(SurfaceViewWidget *surface_view_widget)
 	}
 }
 
+
+/* DEBUG (never merge): swap statistics every 5 s */
+static gint dbg_swaps, dbg_spare, dbg_shown, dbg_skipped;
+static gint64 dbg_wait_max, dbg_wait_sum, dbg_start, dbg_last_show, dbg_gap_max;
+static void dbg_tick(void)
+{
+	gint64 now = g_get_monotonic_time();
+	if (!dbg_start)
+		dbg_start = now;
+	if (now - dbg_start >= 5000000) {
+		fprintf(stderr, "DBGSWAP %.1f s: swaps %d spare %d shown %d skipped %d gap_max %.1f ms fence_wait max %.2f ms sum %.1f ms\n",
+		        (now - dbg_start) / 1e6, dbg_swaps, dbg_spare, dbg_shown, dbg_skipped, dbg_gap_max / 1e3, dbg_wait_max / 1e3, dbg_wait_sum / 1e3);
+		g_atomic_int_set(&dbg_swaps, 0);
+		g_atomic_int_set(&dbg_spare, 0);
+		dbg_shown = dbg_skipped = 0;
+		dbg_wait_max = dbg_wait_sum = dbg_gap_max = 0;
+		dbg_start = now;
+	}
+}
 static gboolean queue_texture(gpointer data)
 {
 	static PFNGLEGLIMAGETARGETTEXTURE2DOESPROC glEGLImageTargetTexture2DOES = NULL;
@@ -570,6 +589,8 @@ static gboolean queue_texture(gpointer data)
 	}
 	if (buffer != atl_surface->front_buffer) {
 		/* the app has swapped again since: this frame is not shown */
+		dbg_skipped++;
+		dbg_tick();
 		destroy_texture(buffer);
 		return G_SOURCE_REMOVE;
 	}
@@ -618,6 +639,14 @@ static gboolean queue_texture(gpointer data)
 	surface_view_widget_set_texture(surface_view_widget, gdk_gl_texture_builder_build(buffer->texture_builder, destroy_texture, buffer), TRUE, redraw && atl_surface->blocks);
 	if (redraw && !atl_surface->blocks)
 		redraw_later(surface_view_widget);
+	{
+		gint64 t = g_get_monotonic_time();
+		if (dbg_last_show && t - dbg_last_show > dbg_gap_max)
+			dbg_gap_max = t - dbg_last_show;
+		dbg_last_show = t;
+		dbg_shown++;
+		dbg_tick();
+	}
 	// atl_surface reference will be dropped in destroy_texture
 	return G_SOURCE_REMOVE;
 }
@@ -647,7 +676,9 @@ EGLBoolean bionic_eglSwapBuffers(EGLDisplay display, EGLSurface surface)
 	gboolean blocks = atl_surface->blocks;
 
 	glFlush();
+	g_atomic_int_inc(&dbg_swaps);
 	if (atl_surface->back_buffer == &atl_surface->buffers[NUM_BUFFERS]) {
+		g_atomic_int_inc(&dbg_spare);
 		/* a dropped frame: continue with a buffer GTK gave back meanwhile, if any */
 		acquire_back_buffer(atl_surface, native_window, 0);
 		return EGL_TRUE;
