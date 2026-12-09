@@ -36,6 +36,7 @@ public class WebView extends ViewGroup {
 
 	public WebView(Context context, AttributeSet attrs, int defStyleAttr) {
 		super(context, attrs, defStyleAttr);
+		settings.webView = this;
 	}
 
 	/* WebKit is loaded with the first page, not with the class: many apps
@@ -62,7 +63,65 @@ public class WebView extends ViewGroup {
 
 	@Override
 	public boolean onTouchEvent(MotionEvent event) {
-		return native_gtkEventPropagation();
+		if (event.getActionMasked() == MotionEvent.ACTION_DOWN)
+			coveredGesture = webkitLoaded && isCoveredForGtk(event.getX(), event.getY());
+		if (!coveredGesture)
+			return native_gtkEventPropagation();
+		dispatchCoveredTouch(event);
+		return true;
+	}
+
+	/* GTK gives the WebKitWebView no events while a later sibling of it or of a parent covers
+	 * the point (React Native apps keep full screen portal and keyboard views above their
+	 * screens; Doctolib's home page could not be tapped). The touch then goes to the page from
+	 * here: a tap as pointer and mouse events with a click on the element at that point, a
+	 * drag as scrolling. Pages see these events as untrusted (isTrusted false). */
+	private boolean coveredGesture;
+	private float coveredDownX, coveredDownY, coveredLastX, coveredLastY;
+	private boolean coveredDragging;
+
+	private void dispatchCoveredTouch(MotionEvent event) {
+		/* CSS pixels per view pixel, from the page: WebKit's zoom differs from the density
+		 * (Doctolib: innerWidth 720 in a view 720 pixels wide at density 2) */
+		String k = "(innerWidth/" + Math.max(1, getWidth()) + ")";
+		float x = event.getX(), y = event.getY();
+		switch (event.getActionMasked()) {
+			case MotionEvent.ACTION_DOWN:
+				coveredDownX = coveredLastX = x;
+				coveredDownY = coveredLastY = y;
+				coveredDragging = false;
+				break;
+			case MotionEvent.ACTION_MOVE:
+				if (!coveredDragging && Math.hypot(x - coveredDownX, y - coveredDownY) > android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop())
+					coveredDragging = true;
+				if (coveredDragging) {
+					/* the nearest element under the finger that scrolls, else the window: pages
+					 * often scroll a container (Doctolib's home page) */
+					evaluateJavascript("(function(x,y,dx,dy){var e=document.elementFromPoint(x,y);"
+					    + "for(;e&&e!==document.documentElement&&e!==document.body;e=e.parentElement){var s=getComputedStyle(e);"
+					    + "if((/(auto|scroll)/.test(s.overflowY)&&e.scrollHeight>e.clientHeight)||(/(auto|scroll)/.test(s.overflowX)&&e.scrollWidth>e.clientWidth)){e.scrollBy(dx,dy);return}}"
+					    + "window.scrollBy(dx,dy)})(" + coveredDownX + "*" + k + "," + coveredDownY + "*" + k + "," + (coveredLastX - x) + "*" + k + "," + (coveredLastY - y) + "*" + k + ")", null);
+					coveredLastX = x;
+					coveredLastY = y;
+				}
+				break;
+			case MotionEvent.ACTION_UP:
+				if (!coveredDragging) {
+					requestFocus();
+					evaluateJavascript("(function(x,y){var e=document.elementFromPoint(x,y);if(!e)return;"
+					    + "var o={bubbles:true,cancelable:true,composed:true,view:window,clientX:x,clientY:y,button:0,pointerId:1,pointerType:'touch',isPrimary:true};"
+					    + "function p(t){if(window.PointerEvent)e.dispatchEvent(new PointerEvent(t,o))}"
+					    + "p('pointerdown');e.dispatchEvent(new MouseEvent('mousedown',o));"
+					    + "if(e.focus)e.focus();"
+					    + "p('pointerup');e.dispatchEvent(new MouseEvent('mouseup',o));e.dispatchEvent(new MouseEvent('click',o))"
+					    + "})(" + x + "*" + k + "," + y + "*" + k + ")", null);
+				}
+				coveredGesture = false;
+				break;
+			case MotionEvent.ACTION_CANCEL:
+				coveredGesture = false;
+				break;
+		}
 	}
 
 	public WebSettings getSettings() {
@@ -71,6 +130,8 @@ public class WebView extends ViewGroup {
 
 	private WebChromeClient webChromeClient;
 	private boolean ownLoadPending;
+	/* the app's load that has not finished yet, to start again with a new user agent */
+	private Runnable lastLoad;
 	private final HashMap<String, Object> javascriptInterfaces = new HashMap<>();
 	/* ATL's own calls through the bridge, not visible to the page as an object */
 	private static final String BRIDGE_INTERNAL = "atl-internal";
@@ -93,6 +154,7 @@ public class WebView extends ViewGroup {
 			if (webChromeClient != null)
 				webChromeClient.onProgressChanged(this, 10);
 		} else if (loadState == /*WEBKIT_LOAD_FINISHED*/ 3) {
+			lastLoad = null;
 			if (webChromeClient != null)
 				webChromeClient.onProgressChanged(this, 100);
 			if (webViewClient != null)
@@ -189,7 +251,16 @@ public class WebView extends ViewGroup {
 
 	public void destroy() {}
 
-	public void loadDataWithBaseURL(String baseUrl, String data, String mimeType, String encoding, String historyUrl) {
+	public void loadDataWithBaseURL(final String baseUrl, final String data, final String mimeType, final String encoding, final String historyUrl) {
+		lastLoad = new Runnable() {
+			public void run() {
+				loadDataWithBaseURLInternal(baseUrl, data, mimeType, encoding);
+			}
+		};
+		lastLoad.run();
+	}
+
+	private void loadDataWithBaseURLInternal(String baseUrl, String data, String mimeType, String encoding) {
 		if ("base64".equals(encoding)) {
 			data = new String(Base64.decode(data, 0));
 			encoding = "UTF-8";
@@ -202,6 +273,7 @@ public class WebView extends ViewGroup {
 		ownLoadPending = true;
 		loadWebKit();
 		updateBridgeScript();
+		updateUserAgent();
 		native_loadDataWithBaseURL(widget, baseUrl, data, mimeType, encoding, settings.getJavaScriptEnabled());
 	}
 
@@ -209,16 +281,26 @@ public class WebView extends ViewGroup {
 		loadUrl(url, null);
 	}
 
-	public void loadUrl(String url, java.util.Map<String, String> additionalHttpHeaders) {
+	public void loadUrl(final String url, final java.util.Map<String, String> additionalHttpHeaders) {
 		if (url.startsWith("javascript:")) {
 			evaluateJavascript(url.substring("javascript:".length()), null);
 			return;
 		}
+		lastLoad = new Runnable() {
+			public void run() {
+				loadUrlInternal(url, additionalHttpHeaders);
+			}
+		};
+		lastLoad.run();
+	}
+
+	private void loadUrlInternal(String url, java.util.Map<String, String> additionalHttpHeaders) {
 		// webkit doesn't allow overwriting the file:// uri scheme. So we replace it with the android-asset:// scheme
 		url = url.replace("file:///android_asset/", "android-asset:///assets/");
 		ownLoadPending = true;
 		loadWebKit();
 		updateBridgeScript();
+		updateUserAgent();
 		String[] headers = null;
 		if (additionalHttpHeaders != null && !additionalHttpHeaders.isEmpty()) {
 			headers = new String[additionalHttpHeaders.size() * 2];
@@ -373,29 +455,61 @@ public class WebView extends ViewGroup {
 		javascriptInterfaces.remove(name);
 	}
 
+	/* WebKit keeps its own user agent until the app sets one; null or empty is Android's default then */
+	private void updateUserAgent() {
+		if (settings.isUserAgentSetByApp())
+			native_setUserAgent(widget, settings.getUserAgentString(), settings.getJavaScriptEnabled());
+	}
+
+	/* from WebSettings.setUserAgentString: as on Android (Chromium reloads a page that is
+	 * loading when the user agent changes), the app's load that has not finished starts
+	 * again; it may not have reached WebKit's loading state yet */
+	void userAgentChanged() {
+		if (lastLoad != null)
+			lastLoad.run();
+		else if (webkitLoaded)
+			native_changeUserAgent(widget, settings.getUserAgentString());
+	}
+
 	/* Android's interfaces answer synchronously, WebKit's script messages only asynchronously,
-	 * so each call is a synchronous request to the atl-bridge scheme, see internalBridgeCall */
+	 * so a call with a result is a synchronous request to the atl-bridge scheme, see
+	 * internalBridgeCall. Methods without a result go through the script message handler
+	 * atlBridge instead: a page's Content-Security-Policy (connect-src) refuses the requests,
+	 * but not the messages, and Android's interfaces work whatever the page's policy. */
 	private void updateBridgeScript() {
 		if (!settings.getJavaScriptEnabled()) {
 			heightFromPage = false;
 			return;
 		}
-		StringBuilder script = new StringBuilder("(function(){function call(n,m,a){var x=new XMLHttpRequest();"
-		    + "x.open('GET','atl-bridge:///'+encodeURIComponent(n)+'/'+encodeURIComponent(m)+'?'+encodeURIComponent(JSON.stringify(Array.prototype.slice.call(a))),false);"
-		    + "x.send();return JSON.parse(x.responseText)}"
-		    + "function add(n,m){var o=window[n]=window[n]||{};o[m]=function(){return call(n,m,arguments)}}");
+		StringBuilder script = new StringBuilder("(function(){var w=window.webkit,p=w&&w.messageHandlers&&w.messageHandlers.atlBridge;");
+		/* the user agent the app set, also where WebKit's setting refused it and ATL's web
+		 * process extension sends it (android_webkit_WebView.c) */
+		if (settings.isUserAgentSetByApp())
+			script.append("try{Object.defineProperty(Navigator.prototype,'userAgent',{get:function(){return ").append(JSONObject.quote(settings.getUserAgentString())).append("},configurable:true})}catch(e){}");
+		script.append(""
+		    + "function u(n,m,a){return 'atl-bridge:///'+encodeURIComponent(n)+'/'+encodeURIComponent(m)+'?'+encodeURIComponent(JSON.stringify(Array.prototype.slice.call(a)))}"
+		    + "function call(n,m,a){var x=new XMLHttpRequest();x.open('GET',u(n,m,a),false);x.send();return JSON.parse(x.responseText)}"
+		    + "function post(n,m,a){if(p)p.postMessage(u(n,m,a));else call(n,m,a)}"
+		    + "function add(n,m,v){var o=window[n]=window[n]||{};o[m]=v?function(){post(n,m,arguments)}:function(){return call(n,m,arguments)}}");
 		for (Map.Entry<String, Object> entry : javascriptInterfaces.entrySet()) {
+			/* a name is posted only if no method of that name has a result */
+			Map<String, Boolean> voidOnly = new java.util.LinkedHashMap<>();
 			for (Method method : entry.getValue().getClass().getMethods()) {
-				if (method.getDeclaringClass() != Object.class)
-					script.append("add(").append(JSONObject.quote(entry.getKey())).append(",").append(JSONObject.quote(method.getName())).append(");");
+				if (method.getDeclaringClass() != Object.class) {
+					boolean isVoid = method.getReturnType() == void.class;
+					Boolean known = voidOnly.get(method.getName());
+					voidOnly.put(method.getName(), known == null ? isVoid : known && isVoid);
+				}
 			}
+			for (Map.Entry<String, Boolean> name : voidOnly.entrySet())
+				script.append("add(").append(JSONObject.quote(entry.getKey())).append(",").append(JSONObject.quote(name.getKey())).append(name.getValue() ? ",1);" : ",0);");
 		}
 		/* The page height for wrap_content, followed as the page changes, like Android's WebView: the
 		 * document's height, or for a page of height:100% (equal to the viewport, 0 while the view is 0
 		 * high) the height of its content. hCaptcha's challenge appears long after loading, in such a page. */
 		script.append("if(window===window.top){var h=-1,q=0;function r(){q=0;var e=document.documentElement;if(!e)return;"
 		    + "var n=Math.ceil(e.getBoundingClientRect().height);if(n<=window.innerHeight)n=Math.max(n,e.scrollHeight);"
-		    + "if(n!==h){h=n;call('" + BRIDGE_INTERNAL + "','contentHeight',[n])}}"
+		    + "if(n!==h){h=n;post('" + BRIDGE_INTERNAL + "','contentHeight',[n])}}"
 		    + "function s(){if(!q)q=setTimeout(r,16)}" // not requestAnimationFrame: WebKit runs no frames while the view is 0 high
 		    + "new MutationObserver(s).observe(document,{childList:true,subtree:true,attributes:true,characterData:true});"
 		    + "addEventListener('load',s);addEventListener('resize',s)}");
@@ -462,6 +576,8 @@ public class WebView extends ViewGroup {
 	private native void native_loadUrl(long widget, String url, boolean javaScriptEnabled, String[] headers);
 	private native void native_updateContentHeight(long widget);
 	private native void native_setUserScript(long widget, String script, boolean javaScriptEnabled);
+	private native void native_setUserAgent(long widget, String userAgent, boolean javaScriptEnabled);
+	private native void native_changeUserAgent(long widget, String userAgent);
 	private native void native_evaluateJavascript(long widget, String script, ValueCallback callback, boolean javaScriptEnabled);
 	private native boolean native_canGoBackOrForward(long widget, int steps);
 	private native void native_goBackOrForward(long widget, int steps);

@@ -13,6 +13,7 @@ conformance_srcs = files(
 	'src/de/nexumia/atl/conformance/MediaStoreTest.java',
 	'src/de/nexumia/atl/conformance/PathThreadsTest.java',
 	'src/de/nexumia/atl/conformance/ScrollViewTest.java',
+	'src/de/nexumia/atl/conformance/SettingsTest.java',
 	'src/de/nexumia/atl/conformance/TextLayoutTest.java',
 	'src/de/nexumia/atl/conformance/TextViewTest.java',
 	'src/de/nexumia/atl/conformance/TextWatcherTest.java',
@@ -20,8 +21,10 @@ conformance_srcs = files(
 	'src/de/nexumia/atl/conformance/UriTest.java',
 	'src/de/nexumia/atl/conformance/UtilTest.java',
 	'src/de/nexumia/atl/conformance/ViewMatrixTest.java',
+	'src/de/nexumia/atl/conformance/WebViewBridgeTest.java',
 	'src/de/nexumia/atl/conformance/ViewRedrawTest.java',
 	'src/de/nexumia/atl/conformance/ViewDrawTest.java',
+	'src/de/nexumia/atl/conformance/WebSettingsTest.java',
 )
 
 conformance_apk = custom_target('conformance.apk',

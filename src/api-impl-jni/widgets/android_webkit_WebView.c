@@ -1,6 +1,7 @@
 #include <gio/gunixinputstream.h>
 #include <gtk/gtk.h>
 #include <webkit/webkit.h>
+#include <string.h>
 
 /* built as libtranslation_layer_webkit.so, which WebView.java loads before
  * the first page, so apps that never load one do not map WebKit; the
@@ -51,6 +52,19 @@ static void bridge_uri_scheme_request_cb(WebKitURISchemeRequest *request, gpoint
 	webkit_uri_scheme_request_finish_with_response(request, response);
 	g_object_unref(response);
 	g_object_unref(stream);
+}
+
+/* the same calls as atl-bridge: requests, for methods without a result. Script messages are
+ * not subject to the page's Content-Security-Policy; a page with connect-src (Doctolib's)
+ * refused the atl-bridge requests, so window.ReactNativeWebView.postMessage never arrived */
+static void bridge_message_cb(WebKitUserContentManager *manager, JSCValue *value, WrapperWidget *wrapper)
+{
+	JNIEnv *env = get_jni_env();
+	char *uri = jsc_value_to_string(value);
+	jstring result = J__WebView__internalBridgeCall(env, wrapper->jobj, _JSTRING(uri));
+	if (result)
+		(*env)->DeleteLocalRef(env, result);
+	g_free(uri);
 }
 
 static void evaluate_cb(GObject *source, GAsyncResult *result, gpointer user_data)
@@ -213,11 +227,15 @@ static WebKitWebView *get_web_view(GtkWidget *box, gboolean javascript_enabled)
 			WebKitSecurityManager *security_manager = webkit_web_context_get_security_manager(webkit_web_view_get_context(WEBKIT_WEB_VIEW(webview)));
 			webkit_security_manager_register_uri_scheme_as_cors_enabled(security_manager, "atl-bridge");
 			webkit_security_manager_register_uri_scheme_as_secure(security_manager, "atl-bridge");
+			webkit_web_context_set_web_process_extensions_directory(webkit_web_view_get_context(WEBKIT_WEB_VIEW(webview)), ATL_WEBKIT_EXTENSION_DIR);
 			uri_scheme_registered = TRUE;
 		}
 		/* debugging: the page's console.log and errors on stdout */
 		if (getenv("ATL_WEBVIEW_CONSOLE"))
 			webkit_settings_set_enable_write_console_messages_to_stdout(webkit_web_view_get_settings(WEBKIT_WEB_VIEW(webview)), TRUE);
+		WebKitUserContentManager *manager = webkit_web_view_get_user_content_manager(WEBKIT_WEB_VIEW(webview));
+		g_signal_connect(manager, "script-message-received::atlBridge", G_CALLBACK(bridge_message_cb), wrapper);
+		webkit_user_content_manager_register_script_message_handler(manager, "atlBridge", NULL);
 		g_signal_connect(webview, "load-changed", G_CALLBACK(web_view_load_changed), wrapper);
 		g_signal_connect(webview, "decide-policy", G_CALLBACK(decide_policy), wrapper);
 		g_signal_connect(webview, "notify::uri", G_CALLBACK(web_view_uri_changed), wrapper);
@@ -276,6 +294,93 @@ JNIEXPORT void JNICALL Java_android_webkit_WebView_native_1setUserScript(JNIEnv 
 	webkit_user_script_unref(user_script);
 }
 
+/* WebKit's check of a user agent (isValidUserAgentHeaderValue, RFC 9110):
+ * product *( RWS ( product / comment ) ), product = token [ "/" token ] */
+static gboolean is_token_char(char c)
+{
+	return g_ascii_isalnum(c) || (c && strchr("!#$%&'*+-.^_`|~", c));
+}
+
+static gboolean skip_token(const char **p)
+{
+	const char *start = *p;
+	while (is_token_char(**p))
+		(*p)++;
+	return *p != start;
+}
+
+static gboolean skip_comment(const char **p)
+{
+	int depth = 0;
+	do {
+		char c = **p;
+		if (!c)
+			return FALSE;
+		(*p)++;
+		if (c == '(')
+			depth++;
+		else if (c == ')')
+			depth--;
+		else if (c == '\\') {
+			if (!**p)
+				return FALSE;
+			(*p)++;
+		}
+	} while (depth > 0);
+	return TRUE;
+}
+
+static gboolean skip_product(const char **p)
+{
+	if (!skip_token(p))
+		return FALSE;
+	if (**p == '/') {
+		(*p)++;
+		return skip_token(p);
+	}
+	return TRUE;
+}
+
+static gboolean user_agent_valid_for_webkit(const char *user_agent)
+{
+	const char *p = user_agent;
+	if (!skip_product(&p))
+		return FALSE;
+	while (*p) {
+		const char *before = p;
+		while (*p == ' ' || *p == '\t')
+			p++;
+		if (p == before)
+			return FALSE;
+		if (*p == '(' ? !skip_comment(&p) : !skip_product(&p))
+			return FALSE;
+	}
+	return TRUE;
+}
+
+/* the user agent the app set: in WebKit's settings where WebKit takes it, else through
+ * ATL's web process extension (src/webkit-extension), which sets the header of each
+ * request; per page by a message, and for web processes started later, which the
+ * message may not reach, as the extension's initialization data */
+static void set_user_agent(WebKitWebView *webview, const char *user_agent)
+{
+	gboolean valid = !user_agent || !*user_agent || user_agent_valid_for_webkit(user_agent);
+	if (valid)
+		webkit_settings_set_user_agent(webkit_web_view_get_settings(webview), user_agent);
+	const char *for_extension = valid ? "" : user_agent;
+	webkit_web_context_set_web_process_extensions_initialization_user_data(webkit_web_view_get_context(webview), g_variant_new_string(for_extension));
+	webkit_web_view_send_message_to_page(webview, webkit_user_message_new("atl-user-agent", g_variant_new_string(for_extension)), NULL, NULL, NULL);
+}
+
+JNIEXPORT void JNICALL Java_android_webkit_WebView_native_1setUserAgent(JNIEnv *env, jobject this, jlong widget_ptr, jstring user_agent, jboolean javascript_enabled)
+{
+	WebKitWebView *webview = get_web_view(_PTR(widget_ptr), javascript_enabled);
+	if (!webview)
+		return;
+
+	set_user_agent(webview, user_agent ? _CSTRING(user_agent) : NULL);
+}
+
 JNIEXPORT void JNICALL Java_android_webkit_WebView_native_1evaluateJavascript(JNIEnv *env, jobject this, jlong widget_ptr, jstring script, jobject callback, jboolean javascript_enabled)
 {
 	WebKitWebView *webview = get_web_view(_PTR(widget_ptr), javascript_enabled);
@@ -318,6 +423,16 @@ JNIEXPORT void JNICALL Java_android_webkit_WebView_native_1goBackOrForward(JNIEn
 	WebKitBackForwardListItem *item = webkit_back_forward_list_get_nth_item(list, steps);
 	if (item)
 		webkit_web_view_go_to_back_forward_list_item(webview, item);
+}
+
+/* for the next requests of the page and the next load; WebView.java loads a page that is
+ * loading again. Without a web view yet, the next load sets it (native_setUserAgent) */
+JNIEXPORT void JNICALL Java_android_webkit_WebView_native_1changeUserAgent(JNIEnv *env, jobject this, jlong widget_ptr, jstring user_agent)
+{
+	WebKitWebView *webview = existing_web_view(widget_ptr);
+	if (!webview)
+		return;
+	set_user_agent(webview, user_agent ? _CSTRING(user_agent) : NULL);
 }
 
 JNIEXPORT void JNICALL Java_android_webkit_WebView_native_1reload(JNIEnv *env, jobject this, jlong widget_ptr)

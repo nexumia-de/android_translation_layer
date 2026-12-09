@@ -224,6 +224,20 @@ Result (2026-11-15, owner's account): home, Routes tab, map, location and route 
 
 Result: not usable yet, but sign-in and the first steps are open to testing. The look of buttons and text is the next visible problem.
 
+# Doctolib
+
+`fr.doctolib.www` 5.19.0. Headless only (2026-12-09, empty data, no login), on branch `claude/doctolib`; no static list or stub snapshot yet.
+
+| Feature | State | Evidence |
+|---|---|---|
+| Start, cookie dialog | `headless` | Didomi dialog; Reject closes it |
+| Home page (WebView) | `wrong` | Renders in app mode with the native tab bar; tab labels too large and cut off; once a "not connected to the internet" banner although online |
+| Search | `headless` | Search screen opens from the home page and back works; typing did not arrive headless, results untested |
+| Tabs | `headless` | My appointments opens and shows its LOG IN page |
+| Login, booking, messages, documents | `untested` | Need an account |
+| Video consultation | `untested` | OpenTok (`libopentok.so`), camera and microphone |
+| Push messages | `out of scope` | Firebase messaging |
+
 # Gadgetbridge
 
 `nodomain.freeyourgadget.gadgetbridge` 0.95.1. ATL reports `SDK_INT` 23 (its
