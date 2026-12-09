@@ -239,6 +239,7 @@ struct atl_surface_buffer {
 	/* signalled when the GPU has finished the frame the app swapped (app's thread creates, main thread
 	 * waits): a sync file the main loop polls, or without EGL_ANDROID_native_fence_sync an EGL fence */
 	int rendered_fd;
+	gint64 dbg_t;
 	EGLSync rendered;
 	/* main thread only */
 	GdkTexture *texture;
@@ -812,13 +813,39 @@ static void redraw_later(SurfaceViewWidget *surface_view_widget)
 
 static gboolean queue_texture(gpointer data);
 
+/* DEBUG (never merge): swap statistics every 5 s */
+static gint dbg_swaps, dbg_spare, dbg_shown, dbg_skipped;
+static gint64 dbg_wait_max, dbg_wait_sum, dbg_start, dbg_last_show, dbg_gap_max;
+static void dbg_tick(void)
+{
+	gint64 now = g_get_monotonic_time();
+	if (!dbg_start)
+		dbg_start = now;
+	if (now - dbg_start >= 5000000) {
+		fprintf(stderr, "DBGSWAP %.1f s: swaps %d spare %d shown %d skipped %d gap_max %.1f ms fence_wait max %.2f ms sum %.1f ms\n",
+		        (now - dbg_start) / 1e6, dbg_swaps, dbg_spare, dbg_shown, dbg_skipped, dbg_gap_max / 1e3, dbg_wait_max / 1e3, dbg_wait_sum / 1e3);
+		g_atomic_int_set(&dbg_swaps, 0);
+		g_atomic_int_set(&dbg_spare, 0);
+		dbg_shown = dbg_skipped = 0;
+		dbg_wait_max = dbg_wait_sum = dbg_gap_max = 0;
+		dbg_start = now;
+	}
+}
+
 static gboolean frame_rendered(int fd, GIOCondition condition, gpointer data)
 {
 	struct atl_surface_buffer *buffer = data;
 	close(fd);
 	buffer->rendered_fd = -1;
+	{
+		gint64 w0 = g_get_monotonic_time() - buffer->dbg_t;
+		dbg_wait_sum += w0;
+		if (w0 > dbg_wait_max)
+			dbg_wait_max = w0;
+	}
 	return queue_texture(buffer);
 }
+
 
 static gboolean queue_texture(gpointer data)
 {
@@ -832,12 +859,18 @@ static gboolean queue_texture(gpointer data)
 	 * thread instead blocked it for a fifth of the time on Duolingo's home screen.
 	 */
 	if (buffer->rendered_fd >= 0) {
+		buffer->dbg_t = g_get_monotonic_time();
 		g_unix_fd_add_full(G_PRIORITY_HIGH_IDLE + 20, buffer->rendered_fd, G_IO_IN, frame_rendered, buffer, NULL);
 		return G_SOURCE_REMOVE;
 	}
 	if (buffer->rendered) {
 		/* without sync files: the timeout only keeps a hung GPU from stopping the UI */
+		gint64 w0 = g_get_monotonic_time();
 		eglClientWaitSync(atl_surface->egl_display, buffer->rendered, 0, 100000000); // 100ms
+		w0 = g_get_monotonic_time() - w0;
+		dbg_wait_sum += w0;
+		if (w0 > dbg_wait_max)
+			dbg_wait_max = w0;
 		eglDestroySync(atl_surface->egl_display, buffer->rendered);
 		buffer->rendered = NULL;
 	}
@@ -847,6 +880,8 @@ static gboolean queue_texture(gpointer data)
 	}
 	if (buffer != atl_surface->front_buffer) {
 		/* the app has swapped again since: this frame is not shown */
+		dbg_skipped++;
+		dbg_tick();
 		release_buffer(buffer);
 		return G_SOURCE_REMOVE;
 	}
@@ -869,6 +904,14 @@ static gboolean queue_texture(gpointer data)
 	surface_view_widget_set_texture(surface_view_widget, g_object_ref(texture), TRUE, redraw && atl_surface->blocks);
 	if (redraw && !atl_surface->blocks)
 		redraw_later(surface_view_widget);
+	{
+		gint64 t = g_get_monotonic_time();
+		if (dbg_last_show && t - dbg_last_show > dbg_gap_max)
+			dbg_gap_max = t - dbg_last_show;
+		dbg_last_show = t;
+		dbg_shown++;
+		dbg_tick();
+	}
 	return G_SOURCE_REMOVE;
 }
 
@@ -924,7 +967,9 @@ EGLBoolean bionic_eglSwapBuffers(EGLDisplay display, EGLSurface surface)
 		buffer_fence(atl_surface->back_buffer, display); // flushes
 	else
 		glFlush();
+	g_atomic_int_inc(&dbg_swaps);
 	if (atl_surface->back_buffer == &atl_surface->buffers[NUM_BUFFERS]) {
+		g_atomic_int_inc(&dbg_spare);
 		/* a dropped frame: continue with a buffer GTK gave back meanwhile, if any */
 		acquire_back_buffer(atl_surface, native_window, 0);
 		return EGL_TRUE;
