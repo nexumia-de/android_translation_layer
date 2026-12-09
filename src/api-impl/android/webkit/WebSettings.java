@@ -39,13 +39,28 @@ public class WebSettings {
 		return userAgent != null ? userAgent : getDefaultUserAgent(null);
 	}
 
-	/* null or empty: back to the default, as on Android. WebView passes it to WebKit at the
-	 * next load. */
+	/* the WebView these settings belong to */
+	WebView webView;
+	private boolean userAgentSet;
+
+	/* null or empty: back to the default, as on Android. Since Android 4.4 a change while a
+	 * page loads starts loading it again (WebSettings.setUserAgentString); react-native-webview
+	 * sets the user agent after the source it loads. */
 	public void setUserAgentString(String userAgentString) {
-		userAgent = userAgentString == null || userAgentString.isEmpty() ? null : userAgentString;
+		String value = userAgentString == null || userAgentString.isEmpty() ? null : userAgentString;
+		boolean changed = !userAgentSet || (value == null ? userAgent != null : !value.equals(userAgent));
+		userAgent = value;
+		userAgentSet = true;
+		if (changed && webView != null)
+			webView.userAgentChanged();
 	}
 
-	/* the user agent the app set, null if it never set one: WebKit then keeps its own */
+	/* whether the app ever set a user agent: until then WebKit keeps its own */
+	boolean isUserAgentSetByApp() {
+		return userAgentSet;
+	}
+
+	/* the user agent the app set, null for the default */
 	String getUserAgentSetByApp() {
 		return userAgent;
 	}

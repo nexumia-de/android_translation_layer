@@ -36,6 +36,7 @@ public class WebView extends ViewGroup {
 
 	public WebView(Context context, AttributeSet attrs, int defStyleAttr) {
 		super(context, attrs, defStyleAttr);
+		settings.webView = this;
 	}
 
 	/* WebKit is loaded with the first page, not with the class: many apps
@@ -377,9 +378,14 @@ public class WebView extends ViewGroup {
 
 	/* WebKit keeps its own user agent unless the app set one */
 	private void updateUserAgent() {
-		String userAgent = settings.getUserAgentSetByApp();
-		if (userAgent != null)
-			native_setUserAgent(widget, userAgent, settings.getJavaScriptEnabled());
+		if (settings.isUserAgentSetByApp())
+			native_setUserAgent(widget, settings.getUserAgentSetByApp(), settings.getJavaScriptEnabled());
+	}
+
+	/* from WebSettings.setUserAgentString: a page already loading is loaded again */
+	void userAgentChanged() {
+		if (webkitLoaded)
+			native_changeUserAgent(widget, settings.getUserAgentSetByApp());
 	}
 
 	/* Android's interfaces answer synchronously, WebKit's script messages only asynchronously,
@@ -483,6 +489,7 @@ public class WebView extends ViewGroup {
 	private native void native_updateContentHeight(long widget);
 	private native void native_setUserScript(long widget, String script, boolean javaScriptEnabled);
 	private native void native_setUserAgent(long widget, String userAgent, boolean javaScriptEnabled);
+	private native void native_changeUserAgent(long widget, String userAgent);
 	private native void native_evaluateJavascript(long widget, String script, ValueCallback callback, boolean javaScriptEnabled);
 	private native boolean native_canGoBackOrForward(long widget, int steps);
 	private native void native_goBackOrForward(long widget, int steps);
