@@ -55,6 +55,15 @@ its labels, AusweisApp's whole Qt interface), bitmaps (`mdpi` resources),
   `wrapper_widget_zoom_gtk_child`); a padding the app sets on them is
   divided by it. Widgets whose text size comes from the app (`TextView`,
   `Button`, `EditText`) are not enlarged.
+* **WebView.** The `WebKitWebView` keeps GTK's size and is enlarged by the
+  scale like the GTK-styled widgets (`child_zoom`), so a page's CSS pixels
+  are `dp` and `devicePixelRatio` is the density, as in Android's WebView.
+  Laid out in app pixels (2026-12-08 to 12-09) a page was three times as
+  wide as on a phone and a third of the size (Doctolib: `innerWidth` 1116,
+  a desktop layout), and WebKit drew nine times the pixels. `wrap_content`
+  is the page height times the density.
+* **Text sizes.** `TextView.setTextSize(float)` takes `sp`, as on Android;
+  ATL took pixels, which at density 1 made no difference.
 * **ATL's style sheet.** Its `px` values (dialog card, margins) are
   multiplied by the scale when it is loaded (`load_stylesheet` in
   `main.c`).

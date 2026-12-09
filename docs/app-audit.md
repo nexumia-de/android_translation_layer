@@ -226,13 +226,14 @@ Result: not usable yet, but sign-in and the first steps are open to testing. The
 
 # Doctolib
 
-`fr.doctolib.www` 5.19.0. Headless only (2026-12-09, empty data, no login), on branch `claude/doctolib`; no static list or stub snapshot yet.
+`fr.doctolib.www` 5.19.0. Headless only (2026-12-09, empty data, no login), #295 and #298 (CI engine swapped in, scale 3); no static list or stub snapshot yet.
 
 | Feature | State | Evidence |
 |---|---|---|
 | Start, cookie dialog | `headless` | Didomi dialog; Reject closes it |
-| Home page (WebView) | `wrong` | Renders in app mode with the native tab bar; tab labels too large and cut off; once a "not connected to the internet" banner although online |
-| Search | `headless` | Search screen opens from the home page and back works; typing did not arrive headless, results untested |
+| Country and language | `headless` | doctolib.de with the session's language: English texts and German formats give `en-DE`, `LC_MESSAGES=de_DE.UTF-8` (`flatpak override --user --env=...`) German |
+| Home page (WebView) | `headless` | App mode at phone width (`innerWidth` 372, `devicePixelRatio` 3), tab labels complete; the offline banner seen once before #298 did not come back |
+| Search | `headless` | Typing into the page works headless (virtual keyboard): Dentist, then Berlin, gives the result list (3273 results); with the phone's on-screen keyboard untested |
 | Tabs | `headless` | My appointments opens and shows its LOG IN page |
 | Login, booking, messages, documents | `untested` | Need an account |
 | Video consultation | `untested` | OpenTok (`libopentok.so`), camera and microphone |
