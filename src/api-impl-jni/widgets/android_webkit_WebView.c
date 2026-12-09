@@ -345,16 +345,14 @@ JNIEXPORT void JNICALL Java_android_webkit_WebView_native_1goBackOrForward(JNIEn
 		webkit_web_view_go_to_back_forward_list_item(webview, item);
 }
 
-/* Android: a new user agent while a page loads starts loading it again; without a web view
- * yet, the next load sets it (native_setUserAgent) */
+/* for the next requests of the page and the next load; WebView.java loads a page that is
+ * loading again. Without a web view yet, the next load sets it (native_setUserAgent) */
 JNIEXPORT void JNICALL Java_android_webkit_WebView_native_1changeUserAgent(JNIEnv *env, jobject this, jlong widget_ptr, jstring user_agent)
 {
 	WebKitWebView *webview = existing_web_view(widget_ptr);
 	if (!webview)
 		return;
 	webkit_settings_set_user_agent(webkit_web_view_get_settings(webview), user_agent ? _CSTRING(user_agent) : NULL);
-	if (webkit_web_view_is_loading(webview))
-		webkit_web_view_reload(webview);
 }
 
 JNIEXPORT void JNICALL Java_android_webkit_WebView_native_1reload(JNIEnv *env, jobject this, jlong widget_ptr)

@@ -72,6 +72,8 @@ public class WebView extends ViewGroup {
 
 	private WebChromeClient webChromeClient;
 	private boolean ownLoadPending;
+	/* the app's load that has not finished yet, to start again with a new user agent */
+	private Runnable lastLoad;
 	private final HashMap<String, Object> javascriptInterfaces = new HashMap<>();
 	/* ATL's own calls through the bridge, not visible to the page as an object */
 	private static final String BRIDGE_INTERNAL = "atl-internal";
@@ -94,6 +96,7 @@ public class WebView extends ViewGroup {
 			if (webChromeClient != null)
 				webChromeClient.onProgressChanged(this, 10);
 		} else if (loadState == /*WEBKIT_LOAD_FINISHED*/ 3) {
+			lastLoad = null;
 			if (webChromeClient != null)
 				webChromeClient.onProgressChanged(this, 100);
 			if (webViewClient != null)
@@ -190,7 +193,16 @@ public class WebView extends ViewGroup {
 
 	public void destroy() {}
 
-	public void loadDataWithBaseURL(String baseUrl, String data, String mimeType, String encoding, String historyUrl) {
+	public void loadDataWithBaseURL(final String baseUrl, final String data, final String mimeType, final String encoding, final String historyUrl) {
+		lastLoad = new Runnable() {
+			public void run() {
+				loadDataWithBaseURLInternal(baseUrl, data, mimeType, encoding);
+			}
+		};
+		lastLoad.run();
+	}
+
+	private void loadDataWithBaseURLInternal(String baseUrl, String data, String mimeType, String encoding) {
 		if ("base64".equals(encoding)) {
 			data = new String(Base64.decode(data, 0));
 			encoding = "UTF-8";
@@ -211,11 +223,20 @@ public class WebView extends ViewGroup {
 		loadUrl(url, null);
 	}
 
-	public void loadUrl(String url, java.util.Map<String, String> additionalHttpHeaders) {
+	public void loadUrl(final String url, final java.util.Map<String, String> additionalHttpHeaders) {
 		if (url.startsWith("javascript:")) {
 			evaluateJavascript(url.substring("javascript:".length()), null);
 			return;
 		}
+		lastLoad = new Runnable() {
+			public void run() {
+				loadUrlInternal(url, additionalHttpHeaders);
+			}
+		};
+		lastLoad.run();
+	}
+
+	private void loadUrlInternal(String url, java.util.Map<String, String> additionalHttpHeaders) {
 		// webkit doesn't allow overwriting the file:// uri scheme. So we replace it with the android-asset:// scheme
 		url = url.replace("file:///android_asset/", "android-asset:///assets/");
 		ownLoadPending = true;
@@ -382,9 +403,13 @@ public class WebView extends ViewGroup {
 			native_setUserAgent(widget, settings.getUserAgentSetByApp(), settings.getJavaScriptEnabled());
 	}
 
-	/* from WebSettings.setUserAgentString: a page already loading is loaded again */
+	/* from WebSettings.setUserAgentString: as on Android (Chromium reloads a page that is
+	 * loading when the user agent changes), the app's load that has not finished starts
+	 * again; it may not have reached WebKit's loading state yet */
 	void userAgentChanged() {
-		if (webkitLoaded)
+		if (lastLoad != null)
+			lastLoad.run();
+		else if (webkitLoaded)
 			native_changeUserAgent(widget, settings.getUserAgentSetByApp());
 	}
 
