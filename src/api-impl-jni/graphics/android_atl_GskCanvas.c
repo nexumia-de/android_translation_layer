@@ -52,6 +52,61 @@ JNIEXPORT void JNICALL Java_android_atl_GskCanvas_native_1drawRect(JNIEnv *env, 
 		gtk_snapshot_pop(snapshot);
 }
 
+/*
+ * GTK's renderer keeps the rasterized fill or stroke of every path it draws in its
+ * cache, in 4 MB atlases, for 15 to 60 seconds, and there is no limit and no way to
+ * opt out. That is right for a shape drawn again in the next frame, and wrong for
+ * vector animations, whose paths differ in every frame: Duolingo's welcome owl is
+ * about 70 paths per frame, which gave 250000 cache entries per minute and 1 to 2 GB
+ * of GPU memory. So a path is handed to GTK as a fill or stroke node only when it has
+ * been drawn before (Path.c makes paths with the same content the same GskPath); a
+ * path seen for the first time is drawn through a cairo node, which GTK rasterizes
+ * the same way but does not keep.
+ */
+#define DRAWN_PATHS_MAX 2048
+static GMutex drawn_paths_mutex;
+static GHashTable *drawn_paths;     /* set of GskPath, referenced so that an address is not reused */
+static GHashTable *drawn_paths_old; /* the generation before */
+
+static gboolean path_drawn_before(GskPath *path)
+{
+	gboolean before = TRUE;
+	g_mutex_lock(&drawn_paths_mutex);
+	if (!drawn_paths)
+		drawn_paths = g_hash_table_new_full(NULL, NULL, (GDestroyNotify)gsk_path_unref, NULL);
+	if (!g_hash_table_contains(drawn_paths, path)) {
+		before = drawn_paths_old && g_hash_table_contains(drawn_paths_old, path);
+		if (g_hash_table_size(drawn_paths) >= DRAWN_PATHS_MAX) {
+			g_clear_pointer(&drawn_paths_old, g_hash_table_unref);
+			drawn_paths_old = drawn_paths;
+			drawn_paths = g_hash_table_new_full(NULL, NULL, (GDestroyNotify)gsk_path_unref, NULL);
+		}
+		g_hash_table_add(drawn_paths, gsk_path_ref(path));
+	}
+	g_mutex_unlock(&drawn_paths_mutex);
+	return before;
+}
+
+/* fills the path, or strokes it when a stroke is given */
+static void append_path_uncached(GtkSnapshot *snapshot, GskPath *path, GskStroke *stroke, GskFillRule fill_rule, const GdkRGBA *color)
+{
+	graphene_rect_t bounds;
+	if (stroke ? !gsk_path_get_stroke_bounds(path, stroke, &bounds) : !gsk_path_get_bounds(path, &bounds))
+		return;
+	graphene_rect_inset(&bounds, -1, -1);
+	cairo_t *cr = gtk_snapshot_append_cairo(snapshot, &bounds);
+	gdk_cairo_set_source_rgba(cr, color);
+	gsk_path_to_cairo(path, cr);
+	if (stroke) {
+		gsk_stroke_to_cairo(stroke, cr);
+		cairo_stroke(cr);
+	} else {
+		cairo_set_fill_rule(cr, fill_rule == GSK_FILL_RULE_EVEN_ODD ? CAIRO_FILL_RULE_EVEN_ODD : CAIRO_FILL_RULE_WINDING);
+		cairo_fill(cr);
+	}
+	cairo_destroy(cr);
+}
+
 JNIEXPORT void JNICALL Java_android_atl_GskCanvas_native_1drawPath(JNIEnv *env, jclass this_class, jlong snapshot_ptr, jlong path_ptr, jint fill_rule, jlong paint_ptr)
 {
 	GtkSnapshot *snapshot = GTK_SNAPSHOT(_PTR(snapshot_ptr));
@@ -59,11 +114,18 @@ JNIEXPORT void JNICALL Java_android_atl_GskCanvas_native_1drawPath(JNIEnv *env, 
 	struct AndroidPaint *paint = _PTR(paint_ptr);
 	if (paint->use_color_filter)
 		gtk_snapshot_push_color_matrix(snapshot, &paint->color_matrix, &paint->color_offset);
+	gboolean cache = path_drawn_before(path);
 	if (paint->is_stroke) {
-		gtk_snapshot_append_stroke(snapshot, path, paint->gsk_stroke, &paint->color);
+		if (cache)
+			gtk_snapshot_append_stroke(snapshot, path, paint->gsk_stroke, &paint->color);
+		else
+			append_path_uncached(snapshot, path, paint->gsk_stroke, GSK_FILL_RULE_WINDING, &paint->color);
 	}
 	if (paint->is_fill) {
-		gtk_snapshot_append_fill(snapshot, path, fill_rule, &paint->color);
+		if (cache)
+			gtk_snapshot_append_fill(snapshot, path, fill_rule, &paint->color);
+		else
+			append_path_uncached(snapshot, path, NULL, fill_rule, &paint->color);
 	}
 	if (paint->use_color_filter)
 		gtk_snapshot_pop(snapshot);
@@ -286,7 +348,10 @@ JNIEXPORT void JNICALL Java_android_atl_GskCanvas_native_1clipPath(JNIEnv *env, 
 	GdkSnapshot *snapshot = GTK_SNAPSHOT(_PTR(snapshot_ptr));
 	GskPath *path = _PTR(path_ptr);
 	gtk_snapshot_push_mask(snapshot, GSK_MASK_MODE_ALPHA);
-	gtk_snapshot_append_fill(snapshot, path, fill_rule, &(GdkRGBA){1, 1, 1, 1});
+	if (path_drawn_before(path))
+		gtk_snapshot_append_fill(snapshot, path, fill_rule, &(GdkRGBA){1, 1, 1, 1});
+	else
+		append_path_uncached(snapshot, path, NULL, fill_rule, &(GdkRGBA){1, 1, 1, 1});
 	gtk_snapshot_pop(snapshot);
 }
 
