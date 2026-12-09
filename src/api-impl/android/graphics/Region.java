@@ -243,6 +243,11 @@ public class Region implements Parcelable {
 	private static native boolean nativeIsRect(long region);
 	private static native boolean nativeIsComplex(long region);
 	private static native boolean nativeGetBounds(long region, Rect bounds);
+	/* the region as rectangles (left, top, right, bottom each), for Path.op */
+	int[] getBoundaryRects() {
+		return nativeGetBoundaryPathRects(region);
+	}
+
 	private static native int[] nativeGetBoundaryPathRects(long region);
 	private static native boolean nativeContains(long region, int x, int y);
 	private static native boolean nativeQuickContains(long region, int left, int top, int right, int bottom);
