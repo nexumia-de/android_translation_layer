@@ -1512,6 +1512,42 @@ in `smaps-start.tsv` should drop by the amounts above; `start.tsv`
 gives the start-time difference. A sound must still play on the
 phone (owner test, Chooser's choice sound).
 
+## 12. The heap has almost no head room, and what larger head room uncovered
+
+ART's defaults leave 0.5 to 2 MB of the heap free after a collection
+(`HeapMinFree`, `HeapMaxFree`); Android phones set
+`dalvik.vm.heapminfree` and `heapmaxfree` to several MB. With the
+defaults Duolingo (64 MB heap) ran 171 concurrent collections in
+9 minutes, 26.7 s of GC time. `create_vm()` in
+`src/main-executable/main.c` now passes `-XX:HeapMinFree=2m
+-XX:HeapMaxFree=16m`. ART doubles both for the foreground process
+(`HeapGrowthMultiplier` 2), so the head room after a collection is 4 to
+32 MB. `-X -XX:HeapMaxFree=...` on ATL's command line overrides it.
+
+The first attempt (8m/32m, PR #282) crashed Duolingo 45 s after start
+(SIGSEGV in boot image code on a pool thread, `corrupted double-linked
+list`). The cause was not in ART. `GskPath`'s reference count is not
+atomic (`gsk_path_ref()` is a load, an add and a store), and ATL
+changed the count of the same `GskPath` on several threads: GTK's
+render nodes and the table of drawn paths on the main thread,
+`Path.finalize()` on the finalizer thread. Two of these at the same
+moment lose one update; a lost increment frees the path while a render
+node still points to it. With little head room the finalizer thread
+gets a few paths after each of many small collections; with much head
+room it gets thousands at once, while the main thread draws, and #282
+also made paths with the same content one shared `GskPath`. The same
+race at a low rate fits the rare heap corruptions seen before
+(`free(): invalid size`).
+
+Since then (`src/api-impl-jni/graphics/android_graphics_Path.c`): the
+count of a `Path` object's `GskPath` changes only under one lock
+(`atl_path_ref()`, `atl_path_unref()`), and GTK never gets that
+`GskPath` but a copy that only the drawing thread and its nodes
+reference (`atl_path_for_gtk()`; on the main thread the copy is kept
+per path, so GTK's cache still finds a path drawn again).
+`PopupWindow.finalize()` released a GTK widget on the finalizer thread;
+it does so on the main thread now, as `View` does.
+
 ## Can ATL apps share memory, and what it means for the Flatpak plan
 
 Android shares between apps by **forking**: the zygote has the runtime,

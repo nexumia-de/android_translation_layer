@@ -163,7 +163,15 @@ JNIEXPORT void JNICALL Java_android_widget_PopupWindow_native_1update(JNIEnv *en
 	gtk_popover_popup(popover);
 }
 
+static gboolean unref_popover_on_main(gpointer popover)
+{
+	g_object_unref(popover);
+	return G_SOURCE_REMOVE;
+}
+
 JNIEXPORT void JNICALL Java_android_widget_PopupWindow_native_1destructor(JNIEnv *env, jobject this, jlong popover_ptr)
 {
-	g_object_unref(_PTR(popover_ptr));
+	/* PopupWindow.finalize runs on the FinalizerDaemon thread; disposing a GTK widget is
+	 * for the main thread only (as in View's destructor) */
+	g_main_context_invoke(NULL, unref_popover_on_main, _PTR(popover_ptr));
 }

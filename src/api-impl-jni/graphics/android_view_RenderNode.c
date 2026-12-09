@@ -3,6 +3,7 @@
 
 #include "../defines.h"
 
+#include "path_refs.h"
 #include "../generated_headers/android_view_RenderNode.h"
 
 JNIEXPORT jlong JNICALL Java_android_view_RenderNode_nativeCreateSnapshot(JNIEnv *env, jobject this)
@@ -160,7 +161,9 @@ JNIEXPORT jlong JNICALL Java_android_view_RenderNode_nativeClipPath(JNIEnv *env,
 	graphene_rect_t bounds;
 	gsk_path_get_bounds(_PTR(path_ptr), &bounds);
 	GskRenderNode *color = gsk_color_node_new(&(GdkRGBA){1, 1, 1, 1}, &bounds);
-	GskRenderNode *mask = gsk_fill_node_new(color, _PTR(path_ptr), fill_rule);
+	GskPath *gtk_path = atl_path_for_gtk(_PTR(path_ptr), TRUE);
+	GskRenderNode *mask = gsk_fill_node_new(color, gtk_path, fill_rule);
+	gsk_path_unref(gtk_path);
 	GskRenderNode *clipped_node = gsk_mask_node_new(node, mask, GSK_MASK_MODE_ALPHA);
 	gsk_render_node_unref(mask);
 	gsk_render_node_unref(color);

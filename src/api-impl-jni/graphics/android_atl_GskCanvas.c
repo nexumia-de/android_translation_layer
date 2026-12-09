@@ -5,6 +5,7 @@
 #include "../defines.h"
 #include "../util.h"
 #include "AndroidPaint.h"
+#include "path_refs.h"
 
 #include "../generated_headers/android_atl_GskCanvas.h"
 
@@ -63,33 +64,9 @@ JNIEXPORT void JNICALL Java_android_atl_GskCanvas_native_1drawRect(JNIEnv *env, 
  * a path seen for the first time is drawn through a cairo node, which GTK rasterizes
  * the same way but does not keep.
  *
- * Paths with the same content must not be made one shared GskPath to get more of
- * them cached: GskPath's reference count is not atomic, and Path objects are
- * released on the finalizer thread. That crashed Duolingo within a minute.
+ * The GskPath given to GTK is never the Path object's own but atl_path_for_gtk()'s
+ * copy, which also is what tells whether the path was drawn before.
  */
-#define DRAWN_PATHS_MAX 2048
-static GMutex drawn_paths_mutex;
-static GHashTable *drawn_paths;     /* set of GskPath, referenced so that an address is not reused */
-static GHashTable *drawn_paths_old; /* the generation before */
-
-static gboolean path_drawn_before(GskPath *path)
-{
-	gboolean before = TRUE;
-	g_mutex_lock(&drawn_paths_mutex);
-	if (!drawn_paths)
-		drawn_paths = g_hash_table_new_full(NULL, NULL, (GDestroyNotify)gsk_path_unref, NULL);
-	if (!g_hash_table_contains(drawn_paths, path)) {
-		before = drawn_paths_old && g_hash_table_contains(drawn_paths_old, path);
-		if (g_hash_table_size(drawn_paths) >= DRAWN_PATHS_MAX) {
-			g_clear_pointer(&drawn_paths_old, g_hash_table_unref);
-			drawn_paths_old = drawn_paths;
-			drawn_paths = g_hash_table_new_full(NULL, NULL, (GDestroyNotify)gsk_path_unref, NULL);
-		}
-		g_hash_table_add(drawn_paths, gsk_path_ref(path));
-	}
-	g_mutex_unlock(&drawn_paths_mutex);
-	return before;
-}
 
 /* fills the path, or strokes it when a stroke is given */
 static void append_path_uncached(GtkSnapshot *snapshot, GskPath *path, GskStroke *stroke, GskFillRule fill_rule, const GdkRGBA *color)
@@ -118,19 +95,20 @@ JNIEXPORT void JNICALL Java_android_atl_GskCanvas_native_1drawPath(JNIEnv *env, 
 	struct AndroidPaint *paint = _PTR(paint_ptr);
 	if (paint->use_color_filter)
 		gtk_snapshot_push_color_matrix(snapshot, &paint->color_matrix, &paint->color_offset);
-	gboolean cache = path_drawn_before(path);
+	GskPath *gtk_path = atl_path_for_gtk(path, FALSE);
 	if (paint->is_stroke) {
-		if (cache)
-			gtk_snapshot_append_stroke(snapshot, path, paint->gsk_stroke, &paint->color);
+		if (gtk_path)
+			gtk_snapshot_append_stroke(snapshot, gtk_path, paint->gsk_stroke, &paint->color);
 		else
 			append_path_uncached(snapshot, path, paint->gsk_stroke, GSK_FILL_RULE_WINDING, &paint->color);
 	}
 	if (paint->is_fill) {
-		if (cache)
-			gtk_snapshot_append_fill(snapshot, path, fill_rule, &paint->color);
+		if (gtk_path)
+			gtk_snapshot_append_fill(snapshot, gtk_path, fill_rule, &paint->color);
 		else
 			append_path_uncached(snapshot, path, NULL, fill_rule, &paint->color);
 	}
+	g_clear_pointer(&gtk_path, gsk_path_unref);
 	if (paint->use_color_filter)
 		gtk_snapshot_pop(snapshot);
 }
@@ -169,11 +147,12 @@ JNIEXPORT void JNICALL Java_android_atl_GskCanvas_native_1drawPathGradient(JNIEn
 
 	if (paint->use_color_filter)
 		gtk_snapshot_push_color_matrix(snapshot, &paint->color_matrix, &paint->color_offset);
+	GskPath *gtk_path = atl_path_for_gtk(path, TRUE);
 	for (int pass = 0; pass < 2; pass++) {
 		if (pass == 0 && paint->is_fill)
-			gtk_snapshot_push_fill(snapshot, path, fill_rule);
+			gtk_snapshot_push_fill(snapshot, gtk_path, fill_rule);
 		else if (pass == 1 && paint->is_stroke && gsk_path_get_stroke_bounds(path, paint->gsk_stroke, &bounds))
-			gtk_snapshot_push_stroke(snapshot, path, paint->gsk_stroke);
+			gtk_snapshot_push_stroke(snapshot, gtk_path, paint->gsk_stroke);
 		else
 			continue;
 		if (gradient == GRADIENT_LINEAR) {
@@ -193,6 +172,7 @@ JNIEXPORT void JNICALL Java_android_atl_GskCanvas_native_1drawPathGradient(JNIEn
 		}
 		gtk_snapshot_pop(snapshot);
 	}
+	gsk_path_unref(gtk_path);
 	if (paint->use_color_filter)
 		gtk_snapshot_pop(snapshot);
 
@@ -352,10 +332,12 @@ JNIEXPORT void JNICALL Java_android_atl_GskCanvas_native_1clipPath(JNIEnv *env, 
 	GdkSnapshot *snapshot = GTK_SNAPSHOT(_PTR(snapshot_ptr));
 	GskPath *path = _PTR(path_ptr);
 	gtk_snapshot_push_mask(snapshot, GSK_MASK_MODE_ALPHA);
-	if (path_drawn_before(path))
-		gtk_snapshot_append_fill(snapshot, path, fill_rule, &(GdkRGBA){1, 1, 1, 1});
+	GskPath *gtk_path = atl_path_for_gtk(path, FALSE);
+	if (gtk_path)
+		gtk_snapshot_append_fill(snapshot, gtk_path, fill_rule, &(GdkRGBA){1, 1, 1, 1});
 	else
 		append_path_uncached(snapshot, path, NULL, fill_rule, &(GdkRGBA){1, 1, 1, 1});
+	g_clear_pointer(&gtk_path, gsk_path_unref);
 	gtk_snapshot_pop(snapshot);
 }
 
