@@ -345,6 +345,22 @@ JNIEXPORT void JNICALL Java_android_webkit_WebView_native_1setUserAgent
 
 /*
  * Class:     android_webkit_WebView
+ * Method:    native_setPreferredLanguages
+ * Signature: (Ljava/lang/String;)V
+ */
+JNIEXPORT void JNICALL Java_android_webkit_WebView_native_1setPreferredLanguages
+  (JNIEnv *, jclass, jstring);
+
+/*
+ * Class:     android_webkit_WebView
+ * Method:    native_grabFocus
+ * Signature: (J)Z
+ */
+JNIEXPORT jboolean JNICALL Java_android_webkit_WebView_native_1grabFocus
+  (JNIEnv *, jobject, jlong);
+
+/*
+ * Class:     android_webkit_WebView
  * Method:    native_changeUserAgent
  * Signature: (JLjava/lang/String;)V
  */
