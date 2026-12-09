@@ -236,14 +236,43 @@ public class Path {
 				reset();
 			return true;
 		}
-		Region region1 = new Region();
-		Region region2 = new Region();
-		region1.setPath(path1, null);
-		region2.setPath(path2, null);
-		region1.op(region2, op.region_op);
-		region1.getBoundaryPath(this);
+		/*
+		 * The result is computed with regions: both paths are rasterized. Apps do this
+		 * in every frame with the same shapes (Compose: a border is the outer shape
+		 * minus the inner one; 8 % of the main thread's time on Duolingo's home screen),
+		 * so the last results are kept, by the content of the two paths.
+		 */
+		String key = native_content_hash(path1.getGskPath()) + "," + path1.fillType.ordinal() + ","
+		             + native_content_hash(path2.getGskPath()) + "," + path2.fillType.ordinal() + "," + op.ordinal();
+		int[] rects;
+		synchronized (op_cache) {
+			rects = op_cache.get(key);
+		}
+		if (rects == null) {
+			Region region1 = new Region();
+			Region region2 = new Region();
+			region1.setPath(path1, null);
+			region2.setPath(path2, null);
+			region1.op(region2, op.region_op);
+			rects = region1.getBoundaryRects();
+			synchronized (op_cache) {
+				op_cache.put(key, rects);
+			}
+		}
+		rewind();
+		for (int i = 0; i < rects.length; i += 4) {
+			addRect(rects[i], rects[i + 1], rects[i + 2], rects[i + 3], Direction.CW);
+		}
 		return true;
 	}
+
+	private static final int OP_CACHE_SIZE = 64;
+	private static final java.util.LinkedHashMap<String, int[]> op_cache = new java.util.LinkedHashMap<String, int[]>(OP_CACHE_SIZE, 0.75f, true) {
+		@Override
+		protected boolean removeEldestEntry(java.util.Map.Entry<String, int[]> eldest) {
+			return size() > OP_CACHE_SIZE;
+		}
+	};
 
 	public boolean isEmpty() {
 		return path == 0 && builder == 0;
@@ -304,5 +333,6 @@ public class Path {
 	private static native void native_add_round_rect(long builder, float left, float top, float right, float bottom, float[] radii);
 	private static native void native_get_bounds(long path, RectF rect);
 	private static native long native_transform(long path, long matrix);
+	private static native long native_content_hash(long path);
 	private static native boolean native_contains(long path, int fill_rule, boolean inverse, float x, float y);
 }

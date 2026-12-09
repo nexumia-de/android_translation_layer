@@ -235,3 +235,26 @@ JNIEXPORT jboolean JNICALL Java_android_graphics_Path_native_1contains(JNIEnv *e
 {
 	return gsk_path_in_fill(_PTR(path_ptr), &GRAPHENE_POINT_INIT(x, y), fill_rule) ^ inverse;
 }
+
+static gboolean hash_path_op(GskPathOperation op, const graphene_point_t *pts, gsize n_pts, float weight, gpointer data)
+{
+	guint64 *hash = data;
+	const guint8 *bytes = (const guint8 *)pts;
+	*hash = (*hash ^ op) * 0x100000001b3;
+	for (gsize i = 0; i < n_pts * sizeof(graphene_point_t); i++)
+		*hash = (*hash ^ bytes[i]) * 0x100000001b3;
+	if (op == GSK_PATH_CONIC) {
+		bytes = (const guint8 *)&weight;
+		for (gsize i = 0; i < sizeof(weight); i++)
+			*hash = (*hash ^ bytes[i]) * 0x100000001b3;
+	}
+	return TRUE;
+}
+
+/* FNV-1a over the path's operations and points */
+JNIEXPORT jlong JNICALL Java_android_graphics_Path_native_1content_1hash(JNIEnv *env, jclass class, jlong path_ptr)
+{
+	guint64 hash = 0xcbf29ce484222325;
+	gsk_path_foreach(_PTR(path_ptr), GSK_PATH_FOREACH_ALLOW_QUAD | GSK_PATH_FOREACH_ALLOW_CUBIC | GSK_PATH_FOREACH_ALLOW_CONIC, hash_path_op, &hash);
+	return (jlong)hash;
+}

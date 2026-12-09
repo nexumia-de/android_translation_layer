@@ -169,6 +169,14 @@ JNIEXPORT jlong JNICALL Java_android_graphics_Path_native_1transform
 
 /*
  * Class:     android_graphics_Path
+ * Method:    native_content_hash
+ * Signature: (J)J
+ */
+JNIEXPORT jlong JNICALL Java_android_graphics_Path_native_1content_1hash
+  (JNIEnv *, jclass, jlong);
+
+/*
+ * Class:     android_graphics_Path
  * Method:    native_contains
  * Signature: (JIZFF)Z
  */
