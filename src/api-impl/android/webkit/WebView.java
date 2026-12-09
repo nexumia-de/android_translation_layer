@@ -81,7 +81,9 @@ public class WebView extends ViewGroup {
 	private boolean coveredDragging;
 
 	private void dispatchCoveredTouch(MotionEvent event) {
-		float density = getResources().getDisplayMetrics().density;
+		/* CSS pixels per view pixel, from the page: WebKit's zoom differs from the density
+		 * (Doctolib: innerWidth 720 in a view 720 pixels wide at density 2) */
+		String k = "(innerWidth/" + Math.max(1, getWidth()) + ")";
 		float x = event.getX(), y = event.getY();
 		switch (event.getActionMasked()) {
 			case MotionEvent.ACTION_DOWN:
@@ -93,7 +95,7 @@ public class WebView extends ViewGroup {
 				if (!coveredDragging && Math.hypot(x - coveredDownX, y - coveredDownY) > android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop())
 					coveredDragging = true;
 				if (coveredDragging) {
-					evaluateJavascript("window.scrollBy(" + (coveredLastX - x) / density + "," + (coveredLastY - y) / density + ")", null);
+					evaluateJavascript("window.scrollBy(" + (coveredLastX - x) + "*" + k + "," + (coveredLastY - y) + "*" + k + ")", null);
 					coveredLastX = x;
 					coveredLastY = y;
 				}
@@ -107,7 +109,7 @@ public class WebView extends ViewGroup {
 					    + "p('pointerdown');e.dispatchEvent(new MouseEvent('mousedown',o));"
 					    + "if(e.focus)e.focus();"
 					    + "p('pointerup');e.dispatchEvent(new MouseEvent('mouseup',o));e.dispatchEvent(new MouseEvent('click',o))"
-					    + "})(" + x / density + "," + y / density + ")", null);
+					    + "})(" + x + "*" + k + "," + y + "*" + k + ")", null);
 				}
 				coveredGesture = false;
 				break;
