@@ -21,6 +21,8 @@ JNIEXPORT jlong JNICALL Java_android_graphics_Bitmap_native_1create_1snapshot(JN
 
 extern GThread *main_thread_id;
 
+#define SMALL_BITMAP_PIXELS (512 * 512)
+
 JNIEXPORT jlong JNICALL Java_android_graphics_Bitmap_native_1create_1texture(JNIEnv *env, jclass class, jlong snapshot_ptr, jint width, jint height, jint stride, jint format)
 {
 	static GdkDisplay *off_screen_display;
@@ -33,7 +35,13 @@ JNIEXPORT jlong JNICALL Java_android_graphics_Bitmap_native_1create_1texture(JNI
 	if (node) {
 		graphene_rect_t bounds = GRAPHENE_RECT_INIT(0, 0, width, height);
 		GskRenderer *renderer;
-		if (g_thread_self() == main_thread_id) {
+		/*
+		 * Small bitmaps are drawn by the cairo renderer also on the main thread. A
+		 * trip through the GPU renderer of the off-screen display costs about 3 ms
+		 * whatever the size (measured: 3.2 ms against 0.5 ms for the 190x178 bitmap
+		 * Duolingo's home screen draws into in every frame).
+		 */
+		if (g_thread_self() == main_thread_id && width * height > SMALL_BITMAP_PIXELS) {
 			GObject *default_display = G_OBJECT(gdk_display_get_default());
 			while (default_display->ref_count < 100)
 				g_object_ref(default_display); // workaround for https://gitlab.gnome.org/GNOME/gtk/-/issues/7848
