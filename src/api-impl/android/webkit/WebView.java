@@ -243,21 +243,11 @@ public class WebView extends ViewGroup {
 		loadWebKit();
 		updateBridgeScript();
 		updateUserAgent();
-		/* WebKit refuses a user agent that is not a valid header value (product/version
-		 * tokens, RFC 9110), Android's WebView takes any: Doctolib's is
-		 * "react-native/android/5.19.0/...", and its site writes from it whether the page is
-		 * the app's. The page request carries the app's user agent itself then; WebKit
-		 * does not replace a User-Agent header of a load. */
-		java.util.Map<String, String> requestHeaders = new java.util.LinkedHashMap<>();
-		if (settings.isUserAgentSetByApp())
-			requestHeaders.put("User-Agent", settings.getUserAgentString());
-		if (additionalHttpHeaders != null)
-			requestHeaders.putAll(additionalHttpHeaders);
 		String[] headers = null;
-		if (!requestHeaders.isEmpty()) {
-			headers = new String[requestHeaders.size() * 2];
+		if (additionalHttpHeaders != null && !additionalHttpHeaders.isEmpty()) {
+			headers = new String[additionalHttpHeaders.size() * 2];
 			int i = 0;
-			for (java.util.Map.Entry<String, String> header : requestHeaders.entrySet()) {
+			for (java.util.Map.Entry<String, String> header : additionalHttpHeaders.entrySet()) {
 				headers[i++] = header.getKey();
 				headers[i++] = header.getValue();
 			}
@@ -434,7 +424,8 @@ public class WebView extends ViewGroup {
 			return;
 		}
 		StringBuilder script = new StringBuilder("(function(){var w=window.webkit,p=w&&w.messageHandlers&&w.messageHandlers.atlBridge;");
-		/* the user agent the app set, also where WebKit refused it (see loadUrlInternal) */
+		/* the user agent the app set, also where WebKit's setting refused it and ATL's web
+		 * process extension sends it (android_webkit_WebView.c) */
 		if (settings.isUserAgentSetByApp())
 			script.append("try{Object.defineProperty(Navigator.prototype,'userAgent',{get:function(){return ").append(JSONObject.quote(settings.getUserAgentString())).append("},configurable:true})}catch(e){}");
 		script.append(""

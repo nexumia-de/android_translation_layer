@@ -355,6 +355,8 @@ libtranslationlayer_so = shared_library('translation_layer_main', [
                                                                   	'-D_LARGEFILE64_SOURCE',
                                                                   ])
 
+atl_webkit_extension_dir = get_option('libdir') / 'android_translation_layer/webkit-extension'
+
 # the WebView glue in its own library: WebView.java loads it before the first
 # page, so apps without a WebView page do not load WebKit and its dependencies
 shared_library('translation_layer_webkit', [
@@ -372,7 +374,15 @@ shared_library('translation_layer_webkit', [
                                            link_with: [ libtranslationlayer_so ],
                                            c_args: [
                                            	'-D_LARGEFILE64_SOURCE',
+                                           	'-DATL_WEBKIT_EXTENSION_DIR="' + get_option('prefix') / atl_webkit_extension_dir + '"',
                                            ])
+
+# loaded by WebKit's web processes: the user agent an app sets where WebKit's own setting
+# refuses it (src/webkit-extension/atl-webkit-extension.c)
+shared_module('atl-webkit-extension', 'src/webkit-extension/atl-webkit-extension.c',
+              dependencies: [ dependency('webkitgtk-web-process-extension-6.0') ],
+              install: true,
+              install_dir: atl_webkit_extension_dir)
 
 # atl.gresources.xml
 resources = gnome.compile_resources('com.gitlab.android_translation_layer.android_translation_layer', files('src/main-executable/atl.gresource.xml'))
