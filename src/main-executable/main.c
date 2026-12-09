@@ -18,6 +18,7 @@
 #include "app_info.h"
 #include "../api-impl-jni/widgets/atl_rotate_box.h"
 #include "back_button.h"
+#include "host_locale.h"
 #include "navigation.h"
 #include "libc_bio_path_overrides.h"
 #include "memory.h"
@@ -31,6 +32,7 @@
 #include <locale.h>
 #include <stdbool.h>
 #include <stdio.h>
+#include <string.h>
 #include <sys/resource.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -150,6 +152,9 @@ static void set_process_name(JNIEnv *env)
 	}
 }
 
+/* the host's locales as BCP 47 tags, read before main() sets LC_ALL (see host_locale.c) */
+static char *host_language_tags;
+
 JNIEnv *create_vm(char *api_impl_jar, char *apk_classpath, char *framework_res_apk, char *test_runner_jar, char *api_impl_natives_dir, char *app_lib_dir, char *sdk_int, char **extra_jvm_options)
 {
 	JavaVM *jvm;
@@ -178,6 +183,8 @@ JNIEnv *create_vm(char *api_impl_jar, char *apk_classpath, char *framework_res_a
 		args.nOptions += 2;
 	if (sdk_int)
 		args.nOptions += 1;
+	if (host_language_tags)
+		args.nOptions += 2;
 	if (extra_jvm_options)
 		args.nOptions += g_strv_length(extra_jvm_options);
 	options = malloc(sizeof(JavaVMOption) * args.nOptions);
@@ -221,6 +228,19 @@ JNIEnv *create_vm(char *api_impl_jar, char *apk_classpath, char *framework_res_a
 		setenv("BIONIC_SDK_INT", sdk_int_option_string + sizeof(SDK_INT_ARG) - 1, 1);
 	}
 
+	/* Android's runtime sets user.locale from persist.sys.locale; Locale.getDefault() and so
+	 * the app's Configuration follow it. atl.locales is the whole list for LocaleList. An
+	 * -X -Duser.locale=<tag> on the command line comes later and wins. */
+	char *locale_option = NULL, *locales_option = NULL;
+	if (host_language_tags) {
+		char *first = g_strndup(host_language_tags, strcspn(host_language_tags, ","));
+		locale_option = g_strconcat("-Duser.locale=", first, NULL);
+		locales_option = g_strconcat("-Datl.locales=", host_language_tags, NULL);
+		g_free(first);
+		options[option_counter++].optionString = locale_option;
+		options[option_counter++].optionString = locales_option;
+	}
+
 	while (extra_jvm_options && *extra_jvm_options) {
 		options[option_counter++].optionString = *(extra_jvm_options++);
 	}
@@ -247,6 +267,8 @@ JNIEnv *create_vm(char *api_impl_jar, char *apk_classpath, char *framework_res_a
 	}
 
 	free(options);
+	g_free(locale_option);
+	g_free(locales_option);
 	return env;
 }
 
@@ -2545,6 +2567,9 @@ int main(int argc, char **argv)
 
 	/* this has to be done in the main executable, so might as well do it here */
 	init__r_debug();
+
+	/* the app's locale comes from the host's locale variables; read them before LC_ALL hides them */
+	host_language_tags = host_locale_language_tags((const char *(*)(const char *))getenv);
 
 	// locale on android is always either C or C.UTF-8, and some apps might unbeknownst to them depend on that
 	// for correct functionality

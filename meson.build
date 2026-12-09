@@ -177,6 +177,10 @@ subdir('tests/conformance')
 # android.atl.AppDefaults on a plain JVM, and res/app-defaults.txt itself
 test('app-defaults', find_program('tests/app-defaults/run.sh'), args: [meson.current_build_dir() / 'app-defaults-test'], suite: 'tools')
 
+# the app's locales from the host's locale variables (src/main-executable/host_locale.c)
+test('host-locale', executable('host-locale-test', ['tests/host-locale/test.c', 'src/main-executable/host_locale.c'],
+                               dependencies: dependency('glib-2.0'), build_by_default: false), suite: 'tools')
+
 # every ATL_* environment variable is documented (docs/environment-variables.md)
 test('env-docs', find_program('tools/check-env-docs.sh'), suite: 'tools')
 
@@ -398,6 +402,7 @@ executable('android-translation-layer', [
                                         	'src/main-executable/navigation.c',
                                         	'src/main-executable/memory.c',
                                         	'src/main-executable/bionic_compat.c',
+                                        	'src/main-executable/host_locale.c',
                                         	'src/main-executable/libc_bio_path_overrides.c',
                                         	resources
                                         ],
