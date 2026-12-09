@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-12-09
+* **Doctolib reaches its home page** (headless, empty data, #295): Reanimated parsed a placeholder `Settings.Global` string (start crash, hidden behind metro's guarded `require`); the page's CSP refused ATL's JS bridge requests (void interface methods now use a WebKit script message handler); WebKit refused the app's user agent `react-native/android/...`, from which the site decides app mode (new web process extension `atl-webkit-extension` sets it, WebSettings keeps and applies the app's user agent, reload on change during a load); taps and drags on a WebView under React Native's full screen views go to the page from Java. Open: tab labels too large, an offline banner of the page, typing headless, locale.
 * **Duolingo ended when a friend's congratulation was sent** (owner, on the phone): `NoSuchMethodError: Keyframe.setInterpolator(TimeInterpolator)` from the popup's send button. `Keyframe` had only `ofFloat` and value accessors; it now has the full API (`ofInt`, `ofObject`, value-less factories, `getType`, interpolator, `clone`). `PropertyValuesHolder` kept keyframes but never animated them (the animated value was the `Keyframe` object, `setupSetterAndGetter` threw an NPE); it now computes them like Android's `KeyframeSet`. Conformance test `KeyframeTest`. Not tested in the app (owner's decision).
 
 ## 2026-12-08 (4)
