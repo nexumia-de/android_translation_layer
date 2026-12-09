@@ -7,6 +7,7 @@
 #include "../generated_headers/android_view_View.h"
 
 #include "WrapperWidget.h"
+#include "../graphics/node_patch.h"
 #include "atl_rotate_box.h"
 #include "src/api-impl-jni/views/AndroidLayout.h"
 
@@ -97,6 +98,8 @@ static void wrapper_widget_init(WrapperWidget *wrapper_widget)
 	wrapper_widget->clip_children = true;
 }
 
+static void wrapper_widget_clear_recording(WrapperWidget *wrapper);
+
 static void wrapper_widget_dispose(GObject *wrapper_widget)
 {
 	GtkWidget *widget = GTK_WIDGET(wrapper_widget);
@@ -107,6 +110,8 @@ static void wrapper_widget_dispose(GObject *wrapper_widget)
 		child = _child;
 	}
 	WrapperWidget *wrapper = WRAPPER_WIDGET(wrapper_widget);
+	wrapper_widget_clear_recording(wrapper);
+	g_clear_pointer(&wrapper->draw_children, g_array_unref);
 	if (wrapper->jvm) {
 		JNIEnv *env;
 		(*wrapper->jvm)->GetEnv(wrapper->jvm, (void **)&env, JNI_VERSION_1_6);
@@ -214,6 +219,294 @@ void wrapper_widget_update_overflow(WrapperWidget *wrapper)
 		gtk_widget_set_overflow(GTK_WIDGET(wrapper), wrapper_widget_clipped_by_parent(wrapper) ? GTK_OVERFLOW_HIDDEN : GTK_OVERFLOW_VISIBLE);
 }
 
+/*
+ * Display lists, as on Android: draw() of a view records its drawing once, and the
+ * recording is shown again until the view itself is invalidated.
+ *
+ * GTK keeps the render node of every widget that was not queued for drawing, but
+ * gtk_widget_queue_draw() drops the nodes of all ancestors too, so one animating
+ * view made every ancestor run its Java draw() again in every frame. Now the wrapper
+ * keeps what draw() appended (draw_node). The widgets that draw() snapshotted
+ * (background, content, children: draw_children) are in it as their own nodes; when
+ * GTK asks for a snapshot and the view was not invalidated, those widgets are
+ * snapshotted again (GTK returns the kept node of each one that did not change) and
+ * their old nodes in the recording are replaced by the new ones.
+ *
+ * draw() runs again when: the view was invalidated (wrapper_widget_queue_draw(),
+ * wrapper_widget_invalidate_recording()), its size or the scale changed, a child
+ * that drew nothing now draws something or the other way round, a child was
+ * unparented, or a child's node is not found in the recording (GTK dropped it as
+ * invisible, or it is below a node type atl_node_patch_apply() does not rebuild) and
+ * its bounds changed.
+ *
+ * ATL_DRAW_STATS=1 prints every 5 seconds how many draw() calls ran and how many were
+ * replaced by the recording, per class.
+ */
+struct draw_child {
+	GtkWidget *parent; // not referenced (it may be the wrapper itself) and only compared
+	GtkWidget *child;  // referenced
+	GskRenderNode *node; // what the child drew (in the parent's coordinates), NULL for nothing
+	gboolean in_recording; // the node is part of draw_node
+};
+
+struct recording {
+	WrapperWidget *wrapper;
+	GtkSnapshot *snapshot;
+	struct recording *outer;
+};
+static struct recording *current_recording;
+
+static int draw_stats = -1;
+struct draw_stat {
+	guint draws;
+	guint replays;
+	gint64 draw_us;
+};
+static GHashTable *draw_stats_table; // class name -> struct draw_stat
+static gint64 draw_stats_since;
+static guint draw_stats_replay_fallbacks;
+
+static struct draw_stat *draw_stat_get(WrapperWidget *wrapper)
+{
+	static jmethodID get_name;
+	JNIEnv *env = get_jni_env();
+	jclass class = _CLASS(wrapper->jobj);
+	if (!get_name) {
+		jclass class_class = _CLASS(class);
+		get_name = _METHOD(class_class, "getName", "()Ljava/lang/String;");
+		(*env)->DeleteLocalRef(env, class_class);
+	}
+	jstring name_jstr = (*env)->CallObjectMethod(env, class, get_name);
+	const char *name = (*env)->GetStringUTFChars(env, name_jstr, NULL);
+	if (!draw_stats_table)
+		draw_stats_table = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
+	struct draw_stat *stat = g_hash_table_lookup(draw_stats_table, name);
+	if (!stat) {
+		stat = g_new0(struct draw_stat, 1);
+		g_hash_table_insert(draw_stats_table, g_strdup(name), stat);
+	}
+	(*env)->ReleaseStringUTFChars(env, name_jstr, name);
+	(*env)->DeleteLocalRef(env, name_jstr);
+	(*env)->DeleteLocalRef(env, class);
+	return stat;
+}
+
+static gint draw_stat_compare(gconstpointer a, gconstpointer b, gpointer table)
+{
+	const struct draw_stat *stat_a = g_hash_table_lookup(table, a);
+	const struct draw_stat *stat_b = g_hash_table_lookup(table, b);
+	return (stat_b->draw_us > stat_a->draw_us) - (stat_b->draw_us < stat_a->draw_us);
+}
+
+static void draw_stats_print(void)
+{
+	gint64 now = g_get_monotonic_time();
+	if (!draw_stats_since)
+		draw_stats_since = now;
+	if (now - draw_stats_since < 5 * G_USEC_PER_SEC || !draw_stats_table)
+		return;
+	GList *names = g_list_sort_with_data(g_hash_table_get_keys(draw_stats_table), draw_stat_compare, draw_stats_table);
+	guint draws = 0, replays = 0;
+	gint64 draw_us = 0;
+	GString *line = g_string_new(NULL);
+	int n = 0;
+	for (GList *l = names; l; l = l->next) {
+		struct draw_stat *stat = g_hash_table_lookup(draw_stats_table, l->data);
+		draws += stat->draws;
+		replays += stat->replays;
+		if (n++ < 12)
+			g_string_append_printf(line, "\n  %s: draw %u (%.1f ms) replay %u", (char *)l->data, stat->draws, stat->draw_us / 1000., stat->replays);
+	}
+	/* the time of a draw() includes the draw() calls of the views below it: the first entries are the roots */
+	for (GList *l = names; l; l = l->next)
+		draw_us = MAX(draw_us, ((struct draw_stat *)g_hash_table_lookup(draw_stats_table, l->data))->draw_us);
+	fprintf(stderr, "ATL_DRAW_STATS %.1f s: draw() %u, replayed %u, replay failed %u, longest class %.1f ms%s\n",
+	        (now - draw_stats_since) / 1e6, draws, replays, draw_stats_replay_fallbacks, draw_us / 1000., line->str);
+	g_string_free(line, TRUE);
+	g_list_free(names);
+	g_hash_table_remove_all(draw_stats_table);
+	draw_stats_replay_fallbacks = 0;
+	draw_stats_since = now;
+}
+
+static void draw_child_clear(gpointer data)
+{
+	struct draw_child *draw_child = data;
+	g_object_unref(draw_child->child);
+	g_clear_pointer(&draw_child->node, gsk_render_node_unref);
+}
+
+static void wrapper_widget_clear_recording(WrapperWidget *wrapper)
+{
+	g_clear_pointer(&wrapper->draw_node, gsk_render_node_unref);
+	if (wrapper->draw_children)
+		g_array_set_size(wrapper->draw_children, 0);
+	wrapper->draw_recorded = FALSE;
+}
+
+/* what the child draws now, in the parent's coordinates; a container is wrapped, since
+ * gtk_snapshot_append_node() unpacks containers (GTK 4.22) and the node has to be found again */
+static GskRenderNode *snapshot_child_to_node(GtkWidget *parent, GtkWidget *child)
+{
+	GtkSnapshot *snapshot = gtk_snapshot_new();
+	gtk_widget_snapshot_child(parent, child, snapshot);
+	GskRenderNode *node = gtk_snapshot_free_to_node(snapshot);
+	if (node && gsk_render_node_get_node_type(node) == GSK_CONTAINER_NODE) {
+		GskRenderNode *container = node;
+		node = gsk_debug_node_new(container, g_strdup("atl-child"));
+		gsk_render_node_unref(container);
+	}
+	return node;
+}
+
+void wrapper_widget_snapshot_child(GtkWidget *parent, GtkWidget *child, GtkSnapshot *snapshot)
+{
+	if (!current_recording || current_recording->snapshot != snapshot) {
+		gtk_widget_snapshot_child(parent, child, snapshot);
+		return;
+	}
+	WrapperWidget *wrapper = current_recording->wrapper;
+	struct draw_child draw_child = {
+		.parent = parent,
+		.child = g_object_ref(child),
+		.node = snapshot_child_to_node(parent, child),
+	};
+	if (draw_child.node)
+		gtk_snapshot_append_node(snapshot, draw_child.node);
+	if (!wrapper->draw_children) {
+		wrapper->draw_children = g_array_new(FALSE, TRUE, sizeof(struct draw_child));
+		g_array_set_clear_func(wrapper->draw_children, draw_child_clear);
+	}
+	g_array_append_val(wrapper->draw_children, draw_child);
+}
+
+/* replaces the children's nodes in the recording; with new_nodes == NULL it only finds out which are in it */
+static gboolean wrapper_widget_patch_recording(WrapperWidget *wrapper, GskRenderNode **new_nodes)
+{
+	guint n_children = wrapper->draw_children ? wrapper->draw_children->len : 0;
+	if (!n_children || !wrapper->draw_node)
+		return TRUE;
+	struct draw_child *draw_children = (struct draw_child *)wrapper->draw_children->data;
+	struct atl_node_patch patch = {
+		.old_nodes = g_new(GskRenderNode *, n_children),
+		.new_nodes = g_new(GskRenderNode *, n_children),
+		.found = g_new0(guint8, n_children),
+	};
+	guint *position = g_new(guint, n_children);
+	for (guint i = 0; i < n_children; i++) {
+		if (!draw_children[i].node || (new_nodes && !draw_children[i].in_recording))
+			continue;
+		position[patch.n_nodes] = i;
+		patch.old_nodes[patch.n_nodes] = draw_children[i].node;
+		patch.new_nodes[patch.n_nodes] = new_nodes ? new_nodes[i] : draw_children[i].node;
+		patch.n_nodes++;
+	}
+	gboolean ok = TRUE;
+	if (patch.n_nodes) {
+		atl_node_patch_init(&patch);
+		GskRenderNode *node = atl_node_patch_apply(wrapper->draw_node, &patch);
+		atl_node_patch_clear(&patch);
+		for (guint i = 0; i < patch.n_nodes; i++) {
+			/* a widget drawn twice with the same node is found at its first entry only */
+			for (guint j = 0; j < i && !patch.found[i]; j++)
+				patch.found[i] = patch.found[j] && patch.old_nodes[j] == patch.old_nodes[i] && patch.new_nodes[j] == patch.new_nodes[i];
+			if (!new_nodes)
+				draw_children[position[i]].in_recording = patch.found[i];
+			else if (!patch.found[i])
+				ok = FALSE;
+		}
+		if (ok) {
+			gsk_render_node_unref(wrapper->draw_node);
+			wrapper->draw_node = node;
+		} else {
+			gsk_render_node_unref(node);
+		}
+	}
+	g_free(patch.old_nodes);
+	g_free(patch.new_nodes);
+	g_free(patch.found);
+	g_free(position);
+	return ok;
+}
+
+static gboolean wrapper_widget_replay(WrapperWidget *wrapper, GtkSnapshot *snapshot)
+{
+	if (!wrapper->draw_recorded || wrapper->draw_dirty || wrapper->draw_width != wrapper->real_width || wrapper->draw_height != wrapper->real_height || wrapper->draw_scale != gtk_widget_get_scale_factor(GTK_WIDGET(wrapper)))
+		return FALSE;
+	guint n_children = wrapper->draw_children ? wrapper->draw_children->len : 0;
+	struct draw_child *draw_children = n_children ? (struct draw_child *)wrapper->draw_children->data : NULL;
+	GskRenderNode **new_nodes = g_new0(GskRenderNode *, n_children + 1);
+	gboolean ok = TRUE;
+	for (guint i = 0; i < n_children && ok; i++) {
+		struct draw_child *draw_child = &draw_children[i];
+		if (gtk_widget_get_parent(draw_child->child) != draw_child->parent) {
+			ok = FALSE;
+			break;
+		}
+		new_nodes[i] = snapshot_child_to_node(draw_child->parent, draw_child->child);
+		if (!new_nodes[i] != !draw_child->node) {
+			ok = FALSE;
+		} else if (new_nodes[i] && !draw_child->in_recording) {
+			/* not shown by the recording: stays so while it is at the same place */
+			graphene_rect_t old_bounds, new_bounds;
+			gsk_render_node_get_bounds(draw_child->node, &old_bounds);
+			gsk_render_node_get_bounds(new_nodes[i], &new_bounds);
+			ok = graphene_rect_equal(&old_bounds, &new_bounds);
+		}
+	}
+	ok = ok && wrapper_widget_patch_recording(wrapper, new_nodes);
+	for (guint i = 0; i < n_children; i++) {
+		if (ok && new_nodes[i]) {
+			gsk_render_node_unref(draw_children[i].node);
+			draw_children[i].node = new_nodes[i];
+		} else if (new_nodes[i]) {
+			gsk_render_node_unref(new_nodes[i]);
+		}
+	}
+	g_free(new_nodes);
+	if (!ok) {
+		draw_stats_replay_fallbacks++;
+		return FALSE;
+	}
+	if (wrapper->draw_node)
+		gtk_snapshot_append_node(snapshot, wrapper->draw_node);
+	return TRUE;
+}
+
+static void wrapper_widget_record(WrapperWidget *wrapper, GtkSnapshot *snapshot)
+{
+	JNIEnv *env = get_jni_env();
+	wrapper_widget_clear_recording(wrapper);
+	struct recording recording = {
+		.wrapper = wrapper,
+		.snapshot = gtk_snapshot_new(),
+		.outer = current_recording,
+	};
+	current_recording = &recording;
+	/* an invalidate() from inside draw() counts for the next frame */
+	wrapper->draw_dirty = FALSE;
+	_SET_LONG_FIELD(wrapper->canvas, "snapshot", _INTPTR(recording.snapshot));
+	J__View__draw(env, wrapper->jobj, wrapper->canvas);
+	gboolean failed = (*env)->ExceptionCheck(env);
+	if (failed)
+		atl_callback_exception(env);
+	_SET_LONG_FIELD(wrapper->canvas, "snapshot", 0);
+	current_recording = recording.outer;
+	wrapper->draw_node = gtk_snapshot_free_to_node(recording.snapshot);
+	wrapper->draw_width = wrapper->real_width;
+	wrapper->draw_height = wrapper->real_height;
+	wrapper->draw_scale = gtk_widget_get_scale_factor(GTK_WIDGET(wrapper));
+	wrapper->draw_recorded = !failed;
+	wrapper_widget_patch_recording(wrapper, NULL);
+	if (wrapper->draw_node)
+		gtk_snapshot_append_node(snapshot, wrapper->draw_node);
+}
+
+void wrapper_widget_invalidate_recording(WrapperWidget *wrapper)
+{
+	wrapper->draw_dirty = TRUE;
+}
+
 /* this is used to avoid queing layout changes in the middle of snapshotting */
 int snapshot_in_progress = 0;
 static void wrapper_widget_snapshot(GtkWidget *widget, GdkSnapshot *snapshot)
@@ -228,11 +521,38 @@ static void wrapper_widget_snapshot(GtkWidget *widget, GdkSnapshot *snapshot)
 		gtk_snapshot_push_clip(snapshot, &GRAPHENE_RECT_INIT(0, 0, wrapper->real_width, wrapper->real_height));
 	}
 	if (wrapper->have_custom_draw_method) {
-		JNIEnv *env = get_jni_env();
-		_SET_LONG_FIELD(wrapper->canvas, "snapshot", _INTPTR(snapshot));
-		J__View__draw(env, wrapper->jobj, wrapper->canvas);
-		if ((*env)->ExceptionCheck(env))
-			atl_callback_exception(env);
+		static int display_lists = -1;
+		if (display_lists < 0)
+			display_lists = !g_strcmp0(getenv("ATL_VIEW_DISPLAY_LISTS"), "0") ? 0 : 1;
+		if (draw_stats < 0)
+			draw_stats = getenv("ATL_DRAW_STATS") != NULL;
+		struct draw_stat *stat = draw_stats ? draw_stat_get(wrapper) : NULL;
+		/* a view that draws itself from inside its draw() (into a bitmap): that one is not recorded */
+		gboolean record = display_lists;
+		for (struct recording *recording = current_recording; recording; recording = recording->outer)
+			if (recording->wrapper == wrapper)
+				record = FALSE;
+		if (record && wrapper_widget_replay(wrapper, snapshot)) {
+			if (stat)
+				stat->replays++;
+		} else {
+			gint64 start = stat ? g_get_monotonic_time() : 0;
+			if (record) {
+				wrapper_widget_record(wrapper, snapshot);
+			} else {
+				JNIEnv *env = get_jni_env();
+				_SET_LONG_FIELD(wrapper->canvas, "snapshot", _INTPTR(snapshot));
+				J__View__draw(env, wrapper->jobj, wrapper->canvas);
+				if ((*env)->ExceptionCheck(env))
+					atl_callback_exception(env);
+			}
+			if (stat) {
+				/* the table may have been emptied by a print during a nested draw() */
+				stat = draw_stat_get(wrapper);
+				stat->draws++;
+				stat->draw_us += g_get_monotonic_time() - start;
+			}
+		}
 	} else {
 		GtkWidget *widget = &wrapper->parent_instance;
 		GtkWidget *child = gtk_widget_get_first_child(widget);
@@ -246,6 +566,8 @@ static void wrapper_widget_snapshot(GtkWidget *widget, GdkSnapshot *snapshot)
 	}
 
 	snapshot_in_progress--;
+	if (draw_stats > 0 && !snapshot_in_progress)
+		draw_stats_print();
 }
 
 static void wrapper_widget_class_init(WrapperWidgetClass *class)
@@ -281,6 +603,7 @@ void wrapper_widget_set_child(WrapperWidget *parent, GtkWidget *child) // TODO: 
 {
 	gtk_widget_insert_before(child, GTK_WIDGET(parent), NULL);
 	parent->child = child;
+	parent->draw_dirty = TRUE;
 }
 
 static guint queue_queue_redraw(GtkWidget *widget)
@@ -292,6 +615,7 @@ static guint queue_queue_redraw(GtkWidget *widget)
 
 void wrapper_widget_queue_draw(WrapperWidget *wrapper)
 {
+	wrapper->draw_dirty = TRUE;
 	if (wrapper->have_custom_draw_method) {
 		/* schedule the call to gtk_widget_queue_draw for a future event loop pass in case we're currently inside the snapshot */
 		/* GTK+ uses G_PRIORITY_HIGH_IDLE + 10 for resizing operations, and G_PRIORITY_HIGH_IDLE + 20 for redrawing operations. */
@@ -547,6 +871,9 @@ void wrapper_widget_set_layout_params(WrapperWidget *wrapper, int width, int hei
 
 void wrapper_widget_set_background(WrapperWidget *wrapper, GdkPaintable *paintable)
 {
+	/* draw() draws a background widget that may not have been there before */
+	if (!paintable != !wrapper->background)
+		wrapper->draw_dirty = TRUE;
 	if (!paintable) {
 		if (wrapper->background) {
 			gtk_widget_unparent(wrapper->background);

@@ -11,6 +11,9 @@
 
 JNIEXPORT void JNICALL Java_android_view_ViewGroup_native_1addView(JNIEnv *env, jobject this, jlong widget, jlong child, jint index, jobject layout_params)
 {
+	GtkWidget *parent_wrapper = gtk_widget_get_parent(GTK_WIDGET(_PTR(widget)));
+	if (WRAPPER_IS_WIDGET(parent_wrapper))
+		wrapper_widget_invalidate_recording(WRAPPER_WIDGET(parent_wrapper));
 	if (layout_params) {
 		/*
 		GtkWidget *_child = gtk_widget_get_parent(GTK_WIDGET(_PTR(child)));
@@ -60,6 +63,10 @@ JNIEXPORT void JNICALL Java_android_view_ViewGroup_native_1reorderChild(JNIEnv *
 
 JNIEXPORT void JNICALL Java_android_view_ViewGroup_native_1removeView(JNIEnv *env, jobject this, jlong widget, jlong child)
 {
+	/* a parent that draws its children one by one (drawChild) has to draw again without this one */
+	GtkWidget *wrapper = gtk_widget_get_parent(GTK_WIDGET(_PTR(widget)));
+	if (WRAPPER_IS_WIDGET(wrapper))
+		wrapper_widget_invalidate_recording(WRAPPER_WIDGET(wrapper));
 	gtk_widget_unparent(gtk_widget_get_parent(GTK_WIDGET(_PTR(child))));
 }
 
@@ -67,7 +74,7 @@ JNIEXPORT void JNICALL Java_android_view_ViewGroup_native_1drawChildren(JNIEnv *
 {
 	WrapperWidget *wrapper = WRAPPER_WIDGET(gtk_widget_get_parent(GTK_WIDGET(_PTR(widget_ptr))));
 	GdkSnapshot *snapshot = GDK_SNAPSHOT(_PTR(snapshot_ptr));
-	gtk_widget_snapshot_child(&wrapper->parent_instance, wrapper->child, snapshot);
+	wrapper_widget_snapshot_child(&wrapper->parent_instance, wrapper->child, snapshot);
 }
 
 JNIEXPORT void JNICALL Java_android_view_ViewGroup_native_1drawChild(JNIEnv *env, jobject this, jlong widget_ptr, jlong child_ptr, jlong snapshot_ptr)
@@ -76,7 +83,9 @@ JNIEXPORT void JNICALL Java_android_view_ViewGroup_native_1drawChild(JNIEnv *env
 	GtkWidget *child = gtk_widget_get_parent(GTK_WIDGET(_PTR(child_ptr)));
 	GdkSnapshot *snapshot = GDK_SNAPSHOT(_PTR(snapshot_ptr));
 	gtk_widget_queue_draw(child); // FIXME: why didn't compose UI invalidate the child?
-	gtk_widget_snapshot_child(widget, child, snapshot);
+	if (WRAPPER_IS_WIDGET(child))
+		wrapper_widget_invalidate_recording(WRAPPER_WIDGET(child));
+	wrapper_widget_snapshot_child(widget, child, snapshot);
 }
 
 JNIEXPORT void JNICALL Java_android_view_ViewGroup_native_1offsetRect(JNIEnv *env, jobject this, jlong from_widget_ptr, jlong to_widget_ptr, jobject rect)
