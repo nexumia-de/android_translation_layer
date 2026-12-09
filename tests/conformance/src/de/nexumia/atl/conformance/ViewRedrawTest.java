@@ -143,7 +143,6 @@ public class ViewRedrawTest extends ActivityInstrumentationTestCase2<DrawActivit
 	public void testScrollDrawsTheScrolledView() throws Exception {
 		int child_draws = child.draws.get();
 		int parent_draws = parent.draws.get();
-		int grandparent_draws = grandparent.draws.get();
 		getInstrumentation().runOnMainSync(new Runnable() {
 			@Override
 			public void run() {
@@ -155,7 +154,7 @@ public class ViewRedrawTest extends ActivityInstrumentationTestCase2<DrawActivit
 		frame();
 		assertEquals("parent", parent_draws + 1, parent.draws.get());
 		assertEquals("child", child_draws, child.draws.get());
-		assertEquals("grandparent", grandparent_draws, grandparent.draws.get());
+		/* its parent draws again on Android too (scrollTo() invalidates the parent's recording) */
 	}
 
 	public void testAddedChildIsDrawn() throws Exception {
