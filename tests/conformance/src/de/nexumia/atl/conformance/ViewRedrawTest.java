@@ -95,7 +95,21 @@ public class ViewRedrawTest extends ActivityInstrumentationTestCase2<DrawActivit
 		}
 	}
 
-	public void testInvalidateChild() throws Exception {
+	/* ATL closes the app with its last activity, which would end the test run before its report */
+	@Override
+	protected void tearDown() throws Exception {
+	}
+
+	/* one test, so that one activity is started: see tearDown() */
+	public void testRedraws() throws Exception {
+		invalidateChild();
+		invalidateParent();
+		alphaAndTranslationDoNotDraw();
+		addedChildIsDrawn();
+		scrollDrawsTheScrolledView();
+	}
+
+	private void invalidateChild() throws Exception {
 		int child_draws = child.draws.get();
 		int sibling_draws = sibling.draws.get();
 		int parent_draws = parent.draws.get();
@@ -112,7 +126,7 @@ public class ViewRedrawTest extends ActivityInstrumentationTestCase2<DrawActivit
 		waitForDraw(child, child_draws);
 	}
 
-	public void testInvalidateParent() throws Exception {
+	private void invalidateParent() throws Exception {
 		int child_draws = child.draws.get();
 		int parent_draws = parent.draws.get();
 		int grandparent_draws = grandparent.draws.get();
@@ -125,7 +139,7 @@ public class ViewRedrawTest extends ActivityInstrumentationTestCase2<DrawActivit
 		assertEquals("grandparent", grandparent_draws, grandparent.draws.get());
 	}
 
-	public void testAlphaAndTranslationDoNotDraw() throws Exception {
+	private void alphaAndTranslationDoNotDraw() throws Exception {
 		int child_draws = child.draws.get();
 		int parent_draws = parent.draws.get();
 		getInstrumentation().runOnMainSync(new Runnable() {
@@ -140,7 +154,7 @@ public class ViewRedrawTest extends ActivityInstrumentationTestCase2<DrawActivit
 		assertEquals("parent", parent_draws, parent.draws.get());
 	}
 
-	public void testScrollDrawsTheScrolledView() throws Exception {
+	private void scrollDrawsTheScrolledView() throws Exception {
 		int child_draws = child.draws.get();
 		int parent_draws = parent.draws.get();
 		getInstrumentation().runOnMainSync(new Runnable() {
@@ -157,7 +171,7 @@ public class ViewRedrawTest extends ActivityInstrumentationTestCase2<DrawActivit
 		/* its parent draws again on Android too (scrollTo() invalidates the parent's recording) */
 	}
 
-	public void testAddedChildIsDrawn() throws Exception {
+	private void addedChildIsDrawn() throws Exception {
 		final CountingView[] added = new CountingView[1];
 		getInstrumentation().runOnMainSync(new Runnable() {
 			@Override
