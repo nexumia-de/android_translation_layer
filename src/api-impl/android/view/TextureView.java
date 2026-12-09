@@ -15,6 +15,8 @@ public class TextureView extends View {
 
 	private SurfaceTextureListener surfaceTextureListener;
 	private SurfaceTexture surfaceTexture;
+	/* Android: "The content is assumed to be opaque by default" */
+	private boolean opaque = true;
 
 	public TextureView(Context context) {
 		super(context);
@@ -41,6 +43,8 @@ public class TextureView extends View {
 
 	@Override
 	protected native long native_constructor(Context context, AttributeSet attrs);
+	private static native void native_setOpaque(long widget, boolean opaque);
+	private static native boolean native_getPixels(long widget, int[] pixels, int width, int height);
 
 	/* the widget got a size */
 	@Export
@@ -93,11 +97,18 @@ public class TextureView extends View {
 		return surfaceTexture != null;
 	}
 
-	/* the texture is always blended with its alpha channel */
-	public void setOpaque(boolean opaque) {}
+	/* an opaque TextureView ignores the alpha of its content (and is shown without blending) */
+	public void setOpaque(boolean opaque) {
+		if (opaque == this.opaque)
+			return;
+		this.opaque = opaque;
+		native_setOpaque(widget, opaque);
+		invalidate();
+	}
 
+	@Override
 	public boolean isOpaque() {
-		return false;
+		return opaque;
 	}
 
 	public void setTransform(Matrix transform) {}
@@ -106,14 +117,24 @@ public class TextureView extends View {
 		return getBitmap(getWidth(), getHeight());
 	}
 
-	/* reading the texture back is not implemented: an empty bitmap */
+	/* the frame shown, scaled to width x height; an empty bitmap before the first frame */
 	public Bitmap getBitmap(int width, int height) {
 		if (!isAvailable() || width <= 0 || height <= 0)
 			return null;
-		return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+		int[] pixels = new int[width * height];
+		if (!native_getPixels(widget, pixels, width, height))
+			return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+		return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888);
 	}
 
 	public Bitmap getBitmap(Bitmap bitmap) {
+		if (bitmap == null || !isAvailable())
+			return bitmap;
+		int width = bitmap.getWidth();
+		int height = bitmap.getHeight();
+		int[] pixels = new int[width * height];
+		if (native_getPixels(widget, pixels, width, height))
+			bitmap.setPixels(pixels, 0, width, 0, 0, width, height);
 		return bitmap;
 	}
 }

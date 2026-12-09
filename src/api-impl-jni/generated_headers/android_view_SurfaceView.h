@@ -273,6 +273,22 @@ JNIEXPORT jlong JNICALL Java_android_view_SurfaceView_native_1createSnapshot
 JNIEXPORT void JNICALL Java_android_view_SurfaceView_native_1postSnapshot
   (JNIEnv *, jobject, jlong, jlong);
 
+/*
+ * Class:     android_view_SurfaceView
+ * Method:    native_setTranslucent
+ * Signature: (JZ)V
+ */
+JNIEXPORT void JNICALL Java_android_view_SurfaceView_native_1setTranslucent
+  (JNIEnv *, jclass, jlong, jboolean);
+
+/*
+ * Class:     android_view_SurfaceView
+ * Method:    native_setZOrderOnTop
+ * Signature: (JZ)V
+ */
+JNIEXPORT void JNICALL Java_android_view_SurfaceView_native_1setZOrderOnTop
+  (JNIEnv *, jclass, jlong, jboolean);
+
 #ifdef __cplusplus
 }
 #endif

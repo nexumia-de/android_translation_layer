@@ -1,5 +1,7 @@
 package android.view;
 
+import android.graphics.PixelFormat;
+
 import android.atl.GskCanvas;
 import android.atl.annotation.Export;
 import android.content.Context;
@@ -82,6 +84,8 @@ public class SurfaceView extends View {
 
 	protected native long native_createSnapshot();
 	protected native void native_postSnapshot(long surfaceView, long snapshot);
+	private static native void native_setTranslucent(long widget, boolean translucent);
+	private static native void native_setZOrderOnTop(long widget, boolean onTop);
 
 	public SurfaceHolder getHolder() {
 		return mSurfaceHolder;
@@ -131,18 +135,10 @@ public class SurfaceView extends View {
 					}*/
 		}
 
+		/* the surface is opaque (Android's default, PixelFormat.OPAQUE) unless the format has alpha */
 		@Override
 		public void setFormat(int format) {
-			/*
-					// for backward compatibility reason, OPAQUE always
-					// means 565 for SurfaceView
-					if (format == PixelFormat.OPAQUE)
-					format = PixelFormat.RGB_565;
-
-					mRequestedFormat = format;
-					if (mWindow != null) {
-					updateWindow(false, false);
-					}*/
+			native_setTranslucent(widget, PixelFormat.formatHasAlpha(format));
 		}
 
 		/**
@@ -261,11 +257,14 @@ public class SurfaceView extends View {
 		}
 	};
 
+	/* a translucent surface on top blends with the window instead of showing black where it is
+	 * transparent; that it also covers the views drawn after it is not implemented */
 	public void setZOrderOnTop(boolean onTop) {
-		/* TODO */
+		native_setZOrderOnTop(widget, onTop);
 	}
 
+	/* above the window's surface, still below a surface set with setZOrderOnTop(): the same here */
 	public void setZOrderMediaOverlay(boolean mediaOverlay) {
-		/* TODO */
+		native_setZOrderOnTop(widget, mediaOverlay);
 	}
 }

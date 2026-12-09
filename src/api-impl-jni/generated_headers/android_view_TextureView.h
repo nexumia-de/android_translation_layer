@@ -257,6 +257,22 @@ extern "C" {
 JNIEXPORT jlong JNICALL Java_android_view_TextureView_native_1constructor
   (JNIEnv *, jobject, jobject, jobject);
 
+/*
+ * Class:     android_view_TextureView
+ * Method:    native_setOpaque
+ * Signature: (JZ)V
+ */
+JNIEXPORT void JNICALL Java_android_view_TextureView_native_1setOpaque
+  (JNIEnv *, jclass, jlong, jboolean);
+
+/*
+ * Class:     android_view_TextureView
+ * Method:    native_getPixels
+ * Signature: (J[III)Z
+ */
+JNIEXPORT jboolean JNICALL Java_android_view_TextureView_native_1getPixels
+  (JNIEnv *, jclass, jlong, jintArray, jint, jint);
+
 #ifdef __cplusplus
 }
 #endif
