@@ -18,14 +18,12 @@ JNIEXPORT jlong JNICALL Java_android_graphics_Path_native_1create_1builder(JNIEn
 }
 
 /*
- * GTK's renderer caches the rasterized fill and stroke of a path by the GskPath's
- * address (for 15 to 60 seconds, in 4 MB atlases). Apps build their paths anew for
- * every frame (Compose resets one Path object and adds the same round rect again), so
- * each frame got new GskPaths: every shape was rasterized again on the main thread and
- * the cache grew by a few hundred entries per second while anything was animated
- * (Duolingo's welcome screen: 18000 fills, 207 atlases, 1 to 2 GB of GPU memory).
- * So paths with the same content share one GskPath. The table keeps the paths of the
- * last two generations of INTERNED_PATHS_MAX distinct paths.
+ * Apps build their paths anew for every frame (Compose resets one Path object and
+ * adds the same round rect again). GTK's renderer caches the rasterized fill and
+ * stroke of a path by the GskPath's address, and GskCanvas decides by it whether a
+ * path was drawn before (see append_path_uncached there). So paths with the same
+ * content share one GskPath. The table keeps the paths of the last two generations
+ * of INTERNED_PATHS_MAX distinct paths.
  */
 #define INTERNED_PATHS_MAX 1024
 static GMutex interned_paths_mutex;
