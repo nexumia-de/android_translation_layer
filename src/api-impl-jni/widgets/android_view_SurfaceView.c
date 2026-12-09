@@ -36,6 +36,7 @@ static void surface_view_widget_size_allocate(GtkWidget *widget, int width, int 
 static void surface_view_widget_snapshot(GtkWidget *widget, GdkSnapshot *snapshot)
 {
 	SurfaceViewWidget *surface_view_widget = SURFACE_VIEW_WIDGET(widget);
+	surface_view_widget->frames_not_shown = 0;
 #if (GTK_MAJOR_VERSION >= 4 && GTK_MINOR_VERSION >= 22)
 	if (getenv("ATL_DIRECT_EGL")) {
 		graphene_rect_t bounds = GRAPHENE_RECT_INIT(0, 0, gtk_widget_get_width(widget), gtk_widget_get_height(widget));
@@ -276,14 +277,38 @@ static void texture_view_on_resize(GtkWidget *self, gint width, gint height, str
 	g_idle_add_full(G_PRIORITY_HIGH_IDLE + 20, G_SOURCE_FUNC(texture_view_on_resize_delayed), d, NULL);
 }
 
-/* a new frame: Compose draws the widget into its own layer, which only a Java invalidation redraws */
+/*
+ * A new frame. Android's TextureView invalidates itself for each one, and Compose then
+ * records the layer around the view again (AndroidViewHolder.onDescendantInvalidated).
+ * Recording is cheap on Android; here it draws the whole content of the Compose view
+ * again in every frame of an animation.
+ *
+ * With ATL_TEXTURE_FRAMES=direct the frame is only queued in GTK: the wrappers above
+ * replace the widget's node in their recordings (WrapperWidget.c) and no Java code
+ * runs. That does not reach a widget drawn into a Compose layer (a RenderNode keeps its
+ * own node until Compose records it again): when three frames in a row were not
+ * snapshotted, the view goes back to invalidate() for every frame until it is unmapped.
+ */
 static void texture_view_on_texture(SurfaceViewWidget *surface_view_widget, gpointer data)
 {
 	struct jni_callback_data *d = data;
 	JNIEnv *env;
 	(*d->jvm)->GetEnv(d->jvm, (void **)&env, JNI_VERSION_1_6);
 
-	J__TextureView__frameUpdated(env, d->this);
+	static int direct = -1;
+	if (direct < 0)
+		direct = !g_strcmp0(getenv("ATL_TEXTURE_FRAMES"), "direct");
+	gboolean invalidate = TRUE;
+	if (direct) {
+		if (!gtk_widget_get_mapped(GTK_WIDGET(surface_view_widget))) {
+			surface_view_widget->needs_invalidate = FALSE;
+			surface_view_widget->frames_not_shown = 0;
+		} else if (!surface_view_widget->needs_invalidate && ++surface_view_widget->frames_not_shown > 3) {
+			surface_view_widget->needs_invalidate = TRUE;
+		}
+		invalidate = surface_view_widget->needs_invalidate;
+	}
+	J__TextureView__frameUpdated(env, d->this, invalidate);
 	if ((*env)->ExceptionCheck(env)) {
 		(*env)->ExceptionDescribe(env);
 		(*env)->ExceptionClear(env);
