@@ -2,6 +2,7 @@
 #include <gdk/x11/gdkx.h>
 #include <gtk/gtk.h>
 
+#include <glib-unix.h>
 #include <unistd.h>
 
 #include <wayland-egl.h>
@@ -235,7 +236,9 @@ struct atl_surface_buffer {
 		EGLint strides[MAX_PLANES];
 		EGLint offsets[MAX_PLANES];
 	} dmabuf;
-	/* signalled when the GPU has finished the frame the app swapped (app's thread creates, main thread waits) */
+	/* signalled when the GPU has finished the frame the app swapped (app's thread creates, main thread
+	 * waits): a sync file the main loop polls, or without EGL_ANDROID_native_fence_sync an EGL fence */
+	int rendered_fd;
 	EGLSync rendered;
 	/* main thread only */
 	GdkTexture *texture;
@@ -389,6 +392,7 @@ EGLSurface bionic_eglCreateWindowSurface(EGLDisplay display, EGLConfig config, s
 		for (int i = 0; i < NUM_BUFFERS + 1; i++) {
 			for (int j = 0; j < MAX_PLANES; j++)
 				atl_surface->buffers[i].dmabuf.fds[j] = -1;
+			atl_surface->buffers[i].rendered_fd = -1;
 		}
 		surface = atl_surface;
 	}
@@ -806,6 +810,16 @@ static void redraw_later(SurfaceViewWidget *surface_view_widget)
 	}
 }
 
+static gboolean queue_texture(gpointer data);
+
+static gboolean frame_rendered(int fd, GIOCondition condition, gpointer data)
+{
+	struct atl_surface_buffer *buffer = data;
+	close(fd);
+	buffer->rendered_fd = -1;
+	return queue_texture(buffer);
+}
+
 static gboolean queue_texture(gpointer data)
 {
 	struct atl_surface_buffer *buffer = data;
@@ -813,10 +827,16 @@ static gboolean queue_texture(gpointer data)
 	/*
 	 * The app flushed its commands, they need not have run. GTK waits for the producer
 	 * of a dmabuf only the first time it imports it, and the texture of a buffer is
-	 * imported once (buffer_texture), so wait here. The GPU is usually done by the time
-	 * the main loop gets here; the timeout only keeps a hung GPU from stopping the UI.
+	 * imported once (buffer_texture), so the frame is shown when the GPU is done with
+	 * it: the main loop polls the frame's sync file meanwhile. Waiting on the main
+	 * thread instead blocked it for a fifth of the time on Duolingo's home screen.
 	 */
+	if (buffer->rendered_fd >= 0) {
+		g_unix_fd_add_full(G_PRIORITY_HIGH_IDLE + 20, buffer->rendered_fd, G_IO_IN, frame_rendered, buffer, NULL);
+		return G_SOURCE_REMOVE;
+	}
 	if (buffer->rendered) {
+		/* without sync files: the timeout only keeps a hung GPU from stopping the UI */
 		eglClientWaitSync(atl_surface->egl_display, buffer->rendered, 0, 100000000); // 100ms
 		eglDestroySync(atl_surface->egl_display, buffer->rendered);
 		buffer->rendered = NULL;
@@ -852,6 +872,30 @@ static gboolean queue_texture(gpointer data)
 	return G_SOURCE_REMOVE;
 }
 
+/* app's thread: a fence after the frame's commands, then flush, so the commands run */
+static void buffer_fence(struct atl_surface_buffer *buffer, EGLDisplay display)
+{
+	static PFNEGLDUPNATIVEFENCEFDANDROIDPROC dup_native_fence_fd = NULL;
+	static int native_fences = -1;
+	if (native_fences < 0) {
+		const char *extensions = eglQueryString(display, EGL_EXTENSIONS);
+		dup_native_fence_fd = (PFNEGLDUPNATIVEFENCEFDANDROIDPROC)eglGetProcAddress("eglDupNativeFenceFDANDROID");
+		native_fences = extensions && strstr(extensions, "EGL_ANDROID_native_fence_sync") && dup_native_fence_fd;
+	}
+	if (native_fences) {
+		EGLSync sync = eglCreateSync(display, EGL_SYNC_NATIVE_FENCE_ANDROID, NULL);
+		/* the sync file exists once the commands are flushed */
+		glFlush();
+		if (sync != EGL_NO_SYNC) {
+			buffer->rendered_fd = dup_native_fence_fd(display, sync);
+			eglDestroySync(display, sync);
+		}
+	} else {
+		buffer->rendered = eglCreateSync(display, EGL_SYNC_FENCE, NULL);
+		glFlush();
+	}
+}
+
 EGLBoolean bionic_eglSwapBuffers(EGLDisplay display, EGLSurface surface)
 {
 	if (getenv("ATL_DIRECT_EGL"))
@@ -877,8 +921,9 @@ EGLBoolean bionic_eglSwapBuffers(EGLDisplay display, EGLSurface surface)
 	gboolean blocks = atl_surface->blocks;
 
 	if (atl_surface->back_buffer && atl_surface->back_buffer != &atl_surface->buffers[NUM_BUFFERS])
-		atl_surface->back_buffer->rendered = eglCreateSync(display, EGL_SYNC_FENCE, NULL);
-	glFlush();
+		buffer_fence(atl_surface->back_buffer, display); // flushes
+	else
+		glFlush();
 	if (atl_surface->back_buffer == &atl_surface->buffers[NUM_BUFFERS]) {
 		/* a dropped frame: continue with a buffer GTK gave back meanwhile, if any */
 		acquire_back_buffer(atl_surface, native_window, 0);
