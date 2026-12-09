@@ -46,7 +46,7 @@ public class PropertyValuesHolder {
 		PropertyValuesHolder propertyValuesHolder = new PropertyValuesHolder();
 		propertyValuesHolder.values_keyframe = values;
 		propertyValuesHolder.property_name = propertyName;
-		propertyValuesHolder.value = values[0];
+		propertyValuesHolder.value = values[0].getValue();
 		return propertyValuesHolder;
 	}
 
@@ -83,24 +83,30 @@ public class PropertyValuesHolder {
 		propertyValuesHolder.values_keyframe = values;
 		propertyValuesHolder.property_name = property.getName();
 		propertyValuesHolder.property = property;
-		propertyValuesHolder.value = values[0];
+		propertyValuesHolder.value = values[0].getValue();
 		return propertyValuesHolder;
 	}
 
 	public void setIntValues(int... values) {
 		values_int = values;
+		values_keyframe = null;
 	}
 
 	public void setFloatValues(float... values) {
 		values_float = values;
+		values_keyframe = null;
 	}
 
 	public void setObjectValues(Object... values) {
 		values_object = values;
+		values_keyframe = null;
 	}
 
 	public void setKeyframes(Keyframe... values) {
 		values_keyframe = values;
+		values_float = null;
+		values_int = null;
+		values_object = null;
 	}
 
 	public String getProperty_name() {
@@ -128,6 +134,10 @@ public class PropertyValuesHolder {
 	}
 
 	public void calculateValue(float fraction) {
+		if (values_keyframe != null && values_keyframe.length > 0) {
+			value = keyframeValue(fraction);
+			return;
+		}
 		if (fraction < 0f)
 			fraction = 0f;
 		if (fraction > 1f)
@@ -151,6 +161,77 @@ public class PropertyValuesHolder {
 		}
 	}
 
+	/* Like Android's KeyframeSet.getValue(): the interval around the fraction
+	 * (the first or last one outside 0..1), the next keyframe's interpolator
+	 * on the fraction within the interval, then the evaluator or a linear
+	 * mix of int and float values. */
+	private Object keyframeValue(float fraction) {
+		Keyframe[] kfs = values_keyframe;
+		int n = kfs.length;
+		if (n == 1)
+			return kfs[0].getValue();
+		int next = n - 1;
+		if (fraction <= 0f) {
+			next = 1;
+		} else if (fraction < 1f) {
+			for (int i = 1; i < n; i++) {
+				if (fraction < kfs[i].getFraction()) {
+					next = i;
+					break;
+				}
+			}
+		}
+		Keyframe prevKf = kfs[next - 1];
+		Keyframe nextKf = kfs[next];
+		float span = nextKf.getFraction() - prevKf.getFraction();
+		float t = span != 0f ? (fraction - prevKf.getFraction()) / span : 1f;
+		TimeInterpolator interpolator = nextKf.getInterpolator();
+		if (interpolator != null)
+			t = interpolator.getInterpolation(t);
+		Object a = prevKf.getValue();
+		Object b = nextKf.getValue();
+		if (a == null || b == null)
+			return b != null ? b : a;
+		if (evaluator != null)
+			return evaluator.evaluate(t, a, b);
+		if (a instanceof Integer && b instanceof Integer) {
+			int ia = (Integer)a;
+			return (int)(ia + t * ((Integer)b - ia));
+		}
+		if (a instanceof Number && b instanceof Number) {
+			float fa = ((Number)a).floatValue();
+			return fa + t * (((Number)b).floatValue() - fa);
+		}
+		return t < 1f ? a : b;
+	}
+
+	/* Keyframes created without a value take the target's current value. */
+	private void fillKeyframes(Object current) {
+		for (Keyframe kf : values_keyframe) {
+			if (!kf.hasValue())
+				kf.setValue(current);
+		}
+	}
+
+	private boolean keyframesNeedValue() {
+		for (Keyframe kf : values_keyframe) {
+			if (!kf.hasValue())
+				return true;
+		}
+		return false;
+	}
+
+	private Class<?> keyframeClass() {
+		for (Keyframe kf : values_keyframe) {
+			Class<?> type = kf.getType();
+			if (type != Object.class)
+				return type;
+			if (kf.hasValue())
+				return kf.getValue().getClass();
+		}
+		return Object.class;
+	}
+
 	public PropertyValuesHolder clone() {
 		PropertyValuesHolder propertyValuesHolder = new PropertyValuesHolder();
 		propertyValuesHolder.property = property;
@@ -160,7 +241,12 @@ public class PropertyValuesHolder {
 		propertyValuesHolder.values_float = values_float;
 		propertyValuesHolder.values_int = values_int;
 		propertyValuesHolder.values_object = values_object;
-		propertyValuesHolder.values_keyframe = values_keyframe;
+		if (values_keyframe != null) {
+			propertyValuesHolder.values_keyframe = new Keyframe[values_keyframe.length];
+			for (int i = 0; i < values_keyframe.length; i++)
+				propertyValuesHolder.values_keyframe[i] = values_keyframe[i].clone();
+		}
+		propertyValuesHolder.evaluator = evaluator;
 		return propertyValuesHolder;
 	}
 
@@ -173,12 +259,16 @@ public class PropertyValuesHolder {
 				values_float = new float[] {(Float)property.get(target), values_float[0]};
 			} else if (values_object != null && values_object.length == 1) {
 				values_object = new Object[] {property.get(target), values_object[0]};
+			} else if (values_keyframe != null && keyframesNeedValue()) {
+				fillKeyframes(property.get(target));
 			}
 			return;
 		}
 		try {
 			Class<?> clazz;
-			if (values_float != null) {
+			if (values_keyframe != null) {
+				clazz = keyframeClass();
+			} else if (values_float != null) {
 				clazz = float.class;
 			} else if (values_int != null) {
 				clazz = int.class;
@@ -193,6 +283,8 @@ public class PropertyValuesHolder {
 				values_float = new float[] {(Float)getter.invoke(target), values_float[0]};
 			} else if (values_object != null && values_object.length == 1) {
 				values_object = new Object[] {getter.invoke(target), values_object[0]};
+			} else if (values_keyframe != null && keyframesNeedValue()) {
+				fillKeyframes(getter.invoke(target));
 			}
 		} catch (ReflectiveOperationException e) {
 			Log.e("PropertyValuesHolder", "failed to setup setter and getter", e);
