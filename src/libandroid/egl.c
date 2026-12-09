@@ -2,6 +2,8 @@
 #include <gdk/x11/gdkx.h>
 #include <gtk/gtk.h>
 
+#include <unistd.h>
+
 #include <wayland-egl.h>
 
 #include <EGL/egl.h>
@@ -198,79 +200,124 @@ EGLSurface bionic_eglCreatePbufferSurface(EGLDisplay display, EGLConfig config, 
 
 /* a TextureView has one more buffer than a SurfaceView, see bionic_eglSwapBuffers */
 #define NUM_BUFFERS 4
+#define MAX_PLANES 4
+
+/* DRM fourcc codes (drm_fourcc.h) of the formats a GL_RGBA buffer is exported as, and their opaque forms */
+#define ATL_FOURCC(a, b, c, d) ((uint32_t)(a) | ((uint32_t)(b) << 8) | ((uint32_t)(c) << 16) | ((uint32_t)(d) << 24))
+#define ATL_FORMAT_ABGR8888 ATL_FOURCC('A', 'B', '2', '4')
+#define ATL_FORMAT_XBGR8888 ATL_FOURCC('X', 'B', '2', '4')
+#define ATL_FORMAT_ARGB8888 ATL_FOURCC('A', 'R', '2', '4')
+#define ATL_FORMAT_XRGB8888 ATL_FOURCC('X', 'R', '2', '4')
+
+/*
+ * A buffer is a GL texture the app renders into through a framebuffer. It is
+ * exported once per allocation as a dmabuf and shown through one GdkTexture
+ * that lives as long as the allocation (see buffer_texture). GTK keeps its
+ * GPU image of a texture per texture object, so a new object per frame meant
+ * a new import per frame and a cache entry to collect, and a GdkTexture that
+ * is not a dmabuf or GL texture cannot be handed to the compositor.
+ */
+struct atl_surface_buffer {
+	struct _ATLSurface *surface;
+	EGLImage egl_image;
+	uint32_t gl_texture;
+	uint32_t gl_framebuffer;
+	int width;
+	int height;
+	/* counts the allocations of this buffer; a texture made for an older one is dropped */
+	guint allocation;
+	/* the dmabuf of the current allocation, exported on the app's thread; n_planes 0: not exportable */
+	struct {
+		uint32_t fourcc;
+		uint64_t modifier;
+		int n_planes;
+		int fds[MAX_PLANES];
+		EGLint strides[MAX_PLANES];
+		EGLint offsets[MAX_PLANES];
+	} dmabuf;
+	/* signalled when the GPU has finished the frame the app swapped (app's thread creates, main thread waits) */
+	EGLSync rendered;
+	/* main thread only */
+	GdkTexture *texture;
+	guint texture_allocation;
+	gboolean texture_opaque;
+	gboolean in_gtk;
+};
 
 struct _ATLSurface {
 	GObject parent;
 	SurfaceViewWidget *surface_view_widget;
+	EGLDisplay egl_display;
 	int32_t framebuffer_format;
 	int32_t renderbuffer_format;
 	unsigned int renderbuffer_attachment;
 	uint32_t renderbuffer;
 	int renderbuffer_width;
 	int renderbuffer_height;
-	struct atl_surface_buffer {
-		struct _ATLSurface *surface;
-		EGLImage egl_image;
-		GdkGLTextureBuilder *texture_builder;
-		uint32_t gl_texture;
-		uint32_t gl_framebuffer;
-		int width;
-		int height;
-	} buffers[NUM_BUFFERS + 1]; // the last one is never shown, see acquire_back_buffer
+	struct atl_surface_buffer buffers[NUM_BUFFERS + 1]; // the last one is never shown, see acquire_back_buffer
 	struct atl_surface_buffer *back_buffer;
 	struct atl_surface_buffer *front_buffer;
 	GAsyncQueue *vsync;
 	GAsyncQueue *unused_buffers;
 	gboolean destroyed;
 	gboolean blocks;
+	/* GTK could not make a texture of an exported buffer: use GL textures (main thread) */
+	gboolean no_dmabuf;
 };
 G_DECLARE_FINAL_TYPE(ATLSurface, atl_surface, ATL, SURFACE, GObject);
 G_DEFINE_TYPE(ATLSurface, atl_surface, G_TYPE_OBJECT)
 
 /*
- * The textures GTK draws are created and deleted in this one context, on the
- * main thread. GDK's contexts share their objects, so the renderer sees them.
+ * Without a dmabuf (buffer_gl_texture), the textures GTK draws are created and
+ * deleted in this one context, on the main thread. GDK's contexts share their
+ * objects, so the renderer sees them.
  */
 static GdkGLContext *import_context(GtkWidget *widget)
 {
 	static GdkGLContext *context = NULL;
-	if (!context)
+	if (!context && widget)
 		context = gdk_display_create_gl_context(gtk_widget_get_display(widget), NULL);
 	return context;
 }
 
+static void buffer_texture_toggled(gpointer data, GObject *texture, gboolean is_last_ref);
+
 struct atl_surface_gtk_side {
 	SurfaceViewWidget *surface_view_widget;
-	GdkGLTextureBuilder *texture_builders[NUM_BUFFERS];
+	GdkTexture *textures[NUM_BUFFERS];
+	gpointer buffers[NUM_BUFFERS]; /* the data of the toggle references; not used otherwise */
 };
 
-/* from the main loop: not while GTK renders, and not on the app's thread, whose context must stay current */
+/*
+ * From the main loop: dispose can run on the app's thread (eglDestroySurface), and the
+ * textures' GPU images belong to GTK's renderer on the main thread.
+ */
 static gboolean atl_surface_free_gtk_side(gpointer data)
 {
 	struct atl_surface_gtk_side *gtk_side = data;
-	GdkGLContext *context = import_context(GTK_WIDGET(gtk_side->surface_view_widget));
-	gdk_gl_context_make_current(context);
 	for (int i = 0; i < NUM_BUFFERS; i++) {
-		if (gtk_side->texture_builders[i]) {
-			GLuint texture_id = gdk_gl_texture_builder_get_id(gtk_side->texture_builders[i]);
-			glDeleteTextures(1, &texture_id);
-			g_object_unref(gtk_side->texture_builders[i]);
-		}
+		if (gtk_side->textures[i])
+			g_object_remove_toggle_ref(G_OBJECT(gtk_side->textures[i]), buffer_texture_toggled, gtk_side->buffers[i]);
 	}
-	gdk_gl_context_clear_current();
 	g_object_unref(gtk_side->surface_view_widget);
 	g_free(gtk_side);
 	return G_SOURCE_REMOVE;
 }
 
+/*
+ * Every buffer GTK holds keeps a reference to its surface, so this runs when GTK holds
+ * none of them: the textures have no other reference than this surface's.
+ */
 static void atl_surface_dispose(GObject *object)
 {
 	ATLSurface *atl_surface = ATL_SURFACE(object);
 	if (atl_surface->surface_view_widget) {
 		struct atl_surface_gtk_side *gtk_side = g_new0(struct atl_surface_gtk_side, 1);
 		gtk_side->surface_view_widget = g_steal_pointer(&atl_surface->surface_view_widget);
-		for (int i = 0; i < NUM_BUFFERS; i++)
-			gtk_side->texture_builders[i] = g_steal_pointer(&atl_surface->buffers[i].texture_builder);
+		for (int i = 0; i < NUM_BUFFERS; i++) {
+			gtk_side->textures[i] = g_steal_pointer(&atl_surface->buffers[i].texture);
+			gtk_side->buffers[i] = &atl_surface->buffers[i];
+		}
 		g_idle_add(atl_surface_free_gtk_side, gtk_side);
 	}
 	g_clear_pointer(&atl_surface->unused_buffers, g_async_queue_unref);
@@ -338,6 +385,11 @@ EGLSurface bionic_eglCreateWindowSurface(EGLDisplay display, EGLConfig config, s
 			atl_surface->renderbuffer_attachment = GL_STENCIL_ATTACHMENT;
 		}
 		atl_surface->blocks = !atl_surface->surface_view_widget->texture_callback;
+		atl_surface->egl_display = display;
+		for (int i = 0; i < NUM_BUFFERS + 1; i++) {
+			for (int j = 0; j < MAX_PLANES; j++)
+				atl_surface->buffers[i].dmabuf.fds[j] = -1;
+		}
 		surface = atl_surface;
 	}
 
@@ -372,6 +424,16 @@ static void forget_context(EGLContext context)
 		g_hash_table_remove(read_surface_hashtable, context);
 }
 
+static void buffer_close_dmabuf(struct atl_surface_buffer *buffer)
+{
+	for (int i = 0; i < MAX_PLANES; i++) {
+		if (buffer->dmabuf.fds[i] >= 0)
+			close(buffer->dmabuf.fds[i]);
+		buffer->dmabuf.fds[i] = -1;
+	}
+	buffer->dmabuf.n_planes = 0;
+}
+
 EGLBoolean bionic_eglDestroySurface(EGLDisplay display, EGLSurface surface)
 {
 	struct ANativeWindow *native_window = native_window_of_surface(surface);
@@ -386,6 +448,8 @@ EGLBoolean bionic_eglDestroySurface(EGLDisplay display, EGLSurface surface)
 		ATLSurface *atl_surface = surface;
 		atl_surface->destroyed = TRUE;
 		for (int i = 0; i < NUM_BUFFERS + 1; i++) {
+			/* a texture GTK still shows keeps the memory through its own copies of the dmabuf's fds */
+			buffer_close_dmabuf(&atl_surface->buffers[i]);
 			if (atl_surface->buffers[i].egl_image)
 				eglDestroyImage(display, atl_surface->buffers[i].egl_image);
 			atl_surface->buffers[i].egl_image = 0;
@@ -410,6 +474,50 @@ EGLBoolean bionic_eglDestroySurface(EGLDisplay display, EGLSurface surface)
 
 
 /*
+ * Exports the buffer's EGLImage as a dmabuf (EGL_MESA_image_dma_buf_export), on the
+ * app's thread, where the image's display is. Without the extension, or if the
+ * export fails, n_planes stays 0 and the main thread imports the EGLImage into a
+ * GL texture instead.
+ */
+static void buffer_export_dmabuf(struct atl_surface_buffer *buffer)
+{
+	static PFNEGLEXPORTDMABUFIMAGEQUERYMESAPROC export_query = NULL;
+	static PFNEGLEXPORTDMABUFIMAGEMESAPROC export = NULL;
+	static gboolean looked_up = FALSE;
+	if (!looked_up) {
+		export_query = (PFNEGLEXPORTDMABUFIMAGEQUERYMESAPROC)eglGetProcAddress("eglExportDMABUFImageQueryMESA");
+		export = (PFNEGLEXPORTDMABUFIMAGEMESAPROC)eglGetProcAddress("eglExportDMABUFImageMESA");
+		looked_up = TRUE;
+	}
+	if (!export_query || !export || !buffer->egl_image)
+		return;
+	EGLDisplay display = eglGetCurrentDisplay();
+	int fourcc = 0;
+	int n_planes = 0;
+	EGLuint64KHR modifier = 0;
+	if (!export_query(display, buffer->egl_image, &fourcc, &n_planes, &modifier) || n_planes < 1 || n_planes > MAX_PLANES)
+		return;
+	int fds[MAX_PLANES] = {-1, -1, -1, -1};
+	if (!export(display, buffer->egl_image, fds, buffer->dmabuf.strides, buffer->dmabuf.offsets)) {
+		for (int i = 0; i < MAX_PLANES; i++) {
+			if (fds[i] >= 0)
+				close(fds[i]);
+		}
+		return;
+	}
+	/* planes in one buffer object can come with one fd: each plane gets its own */
+	for (int i = 0; i < n_planes; i++) {
+		gboolean shared = fds[i] < 0;
+		for (int j = 0; j < i; j++)
+			shared |= fds[i] == fds[j];
+		buffer->dmabuf.fds[i] = shared ? dup(fds[0]) : fds[i];
+	}
+	buffer->dmabuf.fourcc = fourcc;
+	buffer->dmabuf.modifier = modifier;
+	buffer->dmabuf.n_planes = n_planes;
+}
+
+/*
  * (Re)creates the buffer's texture at the given size. The SurfaceView can be
  * resized after the EGL surface was created, and Android apps then render at
  * the size eglQuerySurface reports. Needs the app's context to be current.
@@ -427,7 +535,9 @@ static void atl_surface_buffer_alloc(ATLSurface *atl_surface, struct atl_surface
 		atl_surface->renderbuffer_width = width;
 		atl_surface->renderbuffer_height = height;
 	}
-	/* a texture GTK still shows keeps its storage through the EGLImage it was imported from */
+	/* the buffer is free, so GTK does not show it: its texture, made for this allocation, is dropped
+	 * by the main thread before it is shown again (buffer_texture) */
+	buffer_close_dmabuf(buffer);
 	if (buffer->egl_image)
 		eglDestroyImage(eglGetCurrentDisplay(), buffer->egl_image);
 	if (buffer->gl_texture)
@@ -437,6 +547,9 @@ static void atl_surface_buffer_alloc(ATLSurface *atl_surface, struct atl_surface
 	glTexImage2D(GL_TEXTURE_2D, 0, atl_surface->framebuffer_format, width, height, 0, atl_surface->framebuffer_format, GL_UNSIGNED_BYTE, NULL);
 	buffer->egl_image = eglCreateImage(eglGetCurrentDisplay(), eglGetCurrentContext(), EGL_GL_TEXTURE_2D,
 	                                   (EGLClientBuffer)(uintptr_t)buffer->gl_texture, NULL);
+	buffer->allocation++;
+	if (buffer != &atl_surface->buffers[NUM_BUFFERS])
+		buffer_export_dmabuf(buffer);
 	if (!buffer->gl_framebuffer)
 		glGenFramebuffers(1, &buffer->gl_framebuffer);
 	glBindFramebuffer(GL_FRAMEBUFFER, buffer->gl_framebuffer);
@@ -509,13 +622,147 @@ EGLBoolean bionic_eglMakeCurrent(EGLDisplay display, EGLSurface draw, EGLSurface
 	return ret;
 }
 
-/* runs on main thread */
-static void destroy_texture(void *data)
+/* main thread: GTK has given the buffer back, or it was never shown */
+static void release_buffer(struct atl_surface_buffer *buffer)
 {
-	struct atl_surface_buffer *buffer = data;
 	/* to the front: the buffer used last is used next, and one that is not needed is never allocated */
 	g_async_queue_push_front(buffer->surface->unused_buffers, buffer);
 	g_object_unref(buffer->surface);
+}
+
+/*
+ * The surface holds the only reference to a buffer's texture while the buffer is
+ * free, and it is a toggle reference: when the last other one is dropped, GTK no
+ * longer uses the texture anywhere (the widget, a render node, a frame the GPU still
+ * reads, a buffer attached to the compositor for an offloaded subsurface), which is
+ * what the destroy callback of a texture made per frame told before.
+ */
+static void buffer_texture_toggled(gpointer data, GObject *texture, gboolean is_last_ref)
+{
+	struct atl_surface_buffer *buffer = data;
+	if (is_last_ref && buffer->in_gtk) {
+		buffer->in_gtk = FALSE;
+		release_buffer(buffer);
+	}
+}
+
+static void dmabuf_texture_free(gpointer data)
+{
+	int *fds = data;
+	for (int i = 0; i < MAX_PLANES; i++) {
+		if (fds[i] >= 0)
+			close(fds[i]);
+	}
+	g_free(fds);
+}
+
+static GdkTexture *buffer_dmabuf_texture(struct atl_surface_buffer *buffer, gboolean opaque, GdkDisplay *display)
+{
+	if (!buffer->dmabuf.n_planes)
+		return NULL;
+	uint32_t fourcc = buffer->dmabuf.fourcc;
+	/* the same memory, alpha ignored */
+	if (opaque && fourcc == ATL_FORMAT_ABGR8888)
+		fourcc = ATL_FORMAT_XBGR8888;
+	else if (opaque && fourcc == ATL_FORMAT_ARGB8888)
+		fourcc = ATL_FORMAT_XRGB8888;
+	GdkDmabufTextureBuilder *builder = gdk_dmabuf_texture_builder_new();
+	gdk_dmabuf_texture_builder_set_display(builder, display);
+	gdk_dmabuf_texture_builder_set_width(builder, buffer->width);
+	gdk_dmabuf_texture_builder_set_height(builder, buffer->height);
+	gdk_dmabuf_texture_builder_set_fourcc(builder, fourcc);
+	gdk_dmabuf_texture_builder_set_modifier(builder, buffer->dmabuf.modifier);
+	gdk_dmabuf_texture_builder_set_premultiplied(builder, TRUE);
+	gdk_dmabuf_texture_builder_set_n_planes(builder, buffer->dmabuf.n_planes);
+	int *fds = g_new(int, MAX_PLANES);
+	for (int i = 0; i < MAX_PLANES; i++) {
+		fds[i] = i < buffer->dmabuf.n_planes ? dup(buffer->dmabuf.fds[i]) : -1;
+		if (i < buffer->dmabuf.n_planes) {
+			gdk_dmabuf_texture_builder_set_fd(builder, i, fds[i]);
+			gdk_dmabuf_texture_builder_set_stride(builder, i, buffer->dmabuf.strides[i]);
+			gdk_dmabuf_texture_builder_set_offset(builder, i, buffer->dmabuf.offsets[i]);
+		}
+	}
+	GError *error = NULL;
+	GdkTexture *texture = gdk_dmabuf_texture_builder_build(builder, dmabuf_texture_free, fds, &error);
+	g_object_unref(builder);
+	if (!texture) {
+		static gboolean warned = FALSE;
+		if (!warned)
+			fprintf(stderr, "ATL: SurfaceView buffers go to GTK as GL textures: %s\n", error->message);
+		warned = TRUE;
+		g_error_free(error);
+		dmabuf_texture_free(fds);
+		/* the next allocations will not do better */
+		buffer->surface->no_dmabuf = TRUE;
+	}
+	return texture;
+}
+
+/* destroy callback of a GL texture: deletes the texture in the context it was made in */
+static void gl_texture_free(gpointer data)
+{
+	GLuint texture_id = GPOINTER_TO_UINT(data);
+	gdk_gl_context_make_current(import_context(NULL));
+	glDeleteTextures(1, &texture_id);
+	gdk_gl_context_clear_current();
+}
+
+/* without a dmabuf: the EGLImage imported into a GL texture in GDK's contexts */
+static GdkTexture *buffer_gl_texture(struct atl_surface_buffer *buffer, gboolean opaque, GtkWidget *widget)
+{
+	static PFNGLEGLIMAGETARGETTEXTURE2DOESPROC glEGLImageTargetTexture2DOES = NULL;
+	GdkGLContext *context = import_context(widget);
+	GLuint texture_id;
+	gdk_gl_context_make_current(context);
+	glGenTextures(1, &texture_id);
+	glBindTexture(GL_TEXTURE_2D, texture_id);
+	if (!glEGLImageTargetTexture2DOES)
+		glEGLImageTargetTexture2DOES = (PFNGLEGLIMAGETARGETTEXTURE2DOESPROC)eglGetProcAddress("glEGLImageTargetTexture2DOES");
+	glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, buffer->egl_image);
+	glBindTexture(GL_TEXTURE_2D, 0);
+	gdk_gl_context_clear_current();
+	GdkGLTextureBuilder *builder = gdk_gl_texture_builder_new();
+	gdk_gl_texture_builder_set_context(builder, context);
+	gdk_gl_texture_builder_set_id(builder, texture_id);
+	gdk_gl_texture_builder_set_format(builder, opaque ? GDK_MEMORY_R8G8B8X8 : GDK_MEMORY_R8G8B8A8_PREMULTIPLIED);
+	gdk_gl_texture_builder_set_width(builder, buffer->width);
+	gdk_gl_texture_builder_set_height(builder, buffer->height);
+	GdkTexture *texture = gdk_gl_texture_builder_build(builder, gl_texture_free, GUINT_TO_POINTER(texture_id));
+	g_object_unref(builder);
+	return texture;
+}
+
+/*
+ * Main thread. The texture of the buffer's current allocation, made the first time
+ * the allocation is shown and kept: GTK's renderer imports it once, and the
+ * compositor can be given the dmabuf (graphics offload). GTK treats a texture as
+ * immutable; that holds here in the sense that matters: GTK never reads the buffer
+ * while the app renders into it (the buffer is not free while GTK holds the texture),
+ * and a new frame is always a different texture object than the one shown, so GTK
+ * damages the widget as for a new texture.
+ */
+static GdkTexture *buffer_texture(struct atl_surface_buffer *buffer, SurfaceViewWidget *surface_view_widget)
+{
+	gboolean opaque = surface_view_widget->opaque;
+	if (buffer->texture && (buffer->texture_allocation != buffer->allocation || buffer->texture_opaque != opaque)) {
+		/* no one else holds it (the buffer was free), so this frees it */
+		g_object_remove_toggle_ref(G_OBJECT(buffer->texture), buffer_texture_toggled, buffer);
+		buffer->texture = NULL;
+	}
+	if (!buffer->texture) {
+		GdkTexture *texture = NULL;
+		if (!buffer->surface->no_dmabuf)
+			texture = buffer_dmabuf_texture(buffer, opaque, gtk_widget_get_display(GTK_WIDGET(surface_view_widget)));
+		if (!texture)
+			texture = buffer_gl_texture(buffer, opaque, GTK_WIDGET(surface_view_widget));
+		g_object_add_toggle_ref(G_OBJECT(texture), buffer_texture_toggled, buffer);
+		g_object_unref(texture);
+		buffer->texture = texture;
+		buffer->texture_allocation = buffer->allocation;
+		buffer->texture_opaque = opaque;
+	}
+	return buffer->texture;
 }
 
 static void frame_callback(SurfaceViewWidget *surface_view_widget)
@@ -561,48 +808,30 @@ static void redraw_later(SurfaceViewWidget *surface_view_widget)
 
 static gboolean queue_texture(gpointer data)
 {
-	static PFNGLEGLIMAGETARGETTEXTURE2DOESPROC glEGLImageTargetTexture2DOES = NULL;
 	struct atl_surface_buffer *buffer = data;
 	ATLSurface *atl_surface = buffer->surface;
+	/*
+	 * The app flushed its commands, they need not have run. GTK waits for the producer
+	 * of a dmabuf only the first time it imports it, and the texture of a buffer is
+	 * imported once (buffer_texture), so wait here. The GPU is usually done by the time
+	 * the main loop gets here; the timeout only keeps a hung GPU from stopping the UI.
+	 */
+	if (buffer->rendered) {
+		eglClientWaitSync(atl_surface->egl_display, buffer->rendered, 0, 100000000); // 100ms
+		eglDestroySync(atl_surface->egl_display, buffer->rendered);
+		buffer->rendered = NULL;
+	}
 	if (atl_surface->destroyed) {
 		g_object_unref(atl_surface);
 		return G_SOURCE_REMOVE;
 	}
 	if (buffer != atl_surface->front_buffer) {
 		/* the app has swapped again since: this frame is not shown */
-		destroy_texture(buffer);
+		release_buffer(buffer);
 		return G_SOURCE_REMOVE;
 	}
-	GdkGLContext *gtk_gl_context = import_context(GTK_WIDGET(atl_surface->surface_view_widget));
-	if (buffer->texture_builder && (gdk_gl_texture_builder_get_width(buffer->texture_builder) != buffer->width ||
-	                                gdk_gl_texture_builder_get_height(buffer->texture_builder) != buffer->height)) {
-		/* the buffer was reallocated at a new size */
-		GLuint texture_id = gdk_gl_texture_builder_get_id(buffer->texture_builder);
-		gdk_gl_context_make_current(gtk_gl_context);
-		glDeleteTextures(1, &texture_id);
-		gdk_gl_context_clear_current();
-		g_clear_object(&buffer->texture_builder);
-	}
-	if (!buffer->texture_builder) {
-		GLuint texture_id;
-		gdk_gl_context_make_current(gtk_gl_context);
-		glGenTextures(1, &texture_id);
-		glBindTexture(GL_TEXTURE_2D, texture_id);
-		if (!glEGLImageTargetTexture2DOES)
-			glEGLImageTargetTexture2DOES = (PFNGLEGLIMAGETARGETTEXTURE2DOESPROC)eglGetProcAddress("glEGLImageTargetTexture2DOES");
-		glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, buffer->egl_image);
-		glBindTexture(GL_TEXTURE_2D, 0);
-		eglDestroyImage(eglGetCurrentDisplay(), buffer->egl_image);
-		buffer->egl_image = NULL;
-		buffer->texture_builder = gdk_gl_texture_builder_new();
-		gdk_gl_texture_builder_set_context(buffer->texture_builder, gtk_gl_context);
-		gdk_gl_texture_builder_set_id(buffer->texture_builder, texture_id);
-		gdk_gl_texture_builder_set_format(buffer->texture_builder, GDK_MEMORY_R8G8B8A8_PREMULTIPLIED);
-		gdk_gl_texture_builder_set_width(buffer->texture_builder, buffer->width);
-		gdk_gl_texture_builder_set_height(buffer->texture_builder, buffer->height);
-		gdk_gl_context_clear_current();
-	}
 	SurfaceViewWidget *surface_view_widget = atl_surface->surface_view_widget;
+	GdkTexture *texture = buffer_texture(buffer, surface_view_widget);
 	/*
 	 * GTK has not drawn the previous frame: the widget is hidden or covered, or the
 	 * main thread is behind. The redraw asked for with that frame is still due and will
@@ -615,10 +844,11 @@ static gboolean queue_texture(gpointer data)
 		surface_view_widget->last_redraw = now;
 	surface_view_widget->frame_callback_data = atl_surface->vsync;
 	surface_view_widget->frame_callback = frame_callback;
-	surface_view_widget_set_texture(surface_view_widget, gdk_gl_texture_builder_build(buffer->texture_builder, destroy_texture, buffer), TRUE, redraw && atl_surface->blocks);
+	/* the reference to atl_surface taken with the swap is dropped in buffer_texture_toggled */
+	buffer->in_gtk = TRUE;
+	surface_view_widget_set_texture(surface_view_widget, g_object_ref(texture), TRUE, redraw && atl_surface->blocks);
 	if (redraw && !atl_surface->blocks)
 		redraw_later(surface_view_widget);
-	// atl_surface reference will be dropped in destroy_texture
 	return G_SOURCE_REMOVE;
 }
 
@@ -646,6 +876,8 @@ EGLBoolean bionic_eglSwapBuffers(EGLDisplay display, EGLSurface surface)
 	 */
 	gboolean blocks = atl_surface->blocks;
 
+	if (atl_surface->back_buffer && atl_surface->back_buffer != &atl_surface->buffers[NUM_BUFFERS])
+		atl_surface->back_buffer->rendered = eglCreateSync(display, EGL_SYNC_FENCE, NULL);
 	glFlush();
 	if (atl_surface->back_buffer == &atl_surface->buffers[NUM_BUFFERS]) {
 		/* a dropped frame: continue with a buffer GTK gave back meanwhile, if any */

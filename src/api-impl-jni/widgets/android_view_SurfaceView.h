@@ -6,6 +6,8 @@ struct _SurfaceViewWidget {
 	GtkWidget parent_instance;
 	GdkTexture *texture;
 	gboolean needs_flip;
+	/* the content has no alpha: a SurfaceView with an opaque format, a TextureView unless setOpaque(false) */
+	gboolean opaque;
 	void (*frame_callback)(SurfaceViewWidget *surface_view_widget);
 	gpointer frame_callback_data;
 	/* called on the main thread for every new texture (a TextureView tells its Java side) */
