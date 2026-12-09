@@ -95,7 +95,12 @@ public class WebView extends ViewGroup {
 				if (!coveredDragging && Math.hypot(x - coveredDownX, y - coveredDownY) > android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop())
 					coveredDragging = true;
 				if (coveredDragging) {
-					evaluateJavascript("window.scrollBy(" + (coveredLastX - x) + "*" + k + "," + (coveredLastY - y) + "*" + k + ")", null);
+					/* the nearest element under the finger that scrolls, else the window: pages
+					 * often scroll a container (Doctolib's home page) */
+					evaluateJavascript("(function(x,y,dx,dy){var e=document.elementFromPoint(x,y);"
+					    + "for(;e&&e!==document.documentElement&&e!==document.body;e=e.parentElement){var s=getComputedStyle(e);"
+					    + "if((/(auto|scroll)/.test(s.overflowY)&&e.scrollHeight>e.clientHeight)||(/(auto|scroll)/.test(s.overflowX)&&e.scrollWidth>e.clientWidth)){e.scrollBy(dx,dy);return}}"
+					    + "window.scrollBy(dx,dy)})(" + coveredDownX + "*" + k + "," + coveredDownY + "*" + k + "," + (coveredLastX - x) + "*" + k + "," + (coveredLastY - y) + "*" + k + ")", null);
 					coveredLastX = x;
 					coveredLastY = y;
 				}
