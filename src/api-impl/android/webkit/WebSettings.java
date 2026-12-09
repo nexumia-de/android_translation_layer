@@ -13,15 +13,42 @@ public class WebSettings {
 		HIGH,
 	}
 
+	/* set by the app, null for the default */
+	private String userAgent;
+
+	/* QUIRK: Android's WebView reports "Mozilla/5.0 (Linux; Android <release>; <model>
+	 * Build/<id>; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/<version>
+	 * Mobile Safari/537.36" (Chrome for developers, "User-Agent reduction" and the WebView
+	 * documentation). Apps append their name to it and web sites look for "Android" and
+	 * "Mobile" in it. Same form here, with the engine WebKitGTK really is and no Chrome token. */
 	public static String getDefaultUserAgent(android.content.Context context) {
-		return "GDPR VIOLATION";
+		StringBuilder agent = new StringBuilder("Mozilla/5.0 (Linux; Android ");
+		String release = android.os.Build.VERSION.RELEASE;
+		agent.append(release != null && !release.isEmpty() ? release : "1.0");
+		String model = android.os.Build.MODEL;
+		if (model != null && !model.isEmpty() && !android.os.Build.UNKNOWN.equals(model))
+			agent.append("; ").append(model);
+		String id = android.os.Build.ID;
+		if (id != null && !id.isEmpty() && !android.os.Build.UNKNOWN.equals(id))
+			agent.append(" Build/").append(id);
+		agent.append("; wv) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/4.0 Mobile Safari/605.1.15");
+		return agent.toString();
 	}
 
 	public String getUserAgentString() {
-		return "GDPR VIOLATION";
+		return userAgent != null ? userAgent : getDefaultUserAgent(null);
 	}
 
-	public void setUserAgentString(String userAgentString) {}
+	/* null or empty: back to the default, as on Android. WebView passes it to WebKit at the
+	 * next load. */
+	public void setUserAgentString(String userAgentString) {
+		userAgent = userAgentString == null || userAgentString.isEmpty() ? null : userAgentString;
+	}
+
+	/* the user agent the app set, null if it never set one: WebKit then keeps its own */
+	String getUserAgentSetByApp() {
+		return userAgent;
+	}
 
 	public void setDefaultTextEncodingName(String encoding) {}
 

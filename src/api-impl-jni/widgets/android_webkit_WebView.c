@@ -276,6 +276,15 @@ JNIEXPORT void JNICALL Java_android_webkit_WebView_native_1setUserScript(JNIEnv 
 	webkit_user_script_unref(user_script);
 }
 
+JNIEXPORT void JNICALL Java_android_webkit_WebView_native_1setUserAgent(JNIEnv *env, jobject this, jlong widget_ptr, jstring user_agent, jboolean javascript_enabled)
+{
+	WebKitWebView *webview = get_web_view(_PTR(widget_ptr), javascript_enabled);
+	if (!webview)
+		return;
+
+	webkit_settings_set_user_agent(webkit_web_view_get_settings(webview), _CSTRING(user_agent));
+}
+
 JNIEXPORT void JNICALL Java_android_webkit_WebView_native_1evaluateJavascript(JNIEnv *env, jobject this, jlong widget_ptr, jstring script, jobject callback, jboolean javascript_enabled)
 {
 	WebKitWebView *webview = get_web_view(_PTR(widget_ptr), javascript_enabled);

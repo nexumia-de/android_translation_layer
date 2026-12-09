@@ -337,6 +337,14 @@ JNIEXPORT void JNICALL Java_android_webkit_WebView_native_1setUserScript
 
 /*
  * Class:     android_webkit_WebView
+ * Method:    native_setUserAgent
+ * Signature: (JLjava/lang/String;Z)V
+ */
+JNIEXPORT void JNICALL Java_android_webkit_WebView_native_1setUserAgent
+  (JNIEnv *, jobject, jlong, jstring, jboolean);
+
+/*
+ * Class:     android_webkit_WebView
  * Method:    native_evaluateJavascript
  * Signature: (JLjava/lang/String;Landroid/webkit/ValueCallback;Z)V
  */

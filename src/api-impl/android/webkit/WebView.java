@@ -202,6 +202,7 @@ public class WebView extends ViewGroup {
 		ownLoadPending = true;
 		loadWebKit();
 		updateBridgeScript();
+		updateUserAgent();
 		native_loadDataWithBaseURL(widget, baseUrl, data, mimeType, encoding, settings.getJavaScriptEnabled());
 	}
 
@@ -219,6 +220,7 @@ public class WebView extends ViewGroup {
 		ownLoadPending = true;
 		loadWebKit();
 		updateBridgeScript();
+		updateUserAgent();
 		String[] headers = null;
 		if (additionalHttpHeaders != null && !additionalHttpHeaders.isEmpty()) {
 			headers = new String[additionalHttpHeaders.size() * 2];
@@ -373,6 +375,13 @@ public class WebView extends ViewGroup {
 		javascriptInterfaces.remove(name);
 	}
 
+	/* WebKit keeps its own user agent unless the app set one */
+	private void updateUserAgent() {
+		String userAgent = settings.getUserAgentSetByApp();
+		if (userAgent != null)
+			native_setUserAgent(widget, userAgent, settings.getJavaScriptEnabled());
+	}
+
 	/* Android's interfaces answer synchronously, WebKit's script messages only asynchronously,
 	 * so each call is a synchronous request to the atl-bridge scheme, see internalBridgeCall */
 	private void updateBridgeScript() {
@@ -462,6 +471,7 @@ public class WebView extends ViewGroup {
 	private native void native_loadUrl(long widget, String url, boolean javaScriptEnabled, String[] headers);
 	private native void native_updateContentHeight(long widget);
 	private native void native_setUserScript(long widget, String script, boolean javaScriptEnabled);
+	private native void native_setUserAgent(long widget, String userAgent, boolean javaScriptEnabled);
 	private native void native_evaluateJavascript(long widget, String script, ValueCallback callback, boolean javaScriptEnabled);
 	private native boolean native_canGoBackOrForward(long widget, int steps);
 	private native void native_goBackOrForward(long widget, int steps);
