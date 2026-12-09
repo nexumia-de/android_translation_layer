@@ -60,11 +60,6 @@ public class WebSettings {
 		return userAgentSet;
 	}
 
-	/* the user agent the app set, null for the default */
-	String getUserAgentSetByApp() {
-		return userAgent;
-	}
-
 	public void setDefaultTextEncodingName(String encoding) {}
 
 	public void setSupportMultipleWindows(boolean supportMultipleWindows) {}

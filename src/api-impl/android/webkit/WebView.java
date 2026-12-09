@@ -397,10 +397,10 @@ public class WebView extends ViewGroup {
 		javascriptInterfaces.remove(name);
 	}
 
-	/* WebKit keeps its own user agent unless the app set one */
+	/* WebKit keeps its own user agent until the app sets one; null or empty is Android's default then */
 	private void updateUserAgent() {
 		if (settings.isUserAgentSetByApp())
-			native_setUserAgent(widget, settings.getUserAgentSetByApp(), settings.getJavaScriptEnabled());
+			native_setUserAgent(widget, settings.getUserAgentString(), settings.getJavaScriptEnabled());
 	}
 
 	/* from WebSettings.setUserAgentString: as on Android (Chromium reloads a page that is
@@ -410,7 +410,7 @@ public class WebView extends ViewGroup {
 		if (lastLoad != null)
 			lastLoad.run();
 		else if (webkitLoaded)
-			native_changeUserAgent(widget, settings.getUserAgentSetByApp());
+			native_changeUserAgent(widget, settings.getUserAgentString());
 	}
 
 	/* Android's interfaces answer synchronously, WebKit's script messages only asynchronously,
