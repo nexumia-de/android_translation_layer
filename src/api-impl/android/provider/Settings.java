@@ -193,6 +193,9 @@ public class Settings {
 	public static final class Global extends NameValueTable {
 		private final static String TAG = "Settings$Global";
 		public static final Uri CONTENT_URI = Uri.parse("content://settings/global");
+		public static final String ANIMATOR_DURATION_SCALE = "animator_duration_scale";
+		public static final String TRANSITION_ANIMATION_SCALE = "transition_animation_scale";
+		public static final String WINDOW_ANIMATION_SCALE = "window_animation_scale";
 
 		public static Uri getUriFor(String name) {
 			return Uri.withAppendedPath(CONTENT_URI, name);
@@ -200,6 +203,12 @@ public class Settings {
 
 		public static String getString(ContentResolver cr, String key) {
 			switch (key) {
+				/* Android stores float settings as strings, and apps parse them
+				 * (react-native-reanimated: Float.parseFloat of transition_animation_scale) */
+				case "animator_duration_scale":
+				case "transition_animation_scale":
+				case "window_animation_scale":
+					return getFloatOrNull(cr, key).toString();
 				default:
 					Slog.w(TAG, "!!!! getString: unknown key: >" + key + "<");
 					return "STRING_FROM_SETTINGS_GLOBAL_WITH_KEY_" + key;
@@ -243,7 +252,10 @@ public class Settings {
 
 		protected static Float getFloatOrNull(ContentResolver cr, String key) {
 			switch (key) {
+				/* the defaults of Android's settings provider (def_*_animation_scale, 100%) */
 				case "animator_duration_scale":
+				case "transition_animation_scale":
+				case "window_animation_scale":
 					return 1.f;
 				default:
 					Slog.w(TAG, "!!!! getFloat: unknown key: >" + key + "<");
