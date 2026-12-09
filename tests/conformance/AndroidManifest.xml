@@ -9,5 +9,6 @@
 	                 android:label="ATL conformance tests"/>
 	<application android:label="ATL conformance tests" android:hasCode="true" android:debuggable="true">
 		<uses-library android:name="android.test.runner"/>
+		<activity android:name="de.nexumia.atl.conformance.DrawActivity"/>
 	</application>
 </manifest>

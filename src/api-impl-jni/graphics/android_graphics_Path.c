@@ -39,20 +39,75 @@ static GskPath *path_copy(GskPath *path)
 extern GThread *main_thread_id;
 
 #define GTK_PATHS_MAX 2048
-/* Path object's GskPath (referenced, so that its address is not reused) -> the copy
- * GTK's nodes reference, or NULL while the path was seen once. Main thread only. */
-static GHashTable *gtk_paths;
-static GHashTable *gtk_paths_old; /* the generation before */
+/*
+ * Main thread only, each in two generations (the current one and the one before):
+ * gtk_paths:   Path object's GskPath (referenced, so that its address is not reused) -> its copy for GTK
+ * gtk_content: copy for GTK, found by content -> how often that content was asked for before
+ *
+ * An app that builds a Path again in every frame (Compose does, for every shape it
+ * records) gets the same copy for the same content, so GTK sees the same GskPath in
+ * every frame: it finds the fill in its cache and sees that nothing changed there.
+ * A path that changes in every frame has a new content every time and stays out of
+ * GTK's cache (see android_atl_GskCanvas.c).
+ */
+static GHashTable *gtk_paths, *gtk_paths_old;
+static GHashTable *gtk_content, *gtk_content_old;
 
-static void gtk_path_unref(gpointer path)
+static gboolean hash_path_op(GskPathOperation op, const graphene_point_t *pts, gsize n_pts, float weight, gpointer data);
+
+static guint path_content_hash(gconstpointer path)
 {
-	if (path)
-		gsk_path_unref(path);
+	guint64 hash = 0xcbf29ce484222325;
+	gsk_path_foreach((GskPath *)path, GSK_PATH_FOREACH_ALLOW_QUAD | GSK_PATH_FOREACH_ALLOW_CUBIC | GSK_PATH_FOREACH_ALLOW_CONIC, hash_path_op, &hash);
+	return (guint)(hash ^ (hash >> 32));
+}
+
+static gboolean path_content_equal(gconstpointer a, gconstpointer b)
+{
+	return gsk_path_equal(a, b);
+}
+
+/* the entry of key in the current generation, moved there from the one before if needed */
+static gboolean generations_lookup(GHashTable **current, GHashTable **old, GHashTable *(*new_table)(void), gconstpointer key, gpointer *value)
+{
+	gpointer old_key;
+	if (!*current)
+		*current = new_table();
+	if (g_hash_table_lookup_extended(*current, key, NULL, value))
+		return TRUE;
+	if (*old && g_hash_table_steal_extended(*old, key, &old_key, value)) {
+		g_hash_table_insert(*current, old_key, *value);
+		return TRUE;
+	}
+	return FALSE;
+}
+
+static void generations_insert(GHashTable **current, GHashTable **old, GHashTable *(*new_table)(void), gpointer key, gpointer value)
+{
+	if (g_hash_table_size(*current) >= GTK_PATHS_MAX) {
+		g_clear_pointer(old, g_hash_table_unref);
+		*old = *current;
+		*current = new_table();
+	}
+	g_hash_table_insert(*current, key, value);
+}
+
+/* a value of gtk_paths: the copy, with bit 0 set once its content was asked for twice */
+#define PATH_SEEN_TWICE ((gsize)1)
+
+static void gtk_paths_value_unref(gpointer value)
+{
+	gsk_path_unref((GskPath *)(GPOINTER_TO_SIZE(value) & ~PATH_SEEN_TWICE));
 }
 
 static GHashTable *gtk_paths_new(void)
 {
-	return g_hash_table_new_full(NULL, NULL, (GDestroyNotify)atl_path_unref, gtk_path_unref);
+	return g_hash_table_new_full(NULL, NULL, (GDestroyNotify)atl_path_unref, gtk_paths_value_unref);
+}
+
+static GHashTable *gtk_content_new(void)
+{
+	return g_hash_table_new_full(path_content_hash, path_content_equal, (GDestroyNotify)gsk_path_unref, NULL);
 }
 
 /*
@@ -60,39 +115,47 @@ static GHashTable *gtk_paths_new(void)
  * only the calling thread and the nodes it builds reference. Release it with
  * gsk_path_unref() on the same thread.
  *
- * On the main thread the copy is kept, so that a Path the app did not change is the
- * same GskPath in every frame and GTK finds its rasterized fill or stroke in its
- * cache. With always == FALSE the result is NULL for a path seen for the first time
- * (and on other threads): the caller then draws it without GTK's cache, see
- * android_atl_GskCanvas.c.
+ * With always == FALSE the result is NULL for a content seen for the first time (and
+ * on other threads than the main thread): the caller then draws the path without
+ * GTK's cache.
  */
 GskPath *atl_path_for_gtk(GskPath *path, gboolean always)
 {
 	if (g_thread_self() != main_thread_id)
 		return always ? path_copy(path) : NULL;
 
-	gpointer key, value = NULL;
-	if (!gtk_paths)
-		gtk_paths = gtk_paths_new();
-	gboolean before = g_hash_table_lookup_extended(gtk_paths, path, NULL, &value);
-	if (!before) {
-		if (g_hash_table_size(gtk_paths) >= GTK_PATHS_MAX) {
-			g_clear_pointer(&gtk_paths_old, g_hash_table_unref);
-			gtk_paths_old = gtk_paths;
-			gtk_paths = gtk_paths_new();
-		}
-		if (gtk_paths_old && g_hash_table_steal_extended(gtk_paths_old, path, &key, &value)) {
-			before = TRUE;
-			g_hash_table_insert(gtk_paths, key, value);
+	gpointer value, key, count;
+	GskPath *copy;
+	if (generations_lookup(&gtk_paths, &gtk_paths_old, gtk_paths_new, path, &value)) {
+		copy = (GskPath *)(GPOINTER_TO_SIZE(value) & ~PATH_SEEN_TWICE);
+		if (GPOINTER_TO_SIZE(value) & PATH_SEEN_TWICE)
+			return gsk_path_ref(copy);
+	} else {
+		/* a new Path object: is its content known? */
+		if (!gtk_content)
+			gtk_content = gtk_content_new();
+		if (g_hash_table_lookup_extended(gtk_content, path, &key, NULL)) {
+			copy = key;
+		} else if (gtk_content_old && g_hash_table_steal_extended(gtk_content_old, path, &key, &count)) {
+			copy = key;
+			generations_insert(&gtk_content, &gtk_content_old, gtk_content_new, copy, count);
 		} else {
-			g_hash_table_insert(gtk_paths, atl_path_ref(path), NULL);
+			copy = path_copy(path);
+			generations_insert(&gtk_content, &gtk_content_old, gtk_content_new, copy, GUINT_TO_POINTER(0));
 		}
+		generations_insert(&gtk_paths, &gtk_paths_old, gtk_paths_new, atl_path_ref(path), gsk_path_ref(copy));
 	}
-	if (!value && (before || always)) {
-		value = path_copy(path);
-		g_hash_table_insert(gtk_paths, atl_path_ref(path), value);
+	/* asked for before? An entry that left both generations of gtk_content counts as new. */
+	gboolean seen = generations_lookup(&gtk_content, &gtk_content_old, gtk_content_new, copy, &count) && GPOINTER_TO_UINT(count);
+	if (seen) {
+		g_hash_table_insert(gtk_paths, atl_path_ref(path), GSIZE_TO_POINTER(GPOINTER_TO_SIZE(gsk_path_ref(copy)) | PATH_SEEN_TWICE));
+	} else {
+		if (g_hash_table_contains(gtk_content, copy))
+			g_hash_table_insert(gtk_content, gsk_path_ref(copy), GUINT_TO_POINTER(1));
+		else
+			generations_insert(&gtk_content, &gtk_content_old, gtk_content_new, gsk_path_ref(copy), GUINT_TO_POINTER(1));
 	}
-	return value ? gsk_path_ref(value) : NULL;
+	return seen || always ? gsk_path_ref(copy) : NULL;
 }
 
 JNIEXPORT jlong JNICALL Java_android_graphics_Path_native_1create_1builder(JNIEnv *env, jclass this, jlong path_ptr, jlong builder_ptr)

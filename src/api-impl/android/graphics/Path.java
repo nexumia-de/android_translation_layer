@@ -50,10 +50,20 @@ public class Path {
 	public Path() {}
 
 	public Path(Path path) {
-		this.path = native_ref_path(path.getGskPath());
+		this.path = path.refGskPath();
 	}
 
-	private long getBuilder() {
+	/*
+	 * A Path is either a builder or a finished GskPath and changes between the two when
+	 * it is read (drawn, copied, measured) after it was changed. So reading is not
+	 * read-only here as it is on Android, where one thread may draw a Path while another
+	 * copies it: the methods that convert are synchronized.
+	 */
+	private synchronized long refGskPath() {
+		return native_ref_path(getGskPath());
+	}
+
+	private synchronized long getBuilder() {
 		if (builder == 0 || path != 0) {
 			builder = native_create_builder(path, builder);
 			path = 0;
@@ -62,14 +72,14 @@ public class Path {
 	}
 
 	@UnsupportedAppUsage
-	public long getGskPath() {
+	public synchronized long getGskPath() {
 		if (path == 0) {
 			path = native_create_path(builder);
 		}
 		return path;
 	}
 
-	public void reset() {
+	public synchronized void reset() {
 		native_reset(path, builder);
 		path = 0;
 		builder = 0;

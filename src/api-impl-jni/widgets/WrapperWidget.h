@@ -29,6 +29,14 @@ struct _WrapperWidget {
 	 * pixels: shown enlarged by this (the density scale), so it keeps its size in the app's pixels;
 	 * 0 for none */
 	double child_zoom;
+	/* the recorded draw() of a view with its own drawing methods, see wrapper_widget_snapshot() */
+	GskRenderNode *draw_node; // what draw() appended, NULL for nothing
+	GArray *draw_children;    // struct draw_child: the widgets draw() snapshotted, in order
+	gboolean draw_recorded;
+	gboolean draw_dirty; // the view was invalidated: draw() has to run again
+	int draw_width;
+	int draw_height;
+	int draw_scale;
 };
 
 struct _WrapperWidgetClass {
@@ -43,6 +51,11 @@ void wrapper_widget_set_child(WrapperWidget *parent, GtkWidget *child);
 void wrapper_widget_zoom_gtk_child(WrapperWidget *wrapper);
 void wrapper_widget_set_jobject(WrapperWidget *wrapper, JNIEnv *env, jobject jobj);
 void wrapper_widget_queue_draw(WrapperWidget *wrapper);
+/* the view's drawing changed in a way GTK does not see (a child added, layout requested) */
+void wrapper_widget_invalidate_recording(WrapperWidget *wrapper);
+/* gtk_widget_snapshot_child() for drawing methods called from draw(): the child becomes a
+ * replaceable part of the recording when the snapshot is the one being recorded */
+void wrapper_widget_snapshot_child(GtkWidget *parent, GtkWidget *child, GtkSnapshot *snapshot);
 void wrapper_widget_set_layout_params(WrapperWidget *wrapper, int width, int height);
 void wrapper_widget_set_background(WrapperWidget *wrapper, GdkPaintable *paintable);
 void wrapper_widget_consume_touch_events(WrapperWidget *wrapper);

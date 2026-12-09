@@ -237,30 +237,112 @@ JNIEXPORT void JNICALL Java_android_atl_GskCanvas_native_1drawLines(JNIEnv *env,
 
 extern GtkWidget *window;
 
+/*
+ * drawText() with the same text, font and color gives the same render node: the text
+ * is shaped once, and GTK sees in the next frame that the node did not change. An app
+ * that records its drawing again in every frame (Compose, while a view in it animates)
+ * draws every label again each time. Main thread only.
+ */
+struct text_key {
+	char *text;
+	PangoFontDescription *font;
+	GdkRGBA color;
+};
+
+struct text_entry {
+	GskRenderNode *node; /* the text at 0,0; NULL when it draws nothing */
+	int width;
+	float baseline;
+};
+
+#define TEXT_NODES_MAX 1024
+static GHashTable *text_nodes;
+extern GThread *main_thread_id;
+
+static guint text_key_hash(gconstpointer data)
+{
+	const struct text_key *key = data;
+	return g_str_hash(key->text) ^ pango_font_description_hash(key->font) ^ (guint)(key->color.red * 255) ^ ((guint)(key->color.green * 255) << 8) ^ ((guint)(key->color.blue * 255) << 16) ^ ((guint)(key->color.alpha * 255) << 24);
+}
+
+static gboolean text_key_equal(gconstpointer a, gconstpointer b)
+{
+	const struct text_key *key_a = a, *key_b = b;
+	return !strcmp(key_a->text, key_b->text) && gdk_rgba_equal(&key_a->color, &key_b->color) && pango_font_description_equal(key_a->font, key_b->font);
+}
+
+static void text_key_free(gpointer data)
+{
+	struct text_key *key = data;
+	g_free(key->text);
+	pango_font_description_free(key->font);
+	g_free(key);
+}
+
+static void text_entry_free(gpointer data)
+{
+	struct text_entry *entry = data;
+	g_clear_pointer(&entry->node, gsk_render_node_unref);
+	g_free(entry);
+}
+
+static void text_entry_init(struct text_entry *entry, const char *text, struct AndroidPaint *paint)
+{
+	PangoLayout *layout = pango_layout_new(atl_pango_context());
+	pango_layout_set_font_description(layout, paint->font);
+	pango_layout_set_text(layout, text, -1);
+	PangoRectangle rect;
+	pango_layout_get_pixel_extents(layout, NULL, &rect);
+	entry->width = rect.width;
+	entry->baseline = (float)pango_layout_get_baseline(layout) / PANGO_SCALE;
+	GtkSnapshot *snapshot = gtk_snapshot_new();
+	gtk_snapshot_append_layout(snapshot, layout, &paint->color);
+	entry->node = gtk_snapshot_free_to_node(snapshot);
+	g_object_unref(layout);
+}
+
 JNIEXPORT void JNICALL Java_android_atl_GskCanvas_native_1drawText(JNIEnv *env, jclass this_class, jlong snapshot_ptr, jstring text, jfloat x, jfloat y, jlong paint_ptr)
 {
 	GdkSnapshot *snapshot = GTK_SNAPSHOT(_PTR(snapshot_ptr));
 	struct AndroidPaint *paint = _PTR(paint_ptr);
-	PangoLayout *layout = pango_layout_new(atl_pango_context());
-	pango_layout_set_font_description(layout, paint->font);
 	const char *str = (*env)->GetStringUTFChars(env, text, NULL);
-	pango_layout_set_text(layout, str, -1);
+	struct text_entry local = {0};
+	struct text_entry *entry = &local;
+	if (g_thread_self() == main_thread_id && paint->font) {
+		struct text_key lookup = {.text = (char *)str, .font = paint->font, .color = paint->color};
+		if (!text_nodes)
+			text_nodes = g_hash_table_new_full(text_key_hash, text_key_equal, text_key_free, text_entry_free);
+		entry = g_hash_table_lookup(text_nodes, &lookup);
+		if (!entry) {
+			if (g_hash_table_size(text_nodes) >= TEXT_NODES_MAX)
+				g_hash_table_remove_all(text_nodes);
+			struct text_key *key = g_new(struct text_key, 1);
+			key->text = g_strdup(str);
+			key->font = pango_font_description_copy(paint->font);
+			key->color = paint->color;
+			entry = g_new0(struct text_entry, 1);
+			text_entry_init(entry, str, paint);
+			g_hash_table_insert(text_nodes, key, entry);
+		}
+	} else {
+		text_entry_init(&local, str, paint);
+	}
 	(*env)->ReleaseStringUTFChars(env, text, str);
-	PangoRectangle rect;
-	pango_layout_get_pixel_extents(layout, NULL, &rect);
-	y -= (float)pango_layout_get_baseline(layout) / PANGO_SCALE;
+	y -= entry->baseline;
 	if (paint->alignment == PANGO_ALIGN_CENTER)
-		x -= rect.width / 2.f;
+		x -= entry->width / 2.f;
 	else if (paint->alignment == PANGO_ALIGN_RIGHT)
-		x -= rect.width;
-	if (paint->use_color_filter)
-		gtk_snapshot_push_color_matrix(snapshot, &paint->color_matrix, &paint->color_offset);
-	gtk_snapshot_translate(snapshot, &GRAPHENE_POINT_INIT(x, y));
-	gtk_snapshot_append_layout(snapshot, layout, &paint->color);
-	gtk_snapshot_translate(snapshot, &GRAPHENE_POINT_INIT(-x, -y));
-	if (paint->use_color_filter)
-		gtk_snapshot_pop(snapshot);
-	g_object_unref(layout);
+		x -= entry->width;
+	if (entry->node) {
+		if (paint->use_color_filter)
+			gtk_snapshot_push_color_matrix(snapshot, &paint->color_matrix, &paint->color_offset);
+		gtk_snapshot_translate(snapshot, &GRAPHENE_POINT_INIT(x, y));
+		gtk_snapshot_append_node(snapshot, entry->node);
+		gtk_snapshot_translate(snapshot, &GRAPHENE_POINT_INIT(-x, -y));
+		if (paint->use_color_filter)
+			gtk_snapshot_pop(snapshot);
+	}
+	g_clear_pointer(&local.node, gsk_render_node_unref);
 }
 
 JNIEXPORT void JNICALL Java_android_atl_GskCanvas_native_1drawRoundRect(JNIEnv *env, jclass this_class, jlong snapshot_ptr, jfloat left, jfloat top, jfloat right, jfloat bottom, jfloat rx, jfloat ry, jlong paint_ptr)
