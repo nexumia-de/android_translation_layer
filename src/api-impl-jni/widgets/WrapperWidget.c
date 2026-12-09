@@ -407,6 +407,9 @@ static gboolean wrapper_widget_patch_recording(WrapperWidget *wrapper, GskRender
 		GskRenderNode *node = atl_node_patch_apply(wrapper->draw_node, &patch);
 		atl_node_patch_clear(&patch);
 		for (guint i = 0; i < patch.n_nodes; i++) {
+			/* a widget drawn twice with the same node is found at its first entry only */
+			for (guint j = 0; j < i && !patch.found[i]; j++)
+				patch.found[i] = patch.found[j] && patch.old_nodes[j] == patch.old_nodes[i] && patch.new_nodes[j] == patch.new_nodes[i];
 			if (!new_nodes)
 				draw_children[position[i]].in_recording = patch.found[i];
 			else if (!patch.found[i])
