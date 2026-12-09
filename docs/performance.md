@@ -1608,7 +1608,8 @@ Open, in the order of what the profile shows:
    the bitmap).
 3. JNI cost per drawing call (`IndirectReferenceTable::Add` alone is
    2 %): fewer calls per operation, no `GetObjectClass` per call.
-4. `TextureView` frames as dmabuf textures with graphics offload (#286).
+4. `TextureView` frames as dmabuf textures with graphics offload (#286):
+   built, see section 14; no measurable change of `main`'s load here.
 
 ### What GTK redraws per frame
 
@@ -1626,12 +1627,83 @@ frames per second:
   this screen. What it cannot keep are the `TextureView` textures, new
   in every frame, and the cairo nodes of paths seen for the first time.
 - Five more surfaces of the process commit and ask for a frame
-  callback in every frame without attaching a buffer (**inference:**
-  one per `TextureView`); that belongs to #286.
+  callback in every frame without attaching a buffer. They are the
+  subsurfaces of the five `GtkGraphicsOffload` widgets around the
+  `TextureView`s ("Subsurface … created" five times with
+  `GDK_DEBUG=offload`); GTK asks every subsurface of a window for a frame
+  callback with each frame (`gdk_wayland_surface_request_frame()`,
+  GTK 4.22.5), offloaded or not. See section 14.
 
 What is left of `main`'s load is therefore not a missed partial redraw
 but the work itself: the `TextureView` frames through GTK (#286) and one
 pass of Compose's drawing per frame, which the app asks for.
+
+## 14. SurfaceView and TextureView frames: one texture per buffer, graphics offload (issue #286, 2026-12-10)
+
+Design and reasons: [decision record](decisions/surface-textures.md).
+In short: each buffer is exported once as a dmabuf and shown through one
+long-lived `GdkTexture`; the buffer goes back to the app when GTK holds
+no reference to the texture; the frame is shown when its sync file is
+signalled; `SurfaceView` and `TextureView` follow Android's opaque
+formats, so GTK can hand an opaque view to the compositor below the
+window.
+
+Measured on Duolingo's home screen (owner's data, five Rive
+`TextureView`s, three of them visible), 1116x2484 at scale 3, CI builds
+swapped into the Duolingo Flatpak, the same build with counters for the
+swap statistics (branches `claude/dbg-286-base` and `claude/dbg-286-new`,
+never merged):
+
+| | before | after |
+|---|---|---|
+| swaps per second, all views | 245 | 245 |
+| of them dropped (rendered into the spare buffer, no buffer free) | 36 % | 21 % |
+| frames shown per second, all views | 156 | 192 |
+| longest gap between two frames shown, idle / while scrolling | 28–68 / 47–94 ms | 46–67 / 77–86 ms |
+| GTK frames per second (`WAYLAND_DEBUG`, window commits) | 61.6 | 59.7 |
+| damaged share of the window per frame | 26.5 % | 26.5 % |
+| `GSK_DEBUG=cache` pre-frame collections, about 4 min | 1071, each with 3 dead window-sized textures (1.3–1.7 Mpx) | 60–66, each with 65–95 small dead textures (about 34 kpx: Compose's per-frame bitmap, #289) |
+| dmabuf imports into Vulkan (`GDK_DEBUG=dmabuf`, 2 min) | one export and import per frame | 14 imports for 24 textures, none per frame |
+| `main`, user cycles per second (`perf record -e cycles:u`, 66 s, two runs each) | 455, 543 M | 480, 536 M |
+| Rive's render thread, the same | 299, 622 M | 595, 587 M |
+
+- The per-frame texture work was not a measurable part of `main`'s
+  load: the cycles are within the spread of two runs of the same build.
+  Percent of a core (`thrcpu.py`) spread even more (main 47–64 % in
+  four alternating runs of both builds); compare cycles instead.
+- Fewer frames are dropped and more are shown. Why is not established:
+  a buffer comes back at the same moment as before (when GTK's last
+  reference to its texture goes; the destroy callback of a texture made
+  per frame ran then too).
+- A frame waits 3.5 ms on average for its sync file (up to 16–50 ms)
+  before GTK gets it; GTK made the GPU wait for the same fence before.
+  The first version waited with `eglClientWaitSync()` on the main
+  thread, which blocked it 1.1 s of every 5 s (up to 16 ms at once);
+  the sync file in the main loop replaced it.
+- **Offload on this screen: none, before and after.** `GDK_DEBUG=offload`
+  for the three visible views, in every frame: "Non-integral
+  coordinates 141 311.667" (a view at a fractional logical position:
+  ATL lays out in device pixels at scale 3, subsurfaces take whole
+  logical pixels), "Non-opaque texture below" after "Lowering because a
+  GskTransformNode overlaps" (Compose draws over a transparent view),
+  "Clipped" (the scrolled list clips a view). These are properties of
+  the screen, not of the texture type.
+
+Other apps, empty data, the same cage:
+
+- **CoMaps** (map in a `SurfaceView`, buttons over it): before, never
+  offloaded ("Non-opaque texture below"); after, every frame offloaded
+  below the window (opaque `SurfaceView`, GTK punches a hole).
+- **AusweisApp** (Qt, the whole UI in one translucent `SurfaceView`):
+  offloaded before (a GL texture exported at every attach) and after
+  (the dmabuf as it is; below the window with a black background while
+  a popup overlaps it, which failed before). Screenshots of the cage
+  (`grim`) are the same before and after.
+
+The issue's target "the main thread does not wake per frame for a
+full-window render" is reached only where offload works and nothing
+else changes; on Duolingo's home screen the views cannot be offloaded
+and Compose redraws in every frame anyway (section 13).
 
 ## Can ATL apps share memory, and what it means for the Flatpak plan
 
