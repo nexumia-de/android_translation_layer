@@ -17,64 +17,12 @@ JNIEXPORT jlong JNICALL Java_android_graphics_Path_native_1create_1builder(JNIEn
 	return _INTPTR(builder);
 }
 
-/*
- * Apps build their paths anew for every frame (Compose resets one Path object and
- * adds the same round rect again). GTK's renderer caches the rasterized fill and
- * stroke of a path by the GskPath's address, and GskCanvas decides by it whether a
- * path was drawn before (see append_path_uncached there). So paths with the same
- * content share one GskPath. The table keeps the paths of the last two generations
- * of INTERNED_PATHS_MAX distinct paths.
- */
-#define INTERNED_PATHS_MAX 1024
-static GMutex interned_paths_mutex;
-static GHashTable *interned_paths;     /* GBytes (serialized path) -> GskPath */
-static GHashTable *interned_paths_old; /* the generation before */
-
-static gboolean serialize_path_op(GskPathOperation op, const graphene_point_t *pts, gsize n_pts, float weight, gpointer data)
-{
-	GByteArray *key = data;
-	guint8 op_byte = op;
-	g_byte_array_append(key, &op_byte, 1);
-	g_byte_array_append(key, (const guint8 *)pts, n_pts * sizeof(graphene_point_t));
-	if (op == GSK_PATH_CONIC)
-		g_byte_array_append(key, (const guint8 *)&weight, sizeof(weight));
-	return TRUE;
-}
-
-static GskPath *intern_path(GskPath *path)
-{
-	GByteArray *array = g_byte_array_new();
-	gsk_path_foreach(path, GSK_PATH_FOREACH_ALLOW_QUAD | GSK_PATH_FOREACH_ALLOW_CUBIC | GSK_PATH_FOREACH_ALLOW_CONIC, serialize_path_op, array);
-	GBytes *key = g_byte_array_free_to_bytes(array);
-	g_mutex_lock(&interned_paths_mutex);
-	if (!interned_paths)
-		interned_paths = g_hash_table_new_full(g_bytes_hash, g_bytes_equal, (GDestroyNotify)g_bytes_unref, (GDestroyNotify)gsk_path_unref);
-	GskPath *interned = g_hash_table_lookup(interned_paths, key);
-	if (!interned) {
-		if (interned_paths_old)
-			interned = g_hash_table_lookup(interned_paths_old, key);
-		if (g_hash_table_size(interned_paths) >= INTERNED_PATHS_MAX) {
-			g_clear_pointer(&interned_paths_old, g_hash_table_unref);
-			interned_paths_old = interned_paths;
-			interned_paths = g_hash_table_new_full(g_bytes_hash, g_bytes_equal, (GDestroyNotify)g_bytes_unref, (GDestroyNotify)gsk_path_unref);
-		}
-		if (!interned)
-			interned = path;
-		g_hash_table_insert(interned_paths, g_bytes_ref(key), gsk_path_ref(interned));
-	}
-	gsk_path_ref(interned);
-	g_mutex_unlock(&interned_paths_mutex);
-	g_bytes_unref(key);
-	gsk_path_unref(path);
-	return interned;
-}
-
 JNIEXPORT jlong JNICALL Java_android_graphics_Path_native_1create_1path(JNIEnv *env, jclass this, jlong builder_ptr)
 {
 	GskPathBuilder *builder = _PTR(builder_ptr);
 	if (!builder)
 		builder = gsk_path_builder_new();
-	return _INTPTR(intern_path(gsk_path_builder_to_path(builder)));
+	return _INTPTR(gsk_path_builder_to_path(builder));
 }
 
 JNIEXPORT jlong JNICALL Java_android_graphics_Path_native_1ref_1path(JNIEnv *env, jclass this, jlong path_ptr)

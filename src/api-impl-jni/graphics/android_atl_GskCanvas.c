@@ -59,9 +59,13 @@ JNIEXPORT void JNICALL Java_android_atl_GskCanvas_native_1drawRect(JNIEnv *env, 
  * vector animations, whose paths differ in every frame: Duolingo's welcome owl is
  * about 70 paths per frame, which gave 250000 cache entries per minute and 1 to 2 GB
  * of GPU memory. So a path is handed to GTK as a fill or stroke node only when it has
- * been drawn before (Path.c makes paths with the same content the same GskPath); a
- * path seen for the first time is drawn through a cairo node, which GTK rasterizes
+ * been drawn before (the same GskPath, that is a Path object the app did not change);
+ * a path seen for the first time is drawn through a cairo node, which GTK rasterizes
  * the same way but does not keep.
+ *
+ * Paths with the same content must not be made one shared GskPath to get more of
+ * them cached: GskPath's reference count is not atomic, and Path objects are
+ * released on the finalizer thread. That crashed Duolingo within a minute.
  */
 #define DRAWN_PATHS_MAX 2048
 static GMutex drawn_paths_mutex;
