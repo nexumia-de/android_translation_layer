@@ -45,6 +45,7 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.IBinder;
+import android.os.LocaleList;
 import android.os.Looper;
 import android.os.Message;
 import android.os.Messenger;
@@ -75,6 +76,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.security.Provider;
 import java.security.Security;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
@@ -153,6 +155,15 @@ public abstract class Context {
 	static {
 		sys_config = new Configuration();
 		native_updateConfig(sys_config);
+		/* the host's languages (main.c passes them as atl.locales, the first also as
+		 * user.locale): the whole list for LocaleList, unless -X -Duser.locale chose another */
+		String locales = System.getProperty("atl.locales");
+		if (locales != null && locales.indexOf(',') >= 0) {
+			LocaleList list = LocaleList.forLanguageTags(locales);
+			if (!list.isEmpty() && list.get(0).equals(Locale.getDefault()))
+				LocaleList.setDefault(list);
+		}
+		sys_config.setLocales(LocaleList.getDefault());
 		ATLLoadedApp primary_application = ATLLoadedApp.getPrimaryApplication();
 
 		ApplicationInfo application_info = primary_application.pkg.applicationInfo;
