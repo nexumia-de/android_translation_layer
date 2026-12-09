@@ -1598,17 +1598,40 @@ rendering the window from them, and the bitmap.
 
 Open, in the order of what the profile shows:
 
-1. GTK renders the whole window in every frame, since most nodes of the
-   frame are new objects. Nodes that are equal to the frame before would
-   let GTK's diff limit the work to what changed: the same node for the
-   same bitmap draw, rectangle and rounded rectangle, as now for text
-   and paths.
+1. ~~GTK renders the whole window in every frame.~~ Measured later the
+   same day and wrong: see "What GTK redraws per frame" below. Equal
+   nodes for bitmap draws, rectangles and rounded rectangles would not
+   shrink what is redrawn: the damage is limited to a quarter of the
+   window already.
 2. The bitmap that is drawn into and converted in every frame
    (`Bitmap.getSnapshot()` drops the texture for every `Canvas` made for
    the bitmap).
 3. JNI cost per drawing call (`IndirectReferenceTable::Add` alone is
    2 %): fewer calls per operation, no `GetObjectClass` per call.
 4. `TextureView` frames as dmabuf textures with graphics offload (#286).
+
+### What GTK redraws per frame
+
+The damage GTK hands to the compositor, read from the protocol
+(`flatpak run --env=WAYLAND_DEBUG=client`, the `wl_surface.damage_buffer`
+requests of Mesa's Vulkan queue for the window's surface; no build
+needed), same screen, engine with the recordings, 3194 frames at 61
+frames per second:
+
+- Four rectangles in every frame, together 26 % of the 1116x2484
+  window (median, mean and maximum are the same; no frame above 90 %).
+  **Inference:** they are the areas of the animating `TextureView`s
+  and of the animated Compose content (not mapped to views one by one).
+- So GTK's diff of the frame's nodes against the frame before works on
+  this screen. What it cannot keep are the `TextureView` textures, new
+  in every frame, and the cairo nodes of paths seen for the first time.
+- Five more surfaces of the process commit and ask for a frame
+  callback in every frame without attaching a buffer (**inference:**
+  one per `TextureView`); that belongs to #286.
+
+What is left of `main`'s load is therefore not a missed partial redraw
+but the work itself: the `TextureView` frames through GTK (#286) and one
+pass of Compose's drawing per frame, which the app asks for.
 
 ## Can ATL apps share memory, and what it means for the Flatpak plan
 
