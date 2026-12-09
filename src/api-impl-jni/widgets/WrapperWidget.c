@@ -553,8 +553,6 @@ static void wrapper_widget_snapshot(GtkWidget *widget, GdkSnapshot *snapshot)
 				stat->draw_us += g_get_monotonic_time() - start;
 			}
 		}
-		if (draw_stats && snapshot_in_progress == 1)
-			draw_stats_print();
 	} else {
 		GtkWidget *widget = &wrapper->parent_instance;
 		GtkWidget *child = gtk_widget_get_first_child(widget);
@@ -568,6 +566,8 @@ static void wrapper_widget_snapshot(GtkWidget *widget, GdkSnapshot *snapshot)
 	}
 
 	snapshot_in_progress--;
+	if (draw_stats > 0 && !snapshot_in_progress)
+		draw_stats_print();
 }
 
 static void wrapper_widget_class_init(WrapperWidgetClass *class)
