@@ -104,6 +104,17 @@ inside).
   coordinates; a change of the scale factor records again.
 - `LAYER_TYPE_SOFTWARE`: not implemented in ATL, nothing to keep.
 
+# Measured
+
+Duolingo's home screen (`ATL_DRAW_STATS=1`): `FragmentContainerView` and
+`ConstraintLayout` replay 61 times per second with no failed replay;
+`AndroidComposeView` below them still draws in every frame, because
+Compose invalidates it. The two ancestors were 0.3 ms of a 4.1 ms pass,
+so the gain on that screen is small
+([performance, section 13](../performance.md)). The gain is for views
+above something that changes without Compose in between: a list above a
+progress indicator, a screen above a blinking cursor or a video.
+
 # Consequences
 
 - A view of the framework (`api-impl`) that draws in Java and changes

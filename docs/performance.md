@@ -1548,6 +1548,68 @@ per path, so GTK's cache still finds a path drawn again).
 `PopupWindow.finalize()` released a GTK widget on the finalizer thread;
 it does so on the main thread now, as `View` does.
 
+## 13. What a frame costs while a view animates (issue #285, 2026-12-09)
+
+Duolingo's home screen, owner's data, 1116x2484 at scale 3, five Rive
+views animating; `main` uses 60 to 65 % of a core at the frequency the
+governor picks for that load (with another thread busy the same work
+shows as 35 %: compare runs only at the same load).
+
+`ATL_DRAW_STATS=1`, before the recordings, per frame (61 frames per
+second): `draw()` of `FragmentContainerView`, `ConstraintLayout` and
+`AndroidComposeView`, nested. 4.1 ms per frame in all, of which 3.8 ms
+are `AndroidComposeView`: the two views above it cost 0.15 ms each. The
+assumption of the issue, that the ancestors' `draw()` is the cost, does
+not hold here. Compose draws its whole content again in every frame, and
+it does so because the app animates Compose content in every frame
+(a tooltip on the path), not only because of the `TextureView`s: with
+`TextureView` frames that invalidate nothing (tried, not kept) it still
+drew 61 times per second. Android records the same again in every frame;
+recording is cheap there.
+
+`perf` with call graphs (`--call-graph fp --user-callchains`, symbols
+through `--symfs` with `usr` and `app` linked to the runtime's and the
+app's `files`), share of all samples of the process, `main` is 52 %:
+
+| Part | Before | After |
+|---|---|---|
+| GTK renders the frame (`gtk_widget_render`) | 16.2 | 15.5 |
+| of it: cairo draws nodes for the GPU renderer | 5.0 | 3.2 |
+| `Bitmap.native_create_texture` (one 190x178 bitmap, drawn with strokes, in every frame) | 3.6 | 3.8 |
+| `GskCanvas.native_drawText` | 2.5 | 0.2 |
+| `RenderNode.nativePatchNode` | 1.6 | 2.0 |
+| the app's compiled code (Compose) | 9.7 | 11.3 |
+| `libart` | 5.9 | 6.7 |
+
+What changed between the columns:
+
+- A view's `draw()` is recorded and replayed
+  ([decision](decisions/view-display-lists.md)): the two ancestors
+  replay 61 times per second, `AndroidComposeView` still draws.
+- `drawText()` keeps the render node per text, font and color.
+- `atl_path_for_gtk()` gives the same `GskPath` for the same content, so
+  a shape Compose builds again in every frame is a fill node GTK has in
+  its cache instead of a cairo node drawn on the main thread.
+
+`main` stayed at 60 to 65 % in `thrcpu.py`: what was saved is within the
+noise of that number. The profile is flat; what is left is one pass of
+Compose's drawing through JNI into new render nodes per frame, GTK
+rendering the window from them, and the bitmap.
+
+Open, in the order of what the profile shows:
+
+1. GTK renders the whole window in every frame, since most nodes of the
+   frame are new objects. Nodes that are equal to the frame before would
+   let GTK's diff limit the work to what changed: the same node for the
+   same bitmap draw, rectangle and rounded rectangle, as now for text
+   and paths.
+2. The bitmap that is drawn into and converted in every frame
+   (`Bitmap.getSnapshot()` drops the texture for every `Canvas` made for
+   the bitmap).
+3. JNI cost per drawing call (`IndirectReferenceTable::Add` alone is
+   2 %): fewer calls per operation, no `GetObjectClass` per call.
+4. `TextureView` frames as dmabuf textures with graphics offload (#286).
+
 ## Can ATL apps share memory, and what it means for the Flatpak plan
 
 Android shares between apps by **forking**: the zygote has the runtime,
