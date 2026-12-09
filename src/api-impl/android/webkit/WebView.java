@@ -383,28 +383,39 @@ public class WebView extends ViewGroup {
 	}
 
 	/* Android's interfaces answer synchronously, WebKit's script messages only asynchronously,
-	 * so each call is a synchronous request to the atl-bridge scheme, see internalBridgeCall */
+	 * so a call with a result is a synchronous request to the atl-bridge scheme, see
+	 * internalBridgeCall. Methods without a result go through the script message handler
+	 * atlBridge instead: a page's Content-Security-Policy (connect-src) refuses the requests,
+	 * but not the messages, and Android's interfaces work whatever the page's policy. */
 	private void updateBridgeScript() {
 		if (!settings.getJavaScriptEnabled()) {
 			heightFromPage = false;
 			return;
 		}
-		StringBuilder script = new StringBuilder("(function(){function call(n,m,a){var x=new XMLHttpRequest();"
-		    + "x.open('GET','atl-bridge:///'+encodeURIComponent(n)+'/'+encodeURIComponent(m)+'?'+encodeURIComponent(JSON.stringify(Array.prototype.slice.call(a))),false);"
-		    + "x.send();return JSON.parse(x.responseText)}"
-		    + "function add(n,m){var o=window[n]=window[n]||{};o[m]=function(){return call(n,m,arguments)}}");
+		StringBuilder script = new StringBuilder("(function(){var w=window.webkit,p=w&&w.messageHandlers&&w.messageHandlers.atlBridge;"
+		    + "function u(n,m,a){return 'atl-bridge:///'+encodeURIComponent(n)+'/'+encodeURIComponent(m)+'?'+encodeURIComponent(JSON.stringify(Array.prototype.slice.call(a)))}"
+		    + "function call(n,m,a){var x=new XMLHttpRequest();x.open('GET',u(n,m,a),false);x.send();return JSON.parse(x.responseText)}"
+		    + "function post(n,m,a){if(p)p.postMessage(u(n,m,a));else call(n,m,a)}"
+		    + "function add(n,m,v){var o=window[n]=window[n]||{};o[m]=v?function(){post(n,m,arguments)}:function(){return call(n,m,arguments)}}");
 		for (Map.Entry<String, Object> entry : javascriptInterfaces.entrySet()) {
+			/* a name is posted only if no method of that name has a result */
+			Map<String, Boolean> voidOnly = new java.util.LinkedHashMap<>();
 			for (Method method : entry.getValue().getClass().getMethods()) {
-				if (method.getDeclaringClass() != Object.class)
-					script.append("add(").append(JSONObject.quote(entry.getKey())).append(",").append(JSONObject.quote(method.getName())).append(");");
+				if (method.getDeclaringClass() != Object.class) {
+					boolean isVoid = method.getReturnType() == void.class;
+					Boolean known = voidOnly.get(method.getName());
+					voidOnly.put(method.getName(), known == null ? isVoid : known && isVoid);
+				}
 			}
+			for (Map.Entry<String, Boolean> name : voidOnly.entrySet())
+				script.append("add(").append(JSONObject.quote(entry.getKey())).append(",").append(JSONObject.quote(name.getKey())).append(name.getValue() ? ",1);" : ",0);");
 		}
 		/* The page height for wrap_content, followed as the page changes, like Android's WebView: the
 		 * document's height, or for a page of height:100% (equal to the viewport, 0 while the view is 0
 		 * high) the height of its content. hCaptcha's challenge appears long after loading, in such a page. */
 		script.append("if(window===window.top){var h=-1,q=0;function r(){q=0;var e=document.documentElement;if(!e)return;"
 		    + "var n=Math.ceil(e.getBoundingClientRect().height);if(n<=window.innerHeight)n=Math.max(n,e.scrollHeight);"
-		    + "if(n!==h){h=n;call('" + BRIDGE_INTERNAL + "','contentHeight',[n])}}"
+		    + "if(n!==h){h=n;post('" + BRIDGE_INTERNAL + "','contentHeight',[n])}}"
 		    + "function s(){if(!q)q=setTimeout(r,16)}" // not requestAnimationFrame: WebKit runs no frames while the view is 0 high
 		    + "new MutationObserver(s).observe(document,{childList:true,subtree:true,attributes:true,characterData:true});"
 		    + "addEventListener('load',s);addEventListener('resize',s)}");

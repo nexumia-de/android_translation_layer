@@ -53,6 +53,19 @@ static void bridge_uri_scheme_request_cb(WebKitURISchemeRequest *request, gpoint
 	g_object_unref(stream);
 }
 
+/* the same calls as atl-bridge: requests, for methods without a result. Script messages are
+ * not subject to the page's Content-Security-Policy; a page with connect-src (Doctolib's)
+ * refused the atl-bridge requests, so window.ReactNativeWebView.postMessage never arrived */
+static void bridge_message_cb(WebKitUserContentManager *manager, JSCValue *value, WrapperWidget *wrapper)
+{
+	JNIEnv *env = get_jni_env();
+	char *uri = jsc_value_to_string(value);
+	jstring result = J__WebView__internalBridgeCall(env, wrapper->jobj, _JSTRING(uri));
+	if (result)
+		(*env)->DeleteLocalRef(env, result);
+	g_free(uri);
+}
+
 static void evaluate_cb(GObject *source, GAsyncResult *result, gpointer user_data)
 {
 	JNIEnv *env = get_jni_env();
@@ -218,6 +231,9 @@ static WebKitWebView *get_web_view(GtkWidget *box, gboolean javascript_enabled)
 		/* debugging: the page's console.log and errors on stdout */
 		if (getenv("ATL_WEBVIEW_CONSOLE"))
 			webkit_settings_set_enable_write_console_messages_to_stdout(webkit_web_view_get_settings(WEBKIT_WEB_VIEW(webview)), TRUE);
+		WebKitUserContentManager *manager = webkit_web_view_get_user_content_manager(WEBKIT_WEB_VIEW(webview));
+		g_signal_connect(manager, "script-message-received::atlBridge", G_CALLBACK(bridge_message_cb), wrapper);
+		webkit_user_content_manager_register_script_message_handler(manager, "atlBridge", NULL);
 		g_signal_connect(webview, "load-changed", G_CALLBACK(web_view_load_changed), wrapper);
 		g_signal_connect(webview, "decide-policy", G_CALLBACK(decide_policy), wrapper);
 		g_signal_connect(webview, "notify::uri", G_CALLBACK(web_view_uri_changed), wrapper);

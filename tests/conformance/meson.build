@@ -19,6 +19,7 @@ conformance_srcs = files(
 	'src/de/nexumia/atl/conformance/UriTest.java',
 	'src/de/nexumia/atl/conformance/UtilTest.java',
 	'src/de/nexumia/atl/conformance/ViewMatrixTest.java',
+	'src/de/nexumia/atl/conformance/WebViewBridgeTest.java',
 	'src/de/nexumia/atl/conformance/ViewDrawTest.java',
 	'src/de/nexumia/atl/conformance/WebSettingsTest.java',
 )
