@@ -49,7 +49,26 @@ JNIEXPORT jlong JNICALL Java_android_graphics_Bitmap_native_1create_1texture(JNI
 				off_screen_renderer = g_object_new(renderer_type, NULL);
 				gsk_renderer_realize_for_display(off_screen_renderer, off_screen_display, NULL);
 			}
-			texture = gsk_renderer_render_texture(off_screen_renderer, node, &bounds);
+			gint64 t0 = g_get_monotonic_time();
+			const char *mode = getenv("DBG_BMP");
+			if (mode && mode[0] == 'c') {
+				renderer = gsk_cairo_renderer_new();
+				gsk_renderer_realize(renderer, NULL, NULL);
+				texture = gsk_renderer_render_texture(renderer, node, &bounds);
+				gsk_renderer_unrealize(renderer);
+				g_object_unref(renderer);
+			} else {
+				texture = gsk_renderer_render_texture(off_screen_renderer, node, &bounds);
+			}
+			{
+				static gint64 total, last; static int count, pixels;
+				gint64 now = g_get_monotonic_time();
+				total += now - t0; count++; pixels += width * height / 1000;
+				if (now - last > 5000000) {
+					fprintf(stderr, "DBGBMP mode %s: %d textures, %lld us total, avg %lld us, avg %d kpx, last %dx%d node %s\n", mode ? mode : "gpu", count, (long long)total, (long long)(total / count), pixels / count, width, height, g_type_name_from_instance((GTypeInstance *)node));
+					total = 0; count = 0; pixels = 0; last = now;
+				}
+			}
 		} else {
 			renderer = gsk_cairo_renderer_new();
 			gsk_renderer_realize(renderer, NULL, NULL);
