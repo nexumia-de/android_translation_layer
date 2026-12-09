@@ -246,6 +246,7 @@ public abstract class Context {
 		 * use Uri and its inner class Builder at the same time, the static initializers of
 		 * Uri and of its subclass HierarchicalUri wait for each other forever */
 		android.net.Uri.EMPTY.getClass();
+		DBGPROF_start();
 		ATLLoadedApp loaded_app = ATLLoadedApp.getPrimaryApplication();
 		/* apps made for Android before 6 never ask: one review before their code runs */
 		android.atl.ATLPermissions.legacyReviewIfNeeded(loaded_app.effective_sdk_compat);
@@ -920,4 +921,44 @@ public abstract class Context {
 	public abstract int getThemeResId();
 
 	public abstract ATLLoadedApp get_atl_loaded_app();
+
+	/* DEBUG, not for merge: -X -Ddbgprof=1 samples the Java stacks of the main thread and of "Thread-*" every 10 ms */
+	static void DBGPROF_start() {
+		if (System.getProperty("dbgprof") == null) return;
+		final Thread main = Thread.currentThread();
+		Thread t = new Thread(new Runnable() { public void run() {
+			java.util.HashMap<String, int[]> top = new java.util.HashMap<>(), sig = new java.util.HashMap<>(), own = new java.util.HashMap<>();
+			int n = 0; long last = System.currentTimeMillis();
+			while (true) {
+				try { Thread.sleep(10); } catch (InterruptedException e) {}
+				java.util.ArrayList<Thread> ts = new java.util.ArrayList<>(); ts.add(main);
+				if (n % 4 == 0) for (Thread x : Thread.getAllStackTraces().keySet()) if (x.getName().startsWith("Thread-")) ts.add(x);
+				for (Thread x : ts) {
+					StackTraceElement[] st = x.getStackTrace();
+					if (st.length == 0) continue;
+					String who = x == main ? "main" : "T";
+					String t0 = st[0].getClassName() + "." + st[0].getMethodName();
+					if (t0.equals("android.os.MessageQueue.nativePollOnce") || t0.endsWith("Object.wait") || t0.endsWith(".park") || t0.endsWith("Thread.sleep")) t0 = "IDLE";
+					add(top, who + " " + t0);
+					StringBuilder sb = new StringBuilder(who);
+					for (int i = 0; i < Math.min(7, st.length); i++) sb.append(" < ").append(st[i].getClassName()).append('.').append(st[i].getMethodName());
+					if (!t0.equals("IDLE")) add(sig, sb.toString());
+					if (!t0.equals("IDLE")) for (StackTraceElement el : st) { String c = el.getClassName(); if (c.startsWith("android.") || c.startsWith("com.android.")) { add(own, who + " " + c + "." + el.getMethodName()); } }
+				}
+				n++;
+				if (System.currentTimeMillis() - last > 20000) {
+					dump("TOP", top, n, 30); dump("SIG", sig, n, 25); dump("INCL", own, n, 45);
+					top.clear(); sig.clear(); own.clear(); n = 0; last = System.currentTimeMillis();
+				}
+			}
+		}
+		void add(java.util.HashMap<String, int[]> m, String k) { int[] c = m.get(k); if (c == null) m.put(k, c = new int[1]); c[0]++; }
+		void dump(String tag, final java.util.HashMap<String, int[]> m, int n, int max) {
+			java.util.ArrayList<String> ks = new java.util.ArrayList<>(m.keySet());
+			java.util.Collections.sort(ks, new java.util.Comparator<String>() { public int compare(String a, String b) { return m.get(b)[0] - m.get(a)[0]; } });
+			for (int i = 0; i < Math.min(max, ks.size()); i++) System.err.println("DBGPROF " + tag + " " + n + " " + m.get(ks.get(i))[0] + " " + ks.get(i));
+		}}, "atl-dbgprof");
+		t.setDaemon(true);
+		t.start();
+	}
 }
