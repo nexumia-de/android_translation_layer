@@ -26,7 +26,7 @@ public class ViewRedrawTest extends ActivityInstrumentationTestCase2<DrawActivit
 		}
 
 		@Override
-		protected void onDraw(Canvas canvas) {
+		public void onDraw(Canvas canvas) {
 			draws.incrementAndGet();
 		}
 	}
@@ -40,7 +40,7 @@ public class ViewRedrawTest extends ActivityInstrumentationTestCase2<DrawActivit
 		}
 
 		@Override
-		protected void onDraw(Canvas canvas) {
+		public void onDraw(Canvas canvas) {
 			draws.incrementAndGet();
 		}
 	}
