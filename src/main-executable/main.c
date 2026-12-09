@@ -2549,6 +2549,38 @@ static void pregrow_stack()
 #pragma GCC diagnostic pop
 }
 
+/* GLib's network monitor in a Flatpak is the network portal's: it reports "no network" until the
+ * portal's first answer arrives through the main loop, some milliseconds later. An app that asks
+ * at start (Doctolib: expo-network's NetworkCallback registration, then the page showed "You are
+ * not connected to the internet" once) saw ConnectivityManager say offline. The answer is
+ * awaited here, before app code runs; offline, the portal's answer changes nothing and the wait
+ * ends after a short time. */
+static void network_monitor_notify_cb(GObject *monitor, GParamSpec *pspec, gboolean *answered)
+{
+	*answered = TRUE;
+}
+
+static gboolean network_monitor_timeout_cb(gboolean *timed_out)
+{
+	*timed_out = TRUE;
+	return G_SOURCE_REMOVE;
+}
+
+static void wait_for_network_monitor(void)
+{
+	GNetworkMonitor *monitor = g_network_monitor_get_default();
+	if (g_network_monitor_get_network_available(monitor) || strcmp(G_OBJECT_TYPE_NAME(monitor), "GNetworkMonitorPortal"))
+		return;
+	gboolean answered = FALSE, timed_out = FALSE;
+	gulong handler = g_signal_connect(monitor, "notify", G_CALLBACK(network_monitor_notify_cb), &answered);
+	guint timeout = g_timeout_add(300, G_SOURCE_FUNC(network_monitor_timeout_cb), &timed_out);
+	while (!answered && !timed_out)
+		g_main_context_iteration(NULL, TRUE);
+	g_signal_handler_disconnect(monitor, handler);
+	if (!timed_out)
+		g_source_remove(timeout);
+}
+
 int main(int argc, char **argv)
 {
 	GtkApplication *app;
@@ -2606,6 +2638,8 @@ int main(int argc, char **argv)
 	// cmdline related setup
 	init_cmd_parameters(G_APPLICATION(app), callback_data);
 	g_application_set_option_context_summary(G_APPLICATION(app), "a translation layer for running android applications natively on Linux");
+
+	wait_for_network_monitor();
 
 	g_signal_connect(app, "activate", G_CALLBACK(activate), callback_data);
 	g_signal_connect(app, "open", G_CALLBACK(open), callback_data);
