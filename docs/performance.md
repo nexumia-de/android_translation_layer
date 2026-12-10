@@ -1680,6 +1680,13 @@ never merged):
   The first version waited with `eglClientWaitSync()` on the main
   thread, which blocked it 1.1 s of every 5 s (up to 16 ms at once);
   the sync file in the main loop replaced it.
+- GPU memory over 11 minutes (sum of `drm-resident-memory` per DRM
+  client, every 30 s): before 204–419 MB, after 214–360 MB, both a
+  sawtooth with drops every few minutes, no growth; `shmem` of the
+  scope 187–309 MB before, 258–324 MB after in shorter runs: the same
+  spread, a difference of a few tens of MB cannot be told from it. The
+  process' RSS grows about 20 MB per minute in both (not looked into).
+  The app did not crash in either run.
 - **Offload on this screen: none, before and after.** `GDK_DEBUG=offload`
   for the three visible views, in every frame: "Non-integral
   coordinates 141 311.667" (a view at a fractional logical position:
