@@ -218,6 +218,17 @@ static GdkTexture *import_drm_frame_desc_as_texture(const AVDRMFrameDescriptor *
 	return texture;
 }
 
+/* the widget that shows a Surface's frames; NULL for a surface without one (no surface, a released
+ * one, or the Surface of a SurfaceTexture the app made itself, as ExoPlayer's PlaceholderSurface):
+ * frames released to it are dropped */
+static SurfaceViewWidget *surface_widget(JNIEnv *env, jobject surface_obj)
+{
+	GtkWidget *widget = surface_obj ? _PTR(_GET_LONG_FIELD(surface_obj, "widget")) : NULL;
+	GtkWidget *child = widget ? gtk_widget_get_first_child(widget) : NULL;
+
+	return child ? SURFACE_VIEW_WIDGET(child) : NULL;
+}
+
 JNIEXPORT void JNICALL Java_android_media_MediaCodec_native_1configure_1video(JNIEnv *env, jobject this, jlong codec, jobject csd0, jobject csd1, jobject surface_obj)
 {
 	struct ATL_codec_context *ctx = _PTR(codec);
@@ -278,8 +289,15 @@ JNIEXPORT void JNICALL Java_android_media_MediaCodec_native_1configure_1video(JN
 		i++;
 	}
 
-	SurfaceViewWidget *surface_view_widget = SURFACE_VIEW_WIDGET(gtk_widget_get_first_child(_PTR(_GET_LONG_FIELD(surface_obj, "widget"))));
-	ctx->video.surface_view_widget = surface_view_widget;
+	ctx->video.surface_view_widget = surface_widget(env, surface_obj);
+}
+
+JNIEXPORT void JNICALL Java_android_media_MediaCodec_native_1setOutputSurface(JNIEnv *env, jobject this, jlong codec, jobject surface_obj)
+{
+	struct ATL_codec_context *ctx = _PTR(codec);
+
+	if (ctx->codec->codec_type == AVMEDIA_TYPE_VIDEO)
+		ctx->video.surface_view_widget = surface_widget(env, surface_obj);
 }
 
 JNIEXPORT void JNICALL Java_android_media_MediaCodec_native_1start(JNIEnv *env, jobject this, jlong codec)
@@ -480,6 +498,10 @@ JNIEXPORT void JNICALL Java_android_media_MediaCodec_native_1releaseOutputBuffer
 		if (!frame)
 			return;
 
+		if (render && !ctx->video.surface_view_widget) {
+			av_frame_free(&frame);
+			return;
+		}
 		if (!render) {
 			fprintf(stderr, "skipping %dx%d frame!\n", frame->width, frame->height);
 			av_frame_free(&frame);

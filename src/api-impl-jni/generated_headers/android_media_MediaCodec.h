@@ -41,6 +41,14 @@ JNIEXPORT void JNICALL Java_android_media_MediaCodec_native_1configure_1video
 
 /*
  * Class:     android_media_MediaCodec
+ * Method:    native_setOutputSurface
+ * Signature: (JLandroid/view/Surface;)V
+ */
+JNIEXPORT void JNICALL Java_android_media_MediaCodec_native_1setOutputSurface
+  (JNIEnv *, jobject, jlong, jobject);
+
+/*
+ * Class:     android_media_MediaCodec
  * Method:    native_start
  * Signature: (J)V
  */

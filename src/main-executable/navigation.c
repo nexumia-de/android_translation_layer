@@ -10,13 +10,18 @@
 #include "../api-impl-jni/app/android_app_Activity.h"
 #include "../api-impl-jni/app/dialog.h"
 #include "../api-impl-jni/widgets/WrapperWidget.h"
+#include "../api-impl-jni/widgets/atl_rotate_box.h"
 
 #include "navigation.h"
 
-#define EDGE_WIDTH 20       /* logical px from the edge where a back swipe may start */
-#define TAKE_DISTANCE 16    /* inward movement after which the swipe takes the touch from the app */
-#define TRIGGER_DISTANCE 72 /* inward movement after which releasing goes back */
-#define HINT_SIZE 40
+/* Sizes in logical px. The swipe works in the coordinates of the window's content, which its box
+ * lays out in the app's pixels (see atl_rotate_box.h): there they are multiplied by the density
+ * scale, or the zone, the distances and the hint would shrink by it. */
+#define EDGE_WIDTH (20 * atl_display_scale())       /* from the edge where a back swipe may start */
+#define TAKE_DISTANCE (16 * atl_display_scale())    /* inward movement after which the swipe takes the touch from the app */
+#define TRIGGER_DISTANCE (72 * atl_display_scale()) /* inward movement after which releasing goes back */
+#define HINT_SIZE ((int)(40 * atl_display_scale()))
+#define HINT_ICON_SIZE ((int)(16 * atl_display_scale()))
 
 #define KEY_ACTION_DOWN 0
 #define KEY_ACTION_UP 1
@@ -136,7 +141,10 @@ static struct {
 static void hint_update(double inward, double y)
 {
 	if (!edge.hint) {
-		edge.hint = gtk_button_new_from_icon_name(edge.side > 0 ? "go-previous-symbolic" : "go-next-symbolic");
+		GtkWidget *icon = gtk_image_new_from_icon_name(edge.side > 0 ? "go-previous-symbolic" : "go-next-symbolic");
+		gtk_image_set_pixel_size(GTK_IMAGE(icon), HINT_ICON_SIZE);
+		edge.hint = gtk_button_new();
+		gtk_button_set_child(GTK_BUTTON(edge.hint), icon);
 		gtk_widget_add_css_class(edge.hint, "osd");
 		gtk_widget_add_css_class(edge.hint, "circular");
 		gtk_widget_set_can_target(edge.hint, FALSE);
@@ -157,6 +165,25 @@ static void hint_update(double inward, double y)
 		gtk_widget_add_css_class(edge.hint, "suggested-action");
 	else
 		gtk_widget_remove_css_class(edge.hint, "suggested-action");
+}
+
+/* an event's position in the coordinates of the content, as the drag gesture's: the surface
+ * position goes through the box's transform (density scale, landscape turn) */
+static gboolean event_content_position(GdkEvent *event, double *x, double *y)
+{
+	GtkNative *native = gtk_widget_get_native(edge.content);
+	double surface_x, surface_y, native_x, native_y;
+	graphene_point_t point;
+
+	if (!native || !gdk_event_get_position(event, &surface_x, &surface_y))
+		return FALSE;
+	gtk_native_get_surface_transform(native, &native_x, &native_y);
+	if (!gtk_widget_compute_point(GTK_WIDGET(native), edge.content,
+	                              &GRAPHENE_POINT_INIT(surface_x - native_x, surface_y - native_y), &point))
+		return FALSE;
+	*x = point.x;
+	*y = point.y;
+	return TRUE;
 }
 
 static void edge_reset(void)
@@ -214,8 +241,10 @@ static void on_drag_update(GtkGestureDrag *gesture, double offset_x, double offs
 	GtkWidget *target = gtk_widget_pick(edge.content, edge.start_x, edge.start_y, GTK_PICK_DEFAULT);
 	if (event && target)
 		view_cancel_touch_sequence(target, event);
-	if (event)
-		gdk_event_get_position(event, &edge.taken_x, &edge.taken_y);
+	if (!event || !event_content_position(event, &edge.taken_x, &edge.taken_y)) {
+		edge.taken_x = edge.start_x + offset_x;
+		edge.taken_y = edge.start_y + offset_y;
+	}
 	edge.taken_offset_x = offset_x;
 	edge.taken_offset_y = offset_y;
 	edge.sequence = sequence;
@@ -266,7 +295,7 @@ static gboolean on_taken_event(GtkEventControllerLegacy *controller, GdkEvent *e
 		default:
 			return TRUE;
 	}
-	if (!gdk_event_get_position(event, &x, &y))
+	if (!event_content_position(event, &x, &y))
 		return TRUE;
 	double offset_x = edge.taken_offset_x + x - edge.taken_x;
 	double offset_y = edge.taken_offset_y + y - edge.taken_y;

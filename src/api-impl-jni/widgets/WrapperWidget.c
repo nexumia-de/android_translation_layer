@@ -772,12 +772,20 @@ static int map_meta_state(GdkModifierType state)
 #define ACTION_DOWN 0
 #define ACTION_UP   1
 
+/* android_view_inputmethod_InputMethodManager.c */
+gboolean atl_input_cursor_key_at_text_edge(GtkWidget *widget, guint keyval);
+
 static gboolean on_key_pressed(GtkEventControllerKey *controller, guint keyval, guint keycode, GdkModifierType state, WrapperWidget *wrapper)
 {
 	JNIEnv *env = get_jni_env();
 
+	if (atl_input_cursor_key_at_text_edge(GTK_WIDGET(wrapper), keyval))
+		return TRUE;
+
 	jobject key_event = J_new__KeyEvent(env, (jlong)0, (jlong)0, ACTION_DOWN, map_key_code(keyval), 0, map_meta_state(state));
 	_SET_INT_FIELD(key_event, "unicodeValue", gdk_keyval_to_unicode(keyval));
+	_SET_INT_FIELD(key_event, "mSource", 0x101); // InputDevice.SOURCE_KEYBOARD
+	_SET_INT_FIELD(key_event, "mFlags", 0x2 | 0x4); // FLAG_SOFT_KEYBOARD | FLAG_KEEP_TOUCH_MODE
 	gboolean ret = J__View__dispatchKeyEvent(env, wrapper->jobj, key_event);
 	if ((*env)->ExceptionCheck(env))
 		atl_callback_exception(env);
@@ -788,8 +796,13 @@ static gboolean on_key_released(GtkEventControllerKey *controller, guint keyval,
 {
 	JNIEnv *env = get_jni_env();
 
+	if (atl_input_cursor_key_at_text_edge(GTK_WIDGET(wrapper), keyval))
+		return TRUE;
+
 	jobject key_event = J_new__KeyEvent(env, (jlong)0, (jlong)0, ACTION_UP, map_key_code(keyval), 0, map_meta_state(state));
 	_SET_INT_FIELD(key_event, "unicodeValue", gdk_keyval_to_unicode(keyval));
+	_SET_INT_FIELD(key_event, "mSource", 0x101); // InputDevice.SOURCE_KEYBOARD
+	_SET_INT_FIELD(key_event, "mFlags", 0x2 | 0x4); // FLAG_SOFT_KEYBOARD | FLAG_KEEP_TOUCH_MODE
 	gboolean ret = J__View__dispatchKeyEvent(env, wrapper->jobj, key_event);
 	if ((*env)->ExceptionCheck(env))
 		atl_callback_exception(env);
