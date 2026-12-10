@@ -45,6 +45,8 @@ public class TextureView extends View {
 	protected native long native_constructor(Context context, AttributeSet attrs);
 	private static native void native_setOpaque(long widget, boolean opaque);
 	private static native boolean native_getPixels(long widget, int[] pixels, int width, int height);
+	private static native void native_setTransform(long widget, float[] values);
+	private final Matrix transform = new Matrix();
 
 	/* the widget got a size */
 	@Export
@@ -111,7 +113,27 @@ public class TextureView extends View {
 		return opaque;
 	}
 
-	public void setTransform(Matrix transform) {}
+	/* the content is drawn through the matrix (in the view's pixels) and clipped to the view;
+	 * getBitmap() keeps returning the untransformed frame, as on Android */
+	public void setTransform(Matrix transform) {
+		if (transform == null || transform.isIdentity()) {
+			this.transform.reset();
+			native_setTransform(widget, null);
+		} else {
+			this.transform.set(transform);
+			float[] values = new float[9];
+			transform.getValues(values);
+			native_setTransform(widget, values);
+		}
+		invalidate();
+	}
+
+	public Matrix getTransform(Matrix transform) {
+		if (transform == null)
+			transform = new Matrix();
+		transform.set(this.transform);
+		return transform;
+	}
 
 	public Bitmap getBitmap() {
 		return getBitmap(getWidth(), getHeight());
