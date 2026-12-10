@@ -326,6 +326,11 @@ field did not arrive; keyboard input into ATL apps is unverified
 headless. The first tap after a new window often only focuses it; tap
 twice when a tap seems lost.
 
+`wl-pointer key NAME ...` (one virtual keyboard, xkb keysym names, e.g.
+`key Shift+b key e key r`) types into a page in a WebView since 2026-12-09
+(#298; before, GTK's focus was never in the `WebKitWebView`): Doctolib's
+search field got "dentist" and "Berlin".
+
 To test a form anyway, preload `tools/atl-fill-text.c`: it fills every
 `EditText` shortly after it is created, through GTK's own setter, so the
 app's text listeners run as with typing. It found the Duolingo sign-in
@@ -393,6 +398,29 @@ window has a title bar of about 46 logical px. For the owner's look set
 `gsettings set org.gnome.desktop.interface accent-color green` and
 `color-scheme prefer-dark` for `claude` (settings reach the app through
 the portal).
+
+## Inspecting a running app
+
+* **A page in a WebView.** With `WEBKIT_INSPECTOR_HTTP_SERVER=127.0.0.1:9333`
+  in the app's environment (`flatpak run --env=...`), WebKit lists its pages
+  on `http://127.0.0.1:9333/` and serves the inspector protocol on
+  `ws://127.0.0.1:9333/socket/<connection>/<target>/WebPage`. A page is
+  reached through `Target.sendMessageToTarget` with the `page-...` target
+  id from the first `Target.targetCreated` event; `Runtime.evaluate` then
+  reads anything the page sees (`navigator.language`, `innerWidth`,
+  `devicePixelRatio`, `navigator.onLine`, `document.activeElement`,
+  `document.hasFocus()`) or finds an element's position for a tap. A
+  stdlib-only Python client is about 70 lines (no `websocket` module on
+  the phone).
+* **Java.** `JDWP_LISTEN=<port>` starts the VM suspended until `jdb
+  -attach 127.0.0.1:<port>` connects. jdb's `monitor` commands race with
+  `monitor cont` ("Thread has been resumed"); drive jdb from a script that
+  waits for `Breakpoint hit`, sends `where`, `print`, `eval`, then `cont`.
+  `eval` calls methods, natives too: `this.native_measure(this.widget, 0, 0)`
+  followed by `getMeasuredWidth()` gives a GTK label's natural width, which
+  showed that a label was drawn at another size than its text was measured
+  (Doctolib's tab labels). A breakpoint suspends all threads for about a
+  second per command, which changes timing (races at start look different).
 
 ## Which app methods ran
 

@@ -1101,7 +1101,10 @@ public final class Configuration implements Comparable<Configuration> {
 	public void setToDefaults() {
 		fontScale = 1;
 		mcc = mnc = 0;
-		locale = new Locale("en", "US");
+		/* no locale, as on Android: a new Configuration given to createConfigurationContext or
+		 * updateConfiguration (AppCompat's night mode) keeps the locale it is applied to; the
+		 * system's comes from Locale.getDefault() (Context.sys_config, Resources) */
+		locale = null;
 		userSetLocale = false;
 		touchscreen = TOUCHSCREEN_UNDEFINED;
 		keyboard = KEYBOARD_UNDEFINED;
@@ -1520,9 +1523,11 @@ public final class Configuration implements Comparable<Configuration> {
 	* @return The locale list.
 	*/
 	public LocaleList getLocales() {
-		return LocaleList.getDefault();
-		/*fixUpLocaleList();
-		return mLocaleList;*/
+		if (locale == null)
+			return LocaleList.getEmptyLocaleList();
+		/* the system's list (the host's languages, see Context) when this is its first locale */
+		LocaleList system = LocaleList.getDefault();
+		return locale.equals(system.get(0)) ? system : new LocaleList(locale);
 	}
 	/**
 	* Set the locale list. This is the preferred way for setting up the locales (instead of using
@@ -1536,9 +1541,9 @@ public final class Configuration implements Comparable<Configuration> {
 	* @param locales The locale list. If null, an empty LocaleList will be assigned.
 	*/
 	public void setLocales(LocaleList locales) {
-		/*mLocaleList = locales == null ? LocaleList.getEmptyLocaleList() : locales;
-		locale = mLocaleList.get(0);
-		setLayoutDirection(locale);*/
+		locale = locales == null || locales.isEmpty() ? null : locales.get(0);
+		if (locale != null)
+			setLayoutDirection(locale);
 	}
 
 	/**

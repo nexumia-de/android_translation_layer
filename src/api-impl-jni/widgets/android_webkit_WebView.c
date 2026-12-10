@@ -390,6 +390,29 @@ JNIEXPORT void JNICALL Java_android_webkit_WebView_native_1evaluateJavascript(JN
 	webkit_web_view_evaluate_javascript(webview, _CSTRING(script), -1, NULL, NULL, NULL, evaluate_cb, callback ? (*env)->NewGlobalRef(env, callback) : NULL);
 }
 
+/* LocaleList.toLanguageTags() of the app ("de-DE,en"): WebKit's Accept-Language header and
+ * navigator.language(s), as Android's WebView takes them from the app's locales */
+JNIEXPORT void JNICALL Java_android_webkit_WebView_native_1setPreferredLanguages(JNIEnv *env, jclass class, jstring tags_jstr)
+{
+	if (!tags_jstr)
+		return;
+	const char *tags = (*env)->GetStringUTFChars(env, tags_jstr, NULL);
+	char **languages = g_strsplit(tags, ",", -1);
+	(*env)->ReleaseStringUTFChars(env, tags_jstr, tags);
+	if (languages[0] && languages[0][0])
+		webkit_web_context_set_preferred_languages(webkit_web_context_get_default(), (const char *const *)languages);
+	g_strfreev(languages);
+}
+
+/* the WebKitWebView itself takes GTK's focus (keys, the input method); FALSE before it exists */
+JNIEXPORT jboolean JNICALL Java_android_webkit_WebView_native_1grabFocus(JNIEnv *env, jobject this, jlong widget_ptr)
+{
+	GtkWidget *webview = gtk_widget_get_first_child(GTK_WIDGET(_PTR(widget_ptr)));
+	if (!webview || !WEBKIT_IS_WEB_VIEW(webview))
+		return FALSE;
+	return gtk_widget_grab_focus(webview);
+}
+
 JNIEXPORT void JNICALL Java_android_webkit_WebView_native_1updateContentHeight(JNIEnv *env, jobject this, jlong widget_ptr)
 {
 	GtkWidget *box = _PTR(widget_ptr);

@@ -3,7 +3,9 @@ package android.webkit;
 import android.atl.annotation.Export;
 import android.content.Context;
 import android.content.res.AssetManager;
+import android.graphics.Rect;
 import android.net.Uri;
+import android.os.LocaleList;
 import android.util.AttributeSet;
 import android.util.Base64;
 import android.view.MotionEvent;
@@ -56,13 +58,35 @@ public class WebView extends ViewGroup {
 			}
 			System.loadLibrary("translation_layer_webkit");
 			webkitLoaded = true;
+			/* Accept-Language and navigator.language(s) from the app's locales, as Android's
+			 * WebView does; WebKit would take them from the environment, where ATL has
+			 * LC_ALL=C.UTF-8 (navigator.language was "C") */
+			native_setPreferredLanguages(LocaleList.getDefault().toLanguageTags());
 			/* the cookies the app set so far, before the first page */
 			CookieManager.attachWebKit();
 		}
 	}
 
+	/* keys and the input method go to the widget that has GTK's focus: the WebKitWebView, not
+	 * the box around it. Without it the page's focused field got no typing (Doctolib's search:
+	 * the field was document.activeElement, document.hasFocus() false). */
+	@Override
+	public boolean requestFocus(int direction, Rect previouslyFocusedRect) {
+		if (webkitLoaded && isEnabled() && isFocusable() && getVisibility() == VISIBLE && native_grabFocus(widget))
+			return true;
+		return super.requestFocus(direction, previouslyFocusedRect);
+	}
+
+	@Override
+	public boolean isFocused() {
+		return hasFocus();
+	}
+
 	@Override
 	public boolean onTouchEvent(MotionEvent event) {
+		/* a touched WebView takes the focus, as on Android, so the page's fields get keys */
+		if (event.getActionMasked() == MotionEvent.ACTION_DOWN && webkitLoaded && !hasFocus())
+			requestFocus();
 		if (event.getActionMasked() == MotionEvent.ACTION_DOWN)
 			coveredGesture = webkitLoaded && isCoveredForGtk(event.getX(), event.getY());
 		if (!coveredGesture)
@@ -81,8 +105,7 @@ public class WebView extends ViewGroup {
 	private boolean coveredDragging;
 
 	private void dispatchCoveredTouch(MotionEvent event) {
-		/* CSS pixels per view pixel, from the page: WebKit's zoom differs from the density
-		 * (Doctolib: innerWidth 720 in a view 720 pixels wide at density 2) */
+		/* CSS pixels per view pixel, from the page (1 / density, see docs/hidpi.md) */
 		String k = "(innerWidth/" + Math.max(1, getWidth()) + ")";
 		float x = event.getX(), y = event.getY();
 		switch (event.getActionMasked()) {
@@ -214,10 +237,11 @@ public class WebView extends ViewGroup {
 		}
 	}
 
-	// wrap_content means the height of the page, as on Android
+	// wrap_content means the height of the page, as on Android: CSS pixels are dp
 	@Override
 	protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-		setMeasuredDimension(getDefaultSize(getSuggestedMinimumWidth(), widthMeasureSpec), resolveSize(contentHeight, heightMeasureSpec));
+		int height = (int)Math.ceil(contentHeight * getResources().getDisplayMetrics().density);
+		setMeasuredDimension(getDefaultSize(getSuggestedMinimumWidth(), widthMeasureSpec), resolveSize(height, heightMeasureSpec));
 	}
 
 	@Override
@@ -575,6 +599,8 @@ public class WebView extends ViewGroup {
 	private native void native_loadDataWithBaseURL(long widget, String baseUrl, String data, String mimeType, String encoding, boolean javaScriptEnabled);
 	private native void native_loadUrl(long widget, String url, boolean javaScriptEnabled, String[] headers);
 	private native void native_updateContentHeight(long widget);
+	private static native void native_setPreferredLanguages(String languageTags);
+	private native boolean native_grabFocus(long widget);
 	private native void native_setUserScript(long widget, String script, boolean javaScriptEnabled);
 	private native void native_setUserAgent(long widget, String userAgent, boolean javaScriptEnabled);
 	private native void native_changeUserAgent(long widget, String userAgent);

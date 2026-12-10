@@ -60,7 +60,10 @@ public class Button extends TextView {
 	public native CharSequence getText();
 
 	@Override
-	public native void setTextSize(float size);
+	void applyTextSize(float size) {
+		native_setTextSize(size);
+	}
+	private native void native_setTextSize(float size);
 
 	@Override
 	public void setHint(CharSequence s) {}

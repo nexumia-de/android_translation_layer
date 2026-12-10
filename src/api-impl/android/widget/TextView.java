@@ -96,7 +96,7 @@ public class TextView extends View {
 				setTextColor(a.getColorStateList(com.android.internal.R.styleable.TextView_textColor));
 			}
 			if (a.hasValue(com.android.internal.R.styleable.TextView_textSize)) {
-				setTextSize(a.getDimensionPixelSize(com.android.internal.R.styleable.TextView_textSize, 10));
+				setRawTextSize(a.getDimensionPixelSize(com.android.internal.R.styleable.TextView_textSize, 10));
 			}
 
 			Drawable left = a.getDrawable(com.android.internal.R.styleable.TextView_drawableLeft);
@@ -172,6 +172,7 @@ public class TextView extends View {
 			this.text = new android.text.SpannableString(this.text);
 		leadingMargin = getLeadingMargin();
 		leadingMarginPrefix = makeLeadingMarginPrefix(leadingMargin);
+		syncTextSizeWithPaint();
 		native_setText(text != null ? leadingMarginPrefix + text : null);
 		cutText = null;
 		showHintIfEmpty();
@@ -210,6 +211,7 @@ public class TextView extends View {
 
 	@Override
 	protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+		syncTextSizeWithPaint();
 		/* a LeadingMarginSpan added to the text after setText, followed by requestLayout */
 		int margin = getLeadingMargin();
 		if (margin != leadingMargin && text.length() != 0) {
@@ -300,18 +302,54 @@ public class TextView extends View {
 	private native void native_setSpanStyles(long widget, Layout layout, int offset);
 
 	public void setTextSize(int unit, float size) {
-		setTextSize(TypedValue.applyDimension(unit, size, getResources().getDisplayMetrics()));
+		setRawTextSize(TypedValue.applyDimension(unit, size, getResources().getDisplayMetrics()));
 	}
 
+	/* scaled pixels (sp), as on Android; ATL took pixels, which differ from sp at a density
+	 * above 1 (docs/hidpi.md) */
 	public void setTextSize(float size) {
+		setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
+	}
+
+	/* the text size in pixels: the paint, the widget, and a new layout, as Android's
+	 * setRawTextSize does (it requests a layout and redraws) */
+	void setRawTextSize(float size) {
 		/* the paint is what getLayout() measures with */
 		paint.setTextSize(size);
+		widgetTextSize = size;
+		applyTextSize(size);
+		requestLayout();
+		invalidate();
+	}
+
+	/* the size the widget shows; the paint can change without it: Android's TextView draws
+	 * with getPaint(), and AppCompatTextView below API 27 sets a size as getPaint().setTextSize()
+	 * plus requestLayout() (its auto-size helper). React Native's Text views do that through
+	 * setTextSize(COMPLEX_UNIT_PX, ...), so ATL's label kept the theme's 14sp while the text was
+	 * measured at its own size, and Doctolib's tab labels were cut ("Ho..."). */
+	private float widgetTextSize = -1;
+
+	private void syncTextSizeWithPaint() {
+		if (paint != null && paint.getTextSize() != widgetTextSize) {
+			widgetTextSize = paint.getTextSize();
+			applyTextSize(widgetTextSize);
+		}
+	}
+
+	/* the widget's side of setRawTextSize; Button, EditText and the GTK-drawn buttons have their own */
+	void applyTextSize(float size) {
 		native_setTextSize(size);
 		/* the label's size replaced the sizes of the spans */
 		if (spanStyled)
 			applySpanStyles();
 	}
 	private native void native_setTextSize(float size);
+
+	@Override
+	public void requestLayout() {
+		syncTextSizeWithPaint();
+		super.requestLayout();
+	}
 
 	private native final void native_setTextColor(int color);
 	private int current_text_color;
@@ -385,6 +423,9 @@ public class TextView extends View {
 			native_addClass(widget, "ATL-font-bold");
 		if (tf != null && tf.isItalic())
 			native_addClass(widget, "ATL-font-italic");
+		/* another font measures differently, as on Android */
+		requestLayout();
+		invalidate();
 	}
 
 	private int getTypefaceStyle() {
@@ -839,7 +880,7 @@ public class TextView extends View {
 		if (aa.hasValue(com.android.internal.R.styleable.TextAppearance_textColor))
 			setTextColor(aa.getColorStateList(com.android.internal.R.styleable.TextAppearance_textColor));
 		if (aa.hasValue(com.android.internal.R.styleable.TextAppearance_textSize))
-			setTextSize(aa.getDimensionPixelSize(com.android.internal.R.styleable.TextAppearance_textSize, 10));
+			setRawTextSize(aa.getDimensionPixelSize(com.android.internal.R.styleable.TextAppearance_textSize, 10));
 		Typeface font = typeface;
 		int style = getTypefaceStyle();
 		if (aa.hasValue(com.android.internal.R.styleable.TextAppearance_fontFamily)) {

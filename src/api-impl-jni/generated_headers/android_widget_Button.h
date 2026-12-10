@@ -291,10 +291,10 @@ JNIEXPORT jobject JNICALL Java_android_widget_Button_getText
 
 /*
  * Class:     android_widget_Button
- * Method:    setTextSize
+ * Method:    native_setTextSize
  * Signature: (F)V
  */
-JNIEXPORT void JNICALL Java_android_widget_Button_setTextSize
+JNIEXPORT void JNICALL Java_android_widget_Button_native_1setTextSize
   (JNIEnv *, jobject, jfloat);
 
 /*

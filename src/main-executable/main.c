@@ -18,6 +18,7 @@
 #include "app_info.h"
 #include "../api-impl-jni/widgets/atl_rotate_box.h"
 #include "back_button.h"
+#include "host_locale.h"
 #include "navigation.h"
 #include "libc_bio_path_overrides.h"
 #include "memory.h"
@@ -31,6 +32,7 @@
 #include <locale.h>
 #include <stdbool.h>
 #include <stdio.h>
+#include <string.h>
 #include <sys/resource.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -150,6 +152,9 @@ static void set_process_name(JNIEnv *env)
 	}
 }
 
+/* the host's locales as BCP 47 tags, read before main() sets LC_ALL (see host_locale.c) */
+static char *host_language_tags;
+
 JNIEnv *create_vm(char *api_impl_jar, char *apk_classpath, char *framework_res_apk, char *test_runner_jar, char *api_impl_natives_dir, char *app_lib_dir, char *sdk_int, char **extra_jvm_options)
 {
 	JavaVM *jvm;
@@ -178,6 +183,8 @@ JNIEnv *create_vm(char *api_impl_jar, char *apk_classpath, char *framework_res_a
 		args.nOptions += 2;
 	if (sdk_int)
 		args.nOptions += 1;
+	if (host_language_tags)
+		args.nOptions += 2;
 	if (extra_jvm_options)
 		args.nOptions += g_strv_length(extra_jvm_options);
 	options = malloc(sizeof(JavaVMOption) * args.nOptions);
@@ -221,6 +228,19 @@ JNIEnv *create_vm(char *api_impl_jar, char *apk_classpath, char *framework_res_a
 		setenv("BIONIC_SDK_INT", sdk_int_option_string + sizeof(SDK_INT_ARG) - 1, 1);
 	}
 
+	/* Android's runtime sets user.locale from persist.sys.locale; Locale.getDefault() and so
+	 * the app's Configuration follow it. atl.locales is the whole list for LocaleList. An
+	 * -X -Duser.locale=<tag> on the command line comes later and wins. */
+	char *locale_option = NULL, *locales_option = NULL;
+	if (host_language_tags) {
+		char *first = g_strndup(host_language_tags, strcspn(host_language_tags, ","));
+		locale_option = g_strconcat("-Duser.locale=", first, NULL);
+		locales_option = g_strconcat("-Datl.locales=", host_language_tags, NULL);
+		g_free(first);
+		options[option_counter++].optionString = locale_option;
+		options[option_counter++].optionString = locales_option;
+	}
+
 	while (extra_jvm_options && *extra_jvm_options) {
 		options[option_counter++].optionString = *(extra_jvm_options++);
 	}
@@ -247,6 +267,8 @@ JNIEnv *create_vm(char *api_impl_jar, char *apk_classpath, char *framework_res_a
 	}
 
 	free(options);
+	g_free(locale_option);
+	g_free(locales_option);
 	return env;
 }
 
@@ -2527,6 +2549,38 @@ static void pregrow_stack()
 #pragma GCC diagnostic pop
 }
 
+/* GLib's network monitor in a Flatpak is the network portal's: it reports "no network" until the
+ * portal's first answer arrives through the main loop, some milliseconds later. An app that asks
+ * at start (Doctolib: expo-network's NetworkCallback registration, then the page showed "You are
+ * not connected to the internet" once) saw ConnectivityManager say offline. The answer is
+ * awaited here, before app code runs; offline, the portal's answer changes nothing and the wait
+ * ends after a short time. */
+static void network_monitor_notify_cb(GObject *monitor, GParamSpec *pspec, gboolean *answered)
+{
+	*answered = TRUE;
+}
+
+static gboolean network_monitor_timeout_cb(gboolean *timed_out)
+{
+	*timed_out = TRUE;
+	return G_SOURCE_REMOVE;
+}
+
+static void wait_for_network_monitor(void)
+{
+	GNetworkMonitor *monitor = g_network_monitor_get_default();
+	if (g_network_monitor_get_network_available(monitor) || strcmp(G_OBJECT_TYPE_NAME(monitor), "GNetworkMonitorPortal"))
+		return;
+	gboolean answered = FALSE, timed_out = FALSE;
+	gulong handler = g_signal_connect(monitor, "notify", G_CALLBACK(network_monitor_notify_cb), &answered);
+	guint timeout = g_timeout_add(300, G_SOURCE_FUNC(network_monitor_timeout_cb), &timed_out);
+	while (!answered && !timed_out)
+		g_main_context_iteration(NULL, TRUE);
+	g_signal_handler_disconnect(monitor, handler);
+	if (!timed_out)
+		g_source_remove(timeout);
+}
+
 int main(int argc, char **argv)
 {
 	GtkApplication *app;
@@ -2545,6 +2599,9 @@ int main(int argc, char **argv)
 
 	/* this has to be done in the main executable, so might as well do it here */
 	init__r_debug();
+
+	/* the app's locale comes from the host's locale variables; read them before LC_ALL hides them */
+	host_language_tags = host_locale_language_tags((const char *(*)(const char *))getenv);
 
 	// locale on android is always either C or C.UTF-8, and some apps might unbeknownst to them depend on that
 	// for correct functionality
@@ -2581,6 +2638,8 @@ int main(int argc, char **argv)
 	// cmdline related setup
 	init_cmd_parameters(G_APPLICATION(app), callback_data);
 	g_application_set_option_context_summary(G_APPLICATION(app), "a translation layer for running android applications natively on Linux");
+
+	wait_for_network_monitor();
 
 	g_signal_connect(app, "activate", G_CALLBACK(activate), callback_data);
 	g_signal_connect(app, "open", G_CALLBACK(open), callback_data);
