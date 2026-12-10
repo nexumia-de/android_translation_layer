@@ -280,7 +280,7 @@ android-translation-layer --install-flatpak [-w 360 -h 720] [--sdk-int N] [-l AC
   first entry "System Default"; stored as `ATL_APP_LANGUAGE`/
   `ATL_APP_REGION` in the app's Flatpak override, an empty value is the
   default; read at the app's start by `host_locale.c`, the restart
-  banner applies it),
+  banner applies it; [screenshot](screenshots/app-info-language-2026-12-10.png)),
   **Clear Data** (asks, stops the app, removes `~/.var/app/<id>`) and
   **Uninstall** (the existing page). The launcher's **App Info** action
   (long press) reaches the app inside its sandbox (`DBusActivatable`,

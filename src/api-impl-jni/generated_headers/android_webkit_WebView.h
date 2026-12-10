@@ -329,22 +329,6 @@ JNIEXPORT void JNICALL Java_android_webkit_WebView_native_1updateContentHeight
 
 /*
  * Class:     android_webkit_WebView
- * Method:    native_setUserScript
- * Signature: (JLjava/lang/String;Z)V
- */
-JNIEXPORT void JNICALL Java_android_webkit_WebView_native_1setUserScript
-  (JNIEnv *, jobject, jlong, jstring, jboolean);
-
-/*
- * Class:     android_webkit_WebView
- * Method:    native_setUserAgent
- * Signature: (JLjava/lang/String;Z)V
- */
-JNIEXPORT void JNICALL Java_android_webkit_WebView_native_1setUserAgent
-  (JNIEnv *, jobject, jlong, jstring, jboolean);
-
-/*
- * Class:     android_webkit_WebView
  * Method:    native_setPreferredLanguages
  * Signature: (Ljava/lang/String;)V
  */
@@ -358,6 +342,22 @@ JNIEXPORT void JNICALL Java_android_webkit_WebView_native_1setPreferredLanguages
  */
 JNIEXPORT jboolean JNICALL Java_android_webkit_WebView_native_1grabFocus
   (JNIEnv *, jobject, jlong);
+
+/*
+ * Class:     android_webkit_WebView
+ * Method:    native_setUserScript
+ * Signature: (JLjava/lang/String;Z)V
+ */
+JNIEXPORT void JNICALL Java_android_webkit_WebView_native_1setUserScript
+  (JNIEnv *, jobject, jlong, jstring, jboolean);
+
+/*
+ * Class:     android_webkit_WebView
+ * Method:    native_setUserAgent
+ * Signature: (JLjava/lang/String;Z)V
+ */
+JNIEXPORT void JNICALL Java_android_webkit_WebView_native_1setUserAgent
+  (JNIEnv *, jobject, jlong, jstring, jboolean);
 
 /*
  * Class:     android_webkit_WebView
