@@ -13,6 +13,8 @@ G_DEFINE_TYPE(SurfaceViewWidget, surface_view_widget, GTK_TYPE_WIDGET)
 
 static void surface_view_widget_init(SurfaceViewWidget *surface_view_widget)
 {
+	/* Android's default for both SurfaceView (PixelFormat.OPAQUE) and TextureView */
+	surface_view_widget->opaque = TRUE;
 }
 
 // resize signal copied from GtkDrawingArea
@@ -252,6 +254,34 @@ JNIEXPORT void JNICALL Java_android_view_SurfaceView_native_1postSnapshot(JNIEnv
 	surface_view_widget_set_texture(surface_view_widget, texture, FALSE, TRUE);
 }
 
+/*
+ * A SurfaceView's surface lies below the window on Android, which shows it through a
+ * hole: a translucent surface is seen against black, an opaque one fills its area.
+ * With setZOrderOnTop() it lies above the window and blends with what is under it.
+ * The black background lets GTK place a translucent surface below the window too
+ * (graphics offload); see GtkGraphicsOffload:black-background.
+ */
+static void surface_view_update_format(GtkWidget *graphics_offload)
+{
+	SurfaceViewWidget *surface_view_widget = SURFACE_VIEW_WIDGET(gtk_widget_get_first_child(graphics_offload));
+	gboolean translucent = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(graphics_offload), "atl-translucent"));
+	gboolean on_top = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(graphics_offload), "atl-on-top"));
+	surface_view_widget->opaque = !translucent;
+	gtk_graphics_offload_set_black_background(GTK_GRAPHICS_OFFLOAD(graphics_offload), translucent && !on_top);
+}
+
+JNIEXPORT void JNICALL Java_android_view_SurfaceView_native_1setTranslucent(JNIEnv *env, jclass class, jlong widget, jboolean translucent)
+{
+	g_object_set_data(G_OBJECT(_PTR(widget)), "atl-translucent", GINT_TO_POINTER(translucent));
+	surface_view_update_format(GTK_WIDGET(_PTR(widget)));
+}
+
+JNIEXPORT void JNICALL Java_android_view_SurfaceView_native_1setZOrderOnTop(JNIEnv *env, jclass class, jlong widget, jboolean on_top)
+{
+	g_object_set_data(G_OBJECT(_PTR(widget)), "atl-on-top", GINT_TO_POINTER(on_top));
+	surface_view_update_format(GTK_WIDGET(_PTR(widget)));
+}
+
 // --- TextureView: the same widget, with TextureView's callbacks
 
 static gboolean texture_view_on_resize_delayed(struct jni_callback_data *d)
@@ -325,4 +355,51 @@ JNIEXPORT jlong JNICALL Java_android_view_TextureView_native_1constructor(JNIEnv
 	SURFACE_VIEW_WIDGET(dummy)->texture_callback_data = callback_data;
 
 	return _INTPTR(graphics_offload);
+}
+
+JNIEXPORT void JNICALL Java_android_view_TextureView_native_1setOpaque(JNIEnv *env, jclass class, jlong widget, jboolean opaque)
+{
+	SurfaceViewWidget *surface_view_widget = SURFACE_VIEW_WIDGET(gtk_widget_get_first_child(GTK_WIDGET(_PTR(widget))));
+	/* the next frame's texture is made with or without alpha */
+	surface_view_widget->opaque = opaque;
+}
+
+/*
+ * The frame the view shows, as ARGB colors (Bitmap.setPixels), scaled to width x height.
+ * Read from the texture, not from the screen, so it does not matter whether GTK drew
+ * the frame or handed it to the compositor (graphics offload). The buffer behind the
+ * texture is not given back to the app while the widget holds it, so the app cannot
+ * render into it meanwhile. Returns FALSE when there is no frame.
+ */
+JNIEXPORT jboolean JNICALL Java_android_view_TextureView_native_1getPixels(JNIEnv *env, jclass class, jlong widget, jintArray pixels, jint width, jint height)
+{
+	SurfaceViewWidget *surface_view_widget = SURFACE_VIEW_WIDGET(gtk_widget_get_first_child(GTK_WIDGET(_PTR(widget))));
+	if (!surface_view_widget->texture || width <= 0 || height <= 0)
+		return JNI_FALSE;
+	GdkTexture *texture = surface_view_widget->texture;
+	int texture_width = gdk_texture_get_width(texture);
+	int texture_height = gdk_texture_get_height(texture);
+	GdkTextureDownloader *downloader = gdk_texture_downloader_new(texture);
+	/* 32 bit ARGB in host order, unpremultiplied, as Android's color ints on little endian */
+	gdk_texture_downloader_set_format(downloader, GDK_MEMORY_B8G8R8A8);
+	gsize stride;
+	GBytes *bytes = gdk_texture_downloader_download_bytes(downloader, &stride);
+	gdk_texture_downloader_free(downloader);
+	const guint8 *data = g_bytes_get_data(bytes, NULL);
+	jint *out = (*env)->GetIntArrayElements(env, pixels, NULL);
+	for (int y = 0; y < height; y++) {
+		int texture_y = (int)((y + 0.5) * texture_height / height);
+		if (surface_view_widget->needs_flip)
+			texture_y = texture_height - 1 - texture_y;
+		const guint32 *row = (const guint32 *)(data + texture_y * stride);
+		for (int x = 0; x < width; x++) {
+			guint32 color = row[(int)((x + 0.5) * texture_width / width)];
+			if (surface_view_widget->opaque)
+				color |= 0xff000000;
+			out[y * width + x] = color;
+		}
+	}
+	(*env)->ReleaseIntArrayElements(env, pixels, out, 0);
+	g_bytes_unref(bytes);
+	return JNI_TRUE;
 }

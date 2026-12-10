@@ -51,4 +51,5 @@ Change history is in [log.md](log.md).
 * [Every Android app as its own Flatpak](decisions/app-sandbox.md) - Accepted: one Flatpak per app, built on the phone from the APK, on an ATL engine for Flatpak, with a small host broker.
 * [System wake windows for Android apps](decisions/wake-windows.md) - Accepted direction: apps never keep the phone awake; a system timer wakes it at a user-set interval and ATL apps run their due alarms in that window.
 * [A view's draw() is recorded once and replayed](decisions/view-display-lists.md) - Accepted: the wrapper keeps what draw() appended until the view is invalidated; the widgets drawn inside are replaced by their current nodes; what invalidates a recording.
+* [A SurfaceView buffer is one dmabuf texture, handed back by reference count](decisions/surface-textures.md) - Accepted: each buffer exported once and shown through one long-lived GdkTexture, returned when GTK holds no reference (toggle reference), shown when its sync file is signalled; Android's opaque formats; where graphics offload works on the phone.
 - [Widevine](widevine.md): DRM playback through the Widevine CDM.
