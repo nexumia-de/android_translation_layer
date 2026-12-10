@@ -260,7 +260,14 @@ public class MediaCodec {
 		native_codec = 0;
 	}
 
+	/* ExoPlayer configures a decoder with its PlaceholderSurface (a Surface of its own
+	 * SurfaceTexture, which has no widget here) while the view's surface does not exist yet, and
+	 * moves the decoder to the real surface with this call */
 	public void setOutputSurface(Surface surface) {
+		if (surface == null)
+			throw new IllegalArgumentException("Surface must not be null");
+		if (native_codec != 0)
+			native_setOutputSurface(native_codec, surface);
 	}
 
 	public void setParameters(Bundle parameters) {}
@@ -302,6 +309,7 @@ public class MediaCodec {
 	private native long native_constructor(String codecName);
 	private native void native_configure_audio(long codec, ByteBuffer extradata, int sampleRate, int channelCount);
 	private native void native_configure_video(long codec, ByteBuffer csd0, ByteBuffer csd1, Surface surface);
+	private native void native_setOutputSurface(long codec, Surface surface);
 	private native void native_start(long codec);
 	private native int native_queueInputBuffer(long codec, ByteBuffer buffer, long presentationTimeUs);
 	private native int native_dequeueOutputBuffer(long codec, ByteBuffer buffer, BufferInfo info);
