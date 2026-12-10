@@ -139,7 +139,7 @@ JNIEXPORT void JNICALL Java_android_content_res_AssetManager_destroyAsset(JNIEnv
 JNIEXPORT void JNICALL Java_android_content_res_AssetManager_init(JNIEnv *env, jobject this, jint sdk_version)
 {
 	struct AssetManager *asset_manager = AssetManager_new();
-	const struct ResTable_config config = {
+	struct ResTable_config config = {
 		.density = /*ACONFIGURATION_DENSITY_MEDIUM*/ 160,
 		.sdkVersion = sdk_version,
 	};
@@ -585,6 +585,36 @@ JNIEXPORT void JNICALL Java_android_content_res_AssetManager_copyTheme(JNIEnv *e
 	Theme_setTo(_PTR(dest), _PTR(src));
 }
 
+/* AOSP's ResTable_config packLanguageOrRegion: two letters as they are, three packed into 15 bits */
+static void pack_language_or_region(const char *in, size_t len, char base, char out[2])
+{
+	if (len == 2) {
+		out[0] = in[0];
+		out[1] = in[1];
+	} else if (len == 3) {
+		unsigned char first = (in[0] - base) & 0x7f;
+		unsigned char second = (in[1] - base) & 0x7f;
+		unsigned char third = (in[2] - base) & 0x7f;
+		out[0] = 0x80 | (third << 2) | (second >> 3);
+		out[1] = (second << 5) | first;
+	}
+}
+
+/* "de-DE", "fil-PH", "es-419", "de-" (no country), as Resources.updateConfiguration builds it:
+ * without it the resources of the app's language (values-de) were never chosen */
+static void config_set_locale(struct ResTable_config *config, const char *locale)
+{
+	size_t language_len = strcspn(locale, "-_");
+	if (language_len == 2 || language_len == 3)
+		pack_language_or_region(locale, language_len, 'a', config->language);
+	if (locale[language_len]) {
+		const char *country = locale + language_len + 1;
+		size_t country_len = strcspn(country, "-_");
+		if (country_len == 2 || (country_len == 3 && g_ascii_isdigit(country[0])))
+			pack_language_or_region(country, country_len, '0', config->country);
+	}
+}
+
 JNIEXPORT void JNICALL Java_android_content_res_AssetManager_setConfiguration(
     JNIEnv *env, jobject this, jint mcc, jint mnc, jstring locale,
     jint orientation, jint touchscreen, jint density, jint keyboard,
@@ -611,6 +641,11 @@ JNIEXPORT void JNICALL Java_android_content_res_AssetManager_setConfiguration(
 		.uiMode = uiMode,
 		.sdkVersion = majorVersion
 	};
+	if (locale) {
+		const char *locale_str = (*env)->GetStringUTFChars(env, locale, NULL);
+		config_set_locale(&config, locale_str);
+		(*env)->ReleaseStringUTFChars(env, locale, locale_str);
+	}
 	AssetManager_setConfiguration(asset_manager, &config);
 }
 

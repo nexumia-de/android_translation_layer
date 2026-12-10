@@ -7,6 +7,8 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+#undef android_graphics_Path_OP_CACHE_SIZE
+#define android_graphics_Path_OP_CACHE_SIZE 64L
 /*
  * Class:     android_graphics_Path
  * Method:    native_create_builder

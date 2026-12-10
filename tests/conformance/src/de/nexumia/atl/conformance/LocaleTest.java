@@ -31,6 +31,17 @@ public class LocaleTest extends AndroidTestCase {
 		assertEquals(getContext().getResources().getConfiguration().locale, context.getResources().getConfiguration().locale);
 	}
 
+	/* resources are chosen by the locale (values-de); ATL passed none to the resource table, so
+	 * every app showed its default strings. android.R.string.cancel is localized in framework-res. */
+	public void testResourcesFollowLocale() {
+		Configuration german = new Configuration(getContext().getResources().getConfiguration());
+		german.setLocale(Locale.GERMANY);
+		assertEquals("Abbrechen", getContext().createConfigurationContext(german).getResources().getString(android.R.string.cancel));
+		Configuration english = new Configuration(getContext().getResources().getConfiguration());
+		english.setLocale(Locale.US);
+		assertEquals("Cancel", getContext().createConfigurationContext(english).getResources().getString(android.R.string.cancel));
+	}
+
 	public void testSetLocales() {
 		Configuration config = new Configuration();
 		config.setLocales(LocaleList.forLanguageTags("de-DE,en"));
