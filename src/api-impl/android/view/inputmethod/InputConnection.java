@@ -93,6 +93,7 @@ public interface InputConnection {
 	 * @return Returns the text that is currently selected, if any, or null if
 	 * no text is selected.
 	 */
+	@Export
 	public CharSequence getSelectedText(int flags);
 	/**
 	 * Retrieve the current capitalization mode in effect at the current

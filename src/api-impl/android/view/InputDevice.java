@@ -10,22 +10,35 @@ public class InputDevice {
 	public static final int SOURCE_CLASS_JOYSTICK = 0x00000010;
 	public static final int SOURCE_CLASS_GAMEPAD = 0x00000400 | SOURCE_CLASS_BUTTON;
 	public static final int SOURCE_KEYBOARD = 0x00000100 | SOURCE_CLASS_BUTTON;
+	public static final int SOURCE_DPAD = 0x00000200 | SOURCE_CLASS_BUTTON;
 	public static final int SOURCE_TOUCHSCREEN = 0x00001000 | SOURCE_CLASS_POINTER;
 
 	public static final int KEYBOARD_TYPE_NONE = 0;
 	public static final int KEYBOARD_TYPE_NON_ALPHABETIC = 1;
 	public static final int KEYBOARD_TYPE_ALPHABETIC = 2;
 
+	/* Two devices: the touchscreen (every id but -1), and Android's built-in virtual keyboard
+	 * (KeyCharacterMap.VIRTUAL_KEYBOARD, -1), which the key events from GTK name: GTK does not
+	 * say whether a key came from a hardware keyboard or from the on-screen keyboard, and the
+	 * on-screen keyboard sends cursor keys. As a non-virtual device with every source, they
+	 * looked like a remote's D-pad, for which Compose's text fields move the focus instead of
+	 * the cursor (interceptDPadAndMoveFocus); the field lost the focus and the keyboard closed. */
+	private final int id;
+
+	private InputDevice(int id) {
+		this.id = id;
+	}
+
 	public static int[] getDeviceIds() {
-		return new int[] {0}; // might work?
+		return new int[] {KeyCharacterMap.VIRTUAL_KEYBOARD, 0};
 	}
 
 	public static InputDevice getDevice(int id) {
-		return new InputDevice();
+		return new InputDevice(id == KeyCharacterMap.VIRTUAL_KEYBOARD ? id : 0);
 	}
 
 	public int getId() {
-		return 0; // might work?
+		return id;
 	}
 
 	public int getProductId() {
@@ -37,7 +50,7 @@ public class InputDevice {
 	}
 
 	public String getName() {
-		return "FIXME-name";
+		return isVirtual() ? "Virtual" : "FIXME-name";
 	}
 
 	public String getDescriptor() {
@@ -50,11 +63,13 @@ public class InputDevice {
 	}
 
 	public boolean isVirtual() {
-		return false;
+		return id < 0;
 	}
 
 	public int getSources() {
-		return 2 | 4098 /* SOURCE_CLASS_POINTER | SOURCE_TOUCHSCREEN */; // FIXME
+		if (isVirtual())
+			return SOURCE_KEYBOARD | SOURCE_DPAD;
+		return SOURCE_CLASS_POINTER | SOURCE_TOUCHSCREEN;
 	}
 
 	/*
@@ -80,7 +95,7 @@ public class InputDevice {
 	}
 
 	public boolean supportsSource(int source) {
-		return true;
+		return (getSources() & source) == source;
 	}
 
 	public MotionRange getMotionRange(int axis) {

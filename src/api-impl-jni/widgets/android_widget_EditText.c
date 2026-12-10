@@ -29,6 +29,32 @@ static void on_activate(GtkText *gtk_text)
 		atl_callback_exception(env);
 }
 
+/* Up and Down in the one line GtkText shows: to the start and to the end of the text, with Shift
+ * selecting, as AOSP's ArrowKeyMovementMethod does on the first and on the last line. GtkText binds
+ * neither key, so GTK moved the focus to another widget instead; with that the text input ended
+ * and the on-screen keyboard closed (Phosh's keyboard sends these keys for a vertical slide on its
+ * space bar).
+ * QUIRK: at the start (Up) or the end (Down) Android lets the key go on to the focus search; here
+ * it stays in the field, as leaving the field would close the keyboard. Tab still moves the focus. */
+static gboolean on_text_key_pressed(GtkEventControllerKey *controller, guint keyval, guint keycode, GdkModifierType state, GtkText *gtk_text)
+{
+	gboolean up = keyval == GDK_KEY_Up || keyval == GDK_KEY_KP_Up;
+	gboolean down = keyval == GDK_KEY_Down || keyval == GDK_KEY_KP_Down;
+	int start, end;
+
+	if ((!up && !down) || (state & (GDK_CONTROL_MASK | GDK_ALT_MASK)))
+		return FALSE;
+	if (state & GDK_SHIFT_MASK) {
+		/* the selection's fixed end is the one the cursor is not at */
+		int cursor = gtk_editable_get_position(GTK_EDITABLE(gtk_text));
+		gtk_editable_get_selection_bounds(GTK_EDITABLE(gtk_text), &start, &end);
+		gtk_editable_select_region(GTK_EDITABLE(gtk_text), cursor == start ? end : start, up ? 0 : -1);
+	} else {
+		gtk_editable_set_position(GTK_EDITABLE(gtk_text), up ? 0 : -1);
+	}
+	return TRUE;
+}
+
 JNIEXPORT jlong JNICALL Java_android_widget_EditText_native_1constructor(JNIEnv *env, jobject this, jobject context, jobject attrs)
 {
 	GtkWidget *wrapper = g_object_ref(wrapper_widget_new());
@@ -38,6 +64,9 @@ JNIEXPORT jlong JNICALL Java_android_widget_EditText_native_1constructor(JNIEnv 
 	wrapper_widget_register_invalidation_listener(WRAPPER_WIDGET(wrapper));
 	g_signal_connect(gtk_text, "changed", G_CALLBACK(changed_cb), NULL);
 	g_signal_connect(gtk_text, "activate", G_CALLBACK(on_activate), NULL);
+	GtkEventController *keys = gtk_event_controller_key_new();
+	g_signal_connect(keys, "key-pressed", G_CALLBACK(on_text_key_pressed), gtk_text);
+	gtk_widget_add_controller(gtk_text, keys);
 	return _INTPTR(gtk_text);
 }
 
