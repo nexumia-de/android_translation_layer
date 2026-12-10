@@ -1,4 +1,5 @@
 #include <gtk/gtk.h>
+#include <string.h>
 
 #include "../defines.h"
 #include "../util.h"
@@ -8,6 +9,7 @@
 
 #include "../generated_headers/android_view_SurfaceView.h"
 #include "android_view_SurfaceView.h"
+#include "atl_rotate_box.h"
 
 G_DEFINE_TYPE(SurfaceViewWidget, surface_view_widget, GTK_TYPE_WIDGET)
 
@@ -51,6 +53,12 @@ static void surface_view_widget_snapshot(GtkWidget *widget, GdkSnapshot *snapsho
 #endif
 	if (surface_view_widget->texture) {
 		graphene_rect_t bounds = GRAPHENE_RECT_INIT(0, 0, gtk_widget_get_width(widget), gtk_widget_get_height(widget));
+		if (surface_view_widget->has_transform) {
+			/* Android maps the content (the view's rectangle) through the matrix and clips it to the view */
+			gtk_snapshot_push_clip(snapshot, &bounds);
+			gtk_snapshot_save(snapshot);
+			gtk_snapshot_transform_matrix(snapshot, &surface_view_widget->transform);
+		}
 		if (surface_view_widget->needs_flip) {
 			gtk_snapshot_save(snapshot);
 			gtk_snapshot_translate(snapshot, &GRAPHENE_POINT_INIT(0, gtk_widget_get_height(widget)));
@@ -59,6 +67,10 @@ static void surface_view_widget_snapshot(GtkWidget *widget, GdkSnapshot *snapsho
 		gtk_snapshot_append_texture(snapshot, surface_view_widget->texture, &bounds);
 		if (surface_view_widget->needs_flip)
 			gtk_snapshot_restore(snapshot);
+		if (surface_view_widget->has_transform) {
+			gtk_snapshot_restore(snapshot);
+			gtk_snapshot_pop(snapshot);
+		}
 	}
 	if (surface_view_widget->frame_callback) {
 		surface_view_widget->frame_callback(surface_view_widget);
@@ -371,14 +383,20 @@ JNIEXPORT void JNICALL Java_android_view_TextureView_native_1setOpaque(JNIEnv *e
  * texture is not given back to the app while the widget holds it, so the app cannot
  * render into it meanwhile. Returns FALSE when there is no frame.
  */
-JNIEXPORT jboolean JNICALL Java_android_view_TextureView_native_1getPixels(JNIEnv *env, jclass class, jlong widget, jintArray pixels, jint width, jint height)
+gboolean surface_view_widget_copy_pixels(SurfaceViewWidget *surface_view_widget, int src_x, int src_y, int src_width, int src_height, guint32 *out, int width, int height)
 {
-	SurfaceViewWidget *surface_view_widget = SURFACE_VIEW_WIDGET(gtk_widget_get_first_child(GTK_WIDGET(_PTR(widget))));
-	if (!surface_view_widget->texture || width <= 0 || height <= 0)
-		return JNI_FALSE;
 	GdkTexture *texture = surface_view_widget->texture;
+	if (!texture || width <= 0 || height <= 0)
+		return FALSE;
 	int texture_width = gdk_texture_get_width(texture);
 	int texture_height = gdk_texture_get_height(texture);
+	if (src_width <= 0 || src_height <= 0) {
+		src_x = src_y = 0;
+		src_width = texture_width;
+		src_height = texture_height;
+	}
+	if (src_x < 0 || src_y < 0 || src_x + src_width > texture_width || src_y + src_height > texture_height)
+		return FALSE;
 	GdkTextureDownloader *downloader = gdk_texture_downloader_new(texture);
 	/* 32 bit ARGB in host order, unpremultiplied, as Android's color ints on little endian */
 	gdk_texture_downloader_set_format(downloader, GDK_MEMORY_B8G8R8A8);
@@ -386,20 +404,115 @@ JNIEXPORT jboolean JNICALL Java_android_view_TextureView_native_1getPixels(JNIEn
 	GBytes *bytes = gdk_texture_downloader_download_bytes(downloader, &stride);
 	gdk_texture_downloader_free(downloader);
 	const guint8 *data = g_bytes_get_data(bytes, NULL);
-	jint *out = (*env)->GetIntArrayElements(env, pixels, NULL);
 	for (int y = 0; y < height; y++) {
-		int texture_y = (int)((y + 0.5) * texture_height / height);
+		int texture_y = src_y + (int)((y + 0.5) * src_height / height);
 		if (surface_view_widget->needs_flip)
 			texture_y = texture_height - 1 - texture_y;
 		const guint32 *row = (const guint32 *)(data + texture_y * stride);
 		for (int x = 0; x < width; x++) {
-			guint32 color = row[(int)((x + 0.5) * texture_width / width)];
+			guint32 color = row[src_x + (int)((x + 0.5) * src_width / width)];
 			if (surface_view_widget->opaque)
 				color |= 0xff000000;
 			out[y * width + x] = color;
 		}
 	}
+	g_bytes_unref(bytes);
+	return TRUE;
+}
+
+JNIEXPORT jboolean JNICALL Java_android_view_TextureView_native_1getPixels(JNIEnv *env, jclass class, jlong widget, jintArray pixels, jint width, jint height)
+{
+	SurfaceViewWidget *surface_view_widget = SURFACE_VIEW_WIDGET(gtk_widget_get_first_child(GTK_WIDGET(_PTR(widget))));
+	jint *out = (*env)->GetIntArrayElements(env, pixels, NULL);
+	gboolean ret = surface_view_widget_copy_pixels(surface_view_widget, 0, 0, 0, 0, (guint32 *)out, width, height);
+	(*env)->ReleaseIntArrayElements(env, pixels, out, ret ? 0 : JNI_ABORT);
+	return ret;
+}
+
+/* Android's 3x3 matrix (row-major, column vectors) as graphene's 4x4 (row vectors); NULL: none */
+JNIEXPORT void JNICALL Java_android_view_TextureView_native_1setTransform(JNIEnv *env, jclass class, jlong widget, jfloatArray values)
+{
+	SurfaceViewWidget *surface_view_widget = SURFACE_VIEW_WIDGET(gtk_widget_get_first_child(GTK_WIDGET(_PTR(widget))));
+	if (!values) {
+		surface_view_widget->has_transform = FALSE;
+	} else {
+		jfloat m[9];
+		(*env)->GetFloatArrayRegion(env, values, 0, 9, m);
+		graphene_matrix_init_from_float(&surface_view_widget->transform, (float[16]){
+		    m[0], m[3], 0, m[6],
+		    m[1], m[4], 0, m[7],
+		    0, 0, 1, 0,
+		    m[2], m[5], 0, m[8],
+		});
+		surface_view_widget->has_transform = TRUE;
+	}
+	gtk_widget_queue_draw(GTK_WIDGET(surface_view_widget));
+}
+
+/* PixelCopy of a SurfaceView, a TextureView's Surface or a Surface of either: their widget */
+JNIEXPORT jboolean JNICALL Java_android_view_PixelCopy_native_1copySurface(JNIEnv *env, jclass class, jlong widget, jint left, jint top, jint right, jint bottom, jintArray pixels, jint width, jint height)
+{
+	GtkWidget *child = gtk_widget_get_first_child(GTK_WIDGET(_PTR(widget)));
+	if (!child || !SURFACE_VIEW_IS_WIDGET(child))
+		return JNI_FALSE;
+	jint *out = (*env)->GetIntArrayElements(env, pixels, NULL);
+	gboolean ret = surface_view_widget_copy_pixels(SURFACE_VIEW_WIDGET(child), left, top, right - left, bottom - top, (guint32 *)out, width, height);
+	(*env)->ReleaseIntArrayElements(env, pixels, out, ret ? 0 : JNI_ABORT);
+	return ret;
+}
+
+/*
+ * PixelCopy of a window (a GtkWindow, or a dialog's layer): GTK renders the widget again
+ * at the app's density; the rectangle is in app pixels. A surface in it that GTK handed to
+ * the compositor (graphics offload) is rendered from its texture as well.
+ */
+JNIEXPORT jboolean JNICALL Java_android_view_PixelCopy_native_1copyWindow(JNIEnv *env, jclass class, jlong window, jint left, jint top, jint right, jint bottom, jintArray pixels, jint width, jint height)
+{
+	GtkWidget *widget = GTK_WIDGET(_PTR(window));
+	GtkNative *native = gtk_widget_get_native(widget);
+	GskRenderer *renderer = native ? gtk_native_get_renderer(native) : NULL;
+	int widget_width = gtk_widget_get_width(widget);
+	int widget_height = gtk_widget_get_height(widget);
+	if (!renderer || widget_width <= 0 || widget_height <= 0 || width <= 0 || height <= 0)
+		return JNI_FALSE;
+	double scale = atl_display_scale();
+	int full_width = (int)(widget_width * scale + 0.5);
+	int full_height = (int)(widget_height * scale + 0.5);
+	if (right <= left || bottom <= top) {
+		left = top = 0;
+		right = full_width;
+		bottom = full_height;
+	}
+	if (left < 0 || top < 0 || right > full_width || bottom > full_height)
+		return JNI_FALSE;
+
+	GdkPaintable *paintable = gtk_widget_paintable_new(widget);
+	GtkSnapshot *snapshot = gtk_snapshot_new();
+	/* the rectangle, scaled to the destination */
+	gtk_snapshot_scale(snapshot, (float)width / (right - left), (float)height / (bottom - top));
+	gtk_snapshot_translate(snapshot, &GRAPHENE_POINT_INIT(-left, -top));
+	gtk_snapshot_scale(snapshot, scale, scale);
+	gdk_paintable_snapshot(paintable, snapshot, widget_width, widget_height);
+	g_object_unref(paintable);
+	GskRenderNode *node = gtk_snapshot_free_to_node(snapshot);
+	if (!node)
+		return JNI_FALSE;
+	GdkTexture *texture = gsk_renderer_render_texture(renderer, node, &GRAPHENE_RECT_INIT(0, 0, width, height));
+	gsk_render_node_unref(node);
+
+	GdkTextureDownloader *downloader = gdk_texture_downloader_new(texture);
+	gdk_texture_downloader_set_format(downloader, GDK_MEMORY_B8G8R8A8);
+	gsize stride;
+	GBytes *bytes = gdk_texture_downloader_download_bytes(downloader, &stride);
+	gdk_texture_downloader_free(downloader);
+	const guint8 *data = g_bytes_get_data(bytes, NULL);
+	int texture_width = MIN(width, gdk_texture_get_width(texture));
+	int texture_height = MIN(height, gdk_texture_get_height(texture));
+	jint *out = (*env)->GetIntArrayElements(env, pixels, NULL);
+	for (int y = 0; y < texture_height; y++)
+		memcpy(out + y * width, data + y * stride, texture_width * 4);
 	(*env)->ReleaseIntArrayElements(env, pixels, out, 0);
 	g_bytes_unref(bytes);
+	g_object_unref(texture);
 	return JNI_TRUE;
 }

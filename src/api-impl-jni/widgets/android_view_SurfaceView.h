@@ -15,6 +15,9 @@ struct _SurfaceViewWidget {
 	gpointer texture_callback_data;
 	/* when a redraw was last asked for with a new texture (monotonic time) */
 	gint64 last_redraw;
+	/* TextureView.setTransform(): the content drawn through this matrix, clipped to the view */
+	gboolean has_transform;
+	graphene_matrix_t transform;
 };
 
 struct _SurfaceViewWidgetClass {
@@ -25,3 +28,6 @@ struct _SurfaceViewWidgetClass {
 void surface_view_widget_set_texture(SurfaceViewWidget *surface_view_widget, GdkTexture *texture, gboolean needs_flip, gboolean redraw);
 /* draw the widget again and tell a TextureView about the new frame */
 void surface_view_widget_redraw(SurfaceViewWidget *surface_view_widget);
+/* the frame shown, as ARGB colors (Bitmap.setPixels): the texture's rectangle src_x, src_y, src_width x src_height
+ * (texture pixels, top-down) scaled to width x height; FALSE when there is no frame or the rectangle is outside it */
+gboolean surface_view_widget_copy_pixels(SurfaceViewWidget *surface_view_widget, int src_x, int src_y, int src_width, int src_height, guint32 *out, int width, int height);
