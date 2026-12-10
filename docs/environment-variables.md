@@ -26,6 +26,8 @@ id>` or `flatpak run --env=NAME=value <app id>`.
 | `ATL_GMS_MAPS_APK=<file>` | microG Maps APK the GMS stub loads | the one installed with ATL | [GMS compatibility](gms-compat.md) |
 | `ATL_SCALE=<factor>` | Density scale of the app (`DisplayMetrics.density`); the window is drawn at the output's resolution | the output's scale | [HiDPI](hidpi.md) |
 | `ATL_NAVIGATION=buttons\|gesture\|both` | How Android's back is offered: header button, edge swipe or both | `both` | [Back navigation](navigation.md) |
+| `ATL_APP_LANGUAGE=<language>` | The app's language instead of the session's (`de`, `sr-Latn`); set on the app's App info page | the session's (`LC_MESSAGES`, `LANGUAGE`) | [Installing apps](installing-apps.md#installing-an-apk-as-its-own-flatpak) |
+| `ATL_APP_REGION=<region>` | The app's region instead of the session's (`AT`, `419`): formats and the country apps take as the user's | the session's (`LC_TIME`) | [Installing apps](installing-apps.md#installing-an-apk-as-its-own-flatpak) |
 | `ATL_ENABLE_NOTIFICATION_LISTENER=1` | Give the app's `NotificationListenerService` the phone's notifications (Gadgetbridge) | off | [App audit](app-audit.md) |
 | `ATL_UNIFIEDPUSH_DISTRIBUTOR=<name>` | UnifiedPush distributor to use when several are installed | the first found | [Push messages](push.md) |
 | `ATL_WIDEVINE_CDM=<file>` | Path of `libwidevinecdm.so` | `~/.local/share/widevine/libwidevinecdm.so` | [Widevine](widevine.md) |

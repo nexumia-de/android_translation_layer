@@ -275,6 +275,12 @@ android-translation-layer --install-flatpak [-w 360 -h 720] [--sdk-int N] [-l AC
   [Contact Scopes](hardening-roadmap.md#contact-scopes), the app sees
   only those),
   **More Permissions** (`gnome-control-center applications <id>`),
+  **Language and Region** (the app's own language and region, as
+  Android 13's per-app language: searchable lists from `iso-codes`,
+  first entry "System Default"; stored as `ATL_APP_LANGUAGE`/
+  `ATL_APP_REGION` in the app's Flatpak override, an empty value is the
+  default; read at the app's start by `host_locale.c`, the restart
+  banner applies it),
   **Clear Data** (asks, stops the app, removes `~/.var/app/<id>`) and
   **Uninstall** (the existing page). The launcher's **App Info** action
   (long press) reaches the app inside its sandbox (`DBusActivatable`,

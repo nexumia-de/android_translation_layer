@@ -69,10 +69,33 @@ static void test_tags(void)
 	check((const char *[]){"LANG", "eo.UTF-8", NULL}, "eo");
 }
 
+/* the app's own language and region (its App info page) */
+static void test_app_override(void)
+{
+	/* language only: the session's region stays */
+	check((const char *[]){"LANG", "de_DE.UTF-8", "ATL_APP_LANGUAGE", "en", NULL}, "en-DE");
+	/* the language replaces the whole LANGUAGE list */
+	check((const char *[]){"LANG", "de_DE.UTF-8", "LANGUAGE", "de:en", "ATL_APP_LANGUAGE", "fr", NULL}, "fr-DE");
+	/* region only: the session's language list stays, its first entry gets the region */
+	check((const char *[]){"LANG", "de_DE.UTF-8", "LANGUAGE", "de:en", "ATL_APP_REGION", "AT", NULL}, "de-AT,en");
+	check((const char *[]){"LANG", "en_US.UTF-8", "LC_TIME", "de_DE.UTF-8", "ATL_APP_REGION", "gb", NULL}, "en-GB");
+	/* both */
+	check((const char *[]){"LANG", "de_DE.UTF-8", "ATL_APP_LANGUAGE", "pt", "ATL_APP_REGION", "BR", NULL}, "pt-BR");
+	/* with a script */
+	check((const char *[]){"LANG", "de_DE.UTF-8", "ATL_APP_LANGUAGE", "sr-latn", "ATL_APP_REGION", "RS", NULL}, "sr-Latn-RS");
+	/* a session without a locale (C) */
+	check((const char *[]){"LANG", "C.UTF-8", "ATL_APP_LANGUAGE", "de", NULL}, "de");
+	check((const char *[]){"LANG", "C.UTF-8", "ATL_APP_REGION", "DE", NULL}, "en-DE");
+	/* invalid values are ignored */
+	check((const char *[]){"LANG", "de_DE.UTF-8", "ATL_APP_LANGUAGE", "German", "ATL_APP_REGION", "Germany", NULL}, "de-DE");
+	check((const char *[]){"LANG", "de_DE.UTF-8", "ATL_APP_LANGUAGE", "", "ATL_APP_REGION", "", NULL}, "de-DE");
+}
+
 int main(int argc, char **argv)
 {
 	g_test_init(&argc, &argv, NULL);
 	g_test_add_func("/host-locale/tag", test_tag);
 	g_test_add_func("/host-locale/tags", test_tags);
+	g_test_add_func("/host-locale/app-override", test_app_override);
 	return g_test_run();
 }

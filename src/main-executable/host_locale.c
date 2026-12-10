@@ -10,7 +10,8 @@
  * fallback languages. ATL itself runs with LC_ALL=C.UTF-8 (as on Android, see main.c), so the
  * locale is read before that and handed to the VM as user.locale, the property Android's runtime
  * sets from persist.sys.locale. English texts with German formats become en-DE, as "English
- * (Germany)" on Android. */
+ * (Germany)" on Android. ATL_APP_LANGUAGE and ATL_APP_REGION, set per app on its App info page,
+ * take the place of the session's language and region. */
 
 static gboolean all_chars(const char *s, size_t n, gboolean (*pred)(gchar))
 {
@@ -104,13 +105,63 @@ static const char *category_value(const char *(*get_env)(const char *), const ch
 	return NULL;
 }
 
+/* ATL_APP_LANGUAGE: "de", "sr-Latn"; into language and script */
+static gboolean parse_app_language(const char *value, struct parsed_locale *out)
+{
+	memset(out, 0, sizeof(*out));
+	if (!value)
+		return FALSE;
+	size_t lang_len = strcspn(value, "-");
+	if (lang_len < 2 || lang_len > 3 || !all_chars(value, lang_len, is_lower))
+		return FALSE;
+	memcpy(out->language, value, lang_len);
+	if (value[lang_len] == '-') {
+		const char *script = value + lang_len + 1;
+		if (strlen(script) != 4 || !all_chars(script, 4, is_alpha))
+			return FALSE;
+		out->script[0] = g_ascii_toupper(script[0]);
+		for (int i = 1; i < 4; i++)
+			out->script[i] = g_ascii_tolower(script[i]);
+	}
+	return TRUE;
+}
+
+/* ATL_APP_REGION: "DE", "419" */
+static gboolean valid_app_region(const char *value)
+{
+	if (!value)
+		return FALSE;
+	size_t len = strlen(value);
+	return (len == 2 && all_chars(value, 2, is_alpha)) || (len == 3 && all_chars(value, 3, is_digit));
+}
+
 char *host_locale_language_tags(const char *(*get_env)(const char *name))
 {
+	/* the app's own language and region from its App info page (a Flatpak override of the app,
+	 * like Android's per-app language); each replaces the session's one */
+	struct parsed_locale app_language;
+	gboolean have_app_language = parse_app_language(get_env("ATL_APP_LANGUAGE"), &app_language);
+	const char *app_region = get_env("ATL_APP_REGION");
+	char app_region_upper[4] = {0};
+	if (valid_app_region(app_region))
+		for (int i = 0; app_region[i]; i++)
+			app_region_upper[i] = g_ascii_toupper(app_region[i]);
+
 	struct parsed_locale messages, formats;
-	if (!parse_locale(category_value(get_env, "LC_MESSAGES"), &messages))
-		return NULL; // C or nothing: libcore's default, en-US
+	gboolean have_messages = parse_locale(category_value(get_env, "LC_MESSAGES"), &messages);
 	gboolean have_formats = parse_locale(category_value(get_env, "LC_TIME"), &formats);
-	const char *region = have_formats && formats.region[0] ? formats.region : messages.region;
+	const char *region = have_formats && formats.region[0] ? formats.region : have_messages ? messages.region : "";
+	if (app_region_upper[0])
+		region = app_region_upper;
+	if (have_app_language)
+		return make_tag(&app_language, region);
+	if (!have_messages) {
+		/* C or nothing: libcore's default, en-US, unless the app has a region of its own */
+		if (!app_region_upper[0])
+			return NULL;
+		struct parsed_locale english = {.language = "en"};
+		return make_tag(&english, region);
+	}
 
 	GPtrArray *tags = g_ptr_array_new_with_free_func(g_free);
 	/* GNU gettext: LANGUAGE, a list like "de:en", comes before LC_MESSAGES unless that is C */

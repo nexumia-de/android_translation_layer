@@ -1,8 +1,8 @@
 /* --app-info PACKAGE: Android's "App info" for an app in its own Flatpak (docs/hardening-roadmap.md,
  * phase 4, place 3). Runs on the host, never in the app's sandbox, so the app cannot draw over it or
  * change it. Shows what GNOME Settings does not: internet (a Flatpak user override), the answers of
- * the permissions without a portal (permission store table de.nexumia.atl), clear data and
- * uninstall; "More permissions" opens the app's page in GNOME Settings. App stores get "Update apps
+ * the permissions without a portal (permission store table de.nexumia.atl), the app's language and
+ * region, clear data and uninstall; "More permissions" opens the app's page in GNOME Settings. App stores get "Update apps
  * without asking" (docs/installing-apps.md, "Updates without asking"). */
 
 #include <adwaita.h>
@@ -184,6 +184,182 @@ static void internet_toggled(AdwSwitchRow *row, GParamSpec *pspec, struct app_in
 		changed_static_permission(info);
 	else
 		adw_toast_overlay_add_toast(info->toasts, adw_toast_new("Could not change internet access"));
+}
+
+/* -------- language and region -------- */
+
+/* Android's per-app language: the app's own language and region, which take the place of the
+ * session's ones (host_locale.c reads them at the app's start). Stored as environment variables
+ * of the app's Flatpak override; an empty value is the system default. */
+#define APP_LANGUAGE "ATL_APP_LANGUAGE"
+#define APP_REGION   "ATL_APP_REGION"
+#define ISO_CODES    "/usr/share/iso-codes/json/"
+
+struct locale_choice {
+	GtkStringList *names; // shown, the first one "System Default"
+	GPtrArray *codes;     // the value for each, "" for the default
+};
+
+static char *override_env(struct app_info *info, const char *name)
+{
+	char *dir = flatpak_user_dir();
+	char *path = g_build_filename(dir, "overrides", info->id, NULL);
+	char *value = NULL;
+	GKeyFile *key_file = g_key_file_new();
+	if (g_key_file_load_from_file(key_file, path, G_KEY_FILE_NONE, NULL))
+		value = g_key_file_get_string(key_file, "Environment", name, NULL);
+	g_key_file_free(key_file);
+	g_free(path);
+	g_free(dir);
+	return value;
+}
+
+static int compare_names(gconstpointer a, gconstpointer b)
+{
+	/* g_ptr_array_sort passes pointers to the elements */
+	return g_utf8_collate((*(char *const *const *)a)[1], (*(char *const *const *)b)[1]);
+}
+
+/* the entries of an iso-codes JSON file with a code_key ("alpha_2"), as pairs code, name, sorted
+ * by name; NULL without iso-codes */
+static GPtrArray *iso_entries(const char *file, const char *code_key, gboolean upper)
+{
+	char *path = g_build_filename(ISO_CODES, file, NULL);
+	char *json = NULL;
+	gboolean ok = g_file_get_contents(path, &json, NULL, NULL);
+	g_free(path);
+	if (!ok)
+		return NULL;
+	GPtrArray *pairs = g_ptr_array_new_with_free_func((GDestroyNotify)g_strfreev);
+	GRegex *object = g_regex_new("\\{[^{}]*\\}", 0, 0, NULL);
+	char *code_pattern = g_strdup_printf("\"%s\"\\s*:\\s*\"([^\"]+)\"", code_key);
+	GRegex *code_re = g_regex_new(code_pattern, 0, 0, NULL);
+	GRegex *name_re = g_regex_new("\"name\"\\s*:\\s*\"([^\"]+)\"", 0, 0, NULL);
+	g_free(code_pattern);
+	GMatchInfo *match;
+	g_regex_match(object, json, 0, &match);
+	while (g_match_info_matches(match)) {
+		char *entry = g_match_info_fetch(match, 0);
+		GMatchInfo *code_match = NULL, *name_match = NULL;
+		gboolean have_code = g_regex_match(code_re, entry, 0, &code_match);
+		gboolean have_name = g_regex_match(name_re, entry, 0, &name_match);
+		if (have_code && have_name) {
+			char *code = g_match_info_fetch(code_match, 1);
+			char *name = g_match_info_fetch(name_match, 1);
+			/* "Spanish; Castilian": the first name */
+			char *semicolon = strchr(name, ';');
+			if (semicolon)
+				*semicolon = '\0';
+			char **pair = g_new0(char *, 3);
+			pair[0] = upper ? g_ascii_strup(code, -1) : g_ascii_strdown(code, -1);
+			pair[1] = name;
+			g_free(code);
+			g_ptr_array_add(pairs, pair);
+		}
+		g_match_info_free(code_match);
+		g_match_info_free(name_match);
+		g_free(entry);
+		g_match_info_next(match, NULL);
+	}
+	g_match_info_free(match);
+	g_regex_unref(object);
+	g_regex_unref(code_re);
+	g_regex_unref(name_re);
+	g_free(json);
+	g_ptr_array_sort(pairs, compare_names);
+	return pairs;
+}
+
+static void locale_choice_free(struct locale_choice *choice)
+{
+	g_ptr_array_unref(choice->codes);
+	g_free(choice);
+}
+
+static void locale_selected(AdwComboRow *row, GParamSpec *pspec, struct app_info *info)
+{
+	struct locale_choice *choice = g_object_get_data(G_OBJECT(row), "choice");
+	const char *variable = g_object_get_data(G_OBJECT(row), "variable");
+	guint selected = adw_combo_row_get_selected(row);
+	if (selected == GTK_INVALID_LIST_POSITION || selected >= choice->codes->len)
+		return;
+	char *env = g_strdup_printf("--env=%s=%s", variable, (const char *)g_ptr_array_index(choice->codes, selected));
+	const char *argv[] = {"flatpak", "override", "--user", env, info->id, NULL};
+	if (run(argv))
+		changed_static_permission(info);
+	else
+		adw_toast_overlay_add_toast(info->toasts, adw_toast_new("Could not save the change"));
+	g_free(env);
+}
+
+static GtkWidget *locale_row(struct app_info *info, const char *title, const char *variable, GPtrArray *entries,
+                             const char *const *fallback)
+{
+	struct locale_choice *choice = g_new0(struct locale_choice, 1);
+	choice->names = gtk_string_list_new(NULL);
+	choice->codes = g_ptr_array_new_with_free_func(g_free);
+	gtk_string_list_append(choice->names, "System Default");
+	g_ptr_array_add(choice->codes, g_strdup(""));
+	char *current = override_env(info, variable);
+	guint selected = 0;
+	if (entries) {
+		for (guint i = 0; i < entries->len; i++) {
+			char **pair = g_ptr_array_index(entries, i);
+			gtk_string_list_append(choice->names, pair[1]);
+			g_ptr_array_add(choice->codes, g_strdup(pair[0]));
+		}
+	} else {
+		for (int i = 0; fallback[i]; i += 2) {
+			gtk_string_list_append(choice->names, fallback[i + 1]);
+			g_ptr_array_add(choice->codes, g_strdup(fallback[i]));
+		}
+	}
+	for (guint i = 1; current && *current && i < choice->codes->len; i++)
+		if (!g_ascii_strcasecmp(g_ptr_array_index(choice->codes, i), current))
+			selected = i;
+	/* a value set by hand that is not in the list */
+	if (current && *current && !selected) {
+		gtk_string_list_append(choice->names, current);
+		g_ptr_array_add(choice->codes, g_strdup(current));
+		selected = choice->codes->len - 1;
+	}
+	g_free(current);
+
+	GtkWidget *row = adw_combo_row_new();
+	adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row), title);
+	adw_combo_row_set_model(ADW_COMBO_ROW(row), G_LIST_MODEL(choice->names));
+	adw_combo_row_set_expression(ADW_COMBO_ROW(row), gtk_property_expression_new(GTK_TYPE_STRING_OBJECT, NULL, "string"));
+	adw_combo_row_set_enable_search(ADW_COMBO_ROW(row), TRUE);
+	adw_combo_row_set_selected(ADW_COMBO_ROW(row), selected);
+	g_object_unref(choice->names); // the row holds it
+	g_object_set_data_full(G_OBJECT(row), "choice", choice, (GDestroyNotify)locale_choice_free);
+	g_object_set_data(G_OBJECT(row), "variable", (gpointer)variable);
+	g_signal_connect(row, "notify::selected", G_CALLBACK(locale_selected), info);
+	return row;
+}
+
+/* without iso-codes */
+static const char *const fallback_languages[] = {
+    "de", "German", "en", "English", "es", "Spanish", "fr", "French", "it", "Italian", "nl", "Dutch",
+    "pl", "Polish", "pt", "Portuguese", "tr", "Turkish", "uk", "Ukrainian", NULL};
+static const char *const fallback_regions[] = {
+    "AT", "Austria", "BE", "Belgium", "CH", "Switzerland", "DE", "Germany", "ES", "Spain", "FR", "France",
+    "GB", "United Kingdom", "IT", "Italy", "NL", "Netherlands", "US", "United States", NULL};
+
+static GtkWidget *language_group(struct app_info *info)
+{
+	GtkWidget *group = adw_preferences_group_new();
+	adw_preferences_group_set_title(ADW_PREFERENCES_GROUP(group), "Language and Region");
+	adw_preferences_group_set_description(ADW_PREFERENCES_GROUP(group), "The app's own language and region, instead of the system's. Apps that do not include the language show their default one.");
+	GPtrArray *languages = iso_entries("iso_639-2.json", "alpha_2", FALSE);
+	GPtrArray *regions = iso_entries("iso_3166-1.json", "alpha_2", TRUE);
+	adw_preferences_group_add(ADW_PREFERENCES_GROUP(group), locale_row(info, "Language", APP_LANGUAGE, languages, fallback_languages));
+	adw_preferences_group_add(ADW_PREFERENCES_GROUP(group), locale_row(info, "Region", APP_REGION, regions, fallback_regions));
+	if (languages)
+		g_ptr_array_unref(languages);
+	if (regions)
+		g_ptr_array_unref(regions);
+	return group;
 }
 
 /* -------- answers in the permission store -------- */
@@ -849,6 +1025,8 @@ void app_info_show(GtkApplication *app, const char *package, const char *prgname
 	g_signal_connect(more, "activated", G_CALLBACK(more_permissions_activated), info);
 	adw_preferences_group_add(ADW_PREFERENCES_GROUP(permissions), more);
 	adw_preferences_page_add(ADW_PREFERENCES_PAGE(page), ADW_PREFERENCES_GROUP(permissions));
+
+	adw_preferences_page_add(ADW_PREFERENCES_PAGE(page), ADW_PREFERENCES_GROUP(language_group(info)));
 
 	/* app stores: updates without the install page, like Android 12+ allows the installer of record */
 	if (app_requests(info, "android.permission.REQUEST_INSTALL_PACKAGES") == 1 && info->bus) {
