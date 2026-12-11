@@ -127,6 +127,7 @@ public class ViewGroup extends View implements ViewParent, ViewManager {
 		if (sortedChildren != children)
 			sortedIndex = sortedChildren.indexOf(child);
 		native_addView(widget, child.widget, sortedIndex, params);
+		syncDrawingOrder();
 		if (callOnViewAdded) {
 			onViewAdded(child);
 			if (onHierarchyChangeListener != null)
@@ -135,9 +136,22 @@ public class ViewGroup extends View implements ViewParent, ViewManager {
 	}
 
 	/* Android draws and dispatches touches in the order of the children's Z (elevation +
-	 * translationZ), keeping the order of children with the same Z. Returns the children
-	 * themselves when all have the same Z. */
+	 * translationZ), keeping the order of children with the same Z; that order is the child
+	 * order, or the one getChildDrawingOrder() gives when a group enabled it
+	 * (buildOrderedChildList in AOSP). Returns the children themselves when nothing reorders. */
 	private ArrayList<View> childrenByZ() {
+		ArrayList<View> children = this.children;
+		if (childrenDrawingOrderEnabled && children.size() > 1) {
+			int count = children.size();
+			ArrayList<View> ordered = new ArrayList<View>(count);
+			for (int i = 0; i < count; i++) {
+				int index = getChildDrawingOrder(count, i);
+				if (index < 0 || index >= count)
+					throw new IndexOutOfBoundsException("getChildDrawingOrder() returned invalid index " + index + " (child count is " + count + ")");
+				ordered.add(children.get(index));
+			}
+			children = ordered;
+		}
 		float z = 0;
 		boolean sameZ = true;
 		for (int i = 0; i < children.size(); i++) {
@@ -285,6 +299,7 @@ public class ViewGroup extends View implements ViewParent, ViewManager {
 		child.parent = null;
 		children.remove(child);
 		native_removeView(widget, child.widget);
+		syncDrawingOrder();
 		onViewRemoved(child);
 		if (onHierarchyChangeListener != null) {
 			onHierarchyChangeListener.onChildViewRemoved(this, child);
@@ -551,14 +566,67 @@ public class ViewGroup extends View implements ViewParent, ViewManager {
 		}
 	}
 
-	protected void setChildrenDrawingOrderEnabled(boolean enabled) {}
+	private boolean childrenDrawingOrderEnabled;
+	private ArrayList<View> nativeDrawingOrder;
+	private boolean drawingOrderSyncPosted;
+
+	protected void setChildrenDrawingOrderEnabled(boolean enabled) {
+		childrenDrawingOrderEnabled = enabled;
+		syncDrawingOrder();
+	}
+
+	/* The children's widgets are drawn (and picked) in their order in this group's widget.
+	 * Android asks getChildDrawingOrder() at every draw; here the widgets are put into that order
+	 * whenever the group is invalidated, laid out or changes its children - a group that changes
+	 * its order has to invalidate itself on Android too. Posted, as widgets must not be moved
+	 * while the window is drawn. */
+	private void syncDrawingOrder() {
+		if (!childrenDrawingOrderEnabled && nativeDrawingOrder == null)
+			return;
+		if (drawingOrderSyncPosted)
+			return;
+		drawingOrderSyncPosted = true;
+		post(new Runnable() {
+			@Override
+			public void run() {
+				drawingOrderSyncPosted = false;
+				ArrayList<View> order;
+				try {
+					order = new ArrayList<View>(childrenByZ());
+				} catch (IndexOutOfBoundsException e) {
+					return;
+				}
+				if (order.equals(nativeDrawingOrder) || new java.util.HashSet<View>(order).size() != order.size())
+					return;
+				if (nativeDrawingOrder == null && order.equals(children)) {
+					nativeDrawingOrder = order;
+					return;
+				}
+				for (int i = order.size() - 1; i >= 0; i--)
+					native_reorderChild(widget, order.get(i).widget, i + 1 < order.size() ? order.get(i + 1).widget : 0);
+				nativeDrawingOrder = order;
+			}
+		});
+	}
+
+	@Override
+	public void invalidate() {
+		super.invalidate();
+		syncDrawingOrder();
+	}
+
+	@Override
+	public void requestLayout() {
+		super.requestLayout();
+		syncDrawingOrder();
+	}
 
 	public void requestDisallowInterceptTouchEvent(boolean disallowIntercept) {
 		for (ViewGroup iter = this; iter != null; iter = iter.parent instanceof ViewGroup ? (ViewGroup)iter.parent : null)
 			iter.disallowIntercept = disallowIntercept;
 	}
 
-	protected boolean isChildrenDrawingOrderEnabled() { return false; }
+	protected boolean isChildrenDrawingOrderEnabled() { return childrenDrawingOrderEnabled; }
 
 	@Override
 	public boolean onStartNestedScroll(View child, View target, int nestedScrollAxes) {
@@ -728,7 +796,7 @@ public class ViewGroup extends View implements ViewParent, ViewManager {
 
 	public boolean isTransitionGroup() { return false; }
 
-	/* drawing order = child order; ATL does not call this, but subclasses chain to it */
+	/* drawing order = child order, unless a subclass says otherwise (setChildrenDrawingOrderEnabled) */
 	protected int getChildDrawingOrder(int childCount, int drawingPosition) {
 		return drawingPosition;
 	}

@@ -59,6 +59,11 @@ JNIEXPORT void JNICALL Java_android_view_ViewGroup_native_1reorderChild(JNIEnv *
 		return;
 	/* moves the child, which is already in the parent, so that it is drawn just below next */
 	gtk_widget_insert_before(child_wrapper, GTK_WIDGET(_PTR(widget)), next_wrapper);
+	/* a parent that recorded its drawing has to draw again in the new order */
+	GtkWidget *wrapper = gtk_widget_get_parent(GTK_WIDGET(_PTR(widget)));
+	if (WRAPPER_IS_WIDGET(wrapper))
+		wrapper_widget_invalidate_recording(WRAPPER_WIDGET(wrapper));
+	gtk_widget_queue_draw(GTK_WIDGET(_PTR(widget)));
 }
 
 JNIEXPORT void JNICALL Java_android_view_ViewGroup_native_1removeView(JNIEnv *env, jobject this, jlong widget, jlong child)
