@@ -63,7 +63,7 @@ JNIEXPORT void JNICALL Java_android_view_ViewGroup_native_1reorderChild(JNIEnv *
 	GtkWidget *wrapper = gtk_widget_get_parent(GTK_WIDGET(_PTR(widget)));
 	if (WRAPPER_IS_WIDGET(wrapper))
 		wrapper_widget_invalidate_recording(WRAPPER_WIDGET(wrapper));
-	gtk_widget_queue_draw(GTK_WIDGET(_PTR(widget)));
+	atl_widget_queue_draw(GTK_WIDGET(_PTR(widget)));
 }
 
 JNIEXPORT void JNICALL Java_android_view_ViewGroup_native_1removeView(JNIEnv *env, jobject this, jlong widget, jlong child)
@@ -118,5 +118,5 @@ JNIEXPORT void JNICALL Java_android_view_ViewGroup_native_1setClipChildren(JNIEn
 	for (GtkWidget *child = gtk_widget_get_first_child(widget); child; child = gtk_widget_get_next_sibling(child))
 		if (WRAPPER_IS_WIDGET(child))
 			wrapper_widget_update_overflow(WRAPPER_WIDGET(child));
-	gtk_widget_queue_draw(wrapper);
+	atl_widget_queue_draw(wrapper);
 }

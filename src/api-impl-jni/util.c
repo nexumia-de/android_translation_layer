@@ -226,10 +226,50 @@ void atl_queue_render(GtkWidget *widget)
 		gdk_surface_queue_render(surface);
 }
 
+extern int snapshot_in_progress;
+
+static void queue_draw_chain(GtkWidget *widget)
+{
+	for (GtkWidget *ancestor = widget; ancestor; ancestor = gtk_widget_get_parent(ancestor))
+		gtk_widget_queue_draw(ancestor);
+	atl_queue_render(widget);
+}
+
+static gboolean queue_draw_chain_idle(gpointer widget)
+{
+	queue_draw_chain(widget);
+	g_object_unref(widget);
+	return G_SOURCE_REMOVE;
+}
+
+/*
+ * gtk_widget_queue_draw() that cannot get lost.
+ *
+ * gtk_widget_queue_draw() marks the widget and its ancestors up to the first marked one, and
+ * gtk_widget_snapshot() clears a widget's mark when its snapshot is done. A call from inside a
+ * snapshot (Java's draw() runs there) for a widget that was already snapshotted in this pass
+ * marks it and its parents up to the ancestor whose snapshot is still running; that ancestor
+ * then clears its own mark. What remains is a marked widget below unmarked ancestors: GTK does
+ * not paint, and every later gtk_widget_queue_draw() on that widget or below it stops at the
+ * mark at once. The views there kept their last frame until something redrew an ancestor
+ * (Duolingo's chess board, a Rive TextureView in Compose: a move showed only after a tap on a
+ * button elsewhere).
+ *
+ * So: mark every ancestor, each with its own call, which also repairs such a chain; and when a
+ * snapshot is running, do that again once it is over.
+ */
+void atl_widget_queue_draw(GtkWidget *widget)
+{
+	if (!widget)
+		return;
+	queue_draw_chain(widget);
+	if (snapshot_in_progress)
+		g_idle_add_full(G_PRIORITY_HIGH_IDLE + 20, queue_draw_chain_idle, g_object_ref(widget), NULL);
+}
+
 /* Some functions call gtk_widget_queue_allocate or similar internally.
  * To prevent that from breaking the snapshotting process, when called at the wrong time,
  * we have to follow those functions with this pile of hacks that will unset the problematic flags. */
-extern int snapshot_in_progress;
 void atl_ensure_widget_snapshotability(GtkWidget *widget)
 {
 	if (snapshot_in_progress) {

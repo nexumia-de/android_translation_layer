@@ -127,7 +127,7 @@ void surface_view_widget_set_texture(SurfaceViewWidget *surface_view_widget, Gdk
 
 void surface_view_widget_redraw(SurfaceViewWidget *surface_view_widget)
 {
-	gtk_widget_queue_draw(GTK_WIDGET(surface_view_widget));
+	atl_widget_queue_draw(GTK_WIDGET(surface_view_widget));
 	if (surface_view_widget->texture_callback)
 		surface_view_widget->texture_callback(surface_view_widget, surface_view_widget->texture_callback_data);
 }
@@ -446,7 +446,7 @@ JNIEXPORT void JNICALL Java_android_view_TextureView_native_1setTransform(JNIEnv
 		});
 		surface_view_widget->has_transform = TRUE;
 	}
-	gtk_widget_queue_draw(GTK_WIDGET(surface_view_widget));
+	atl_widget_queue_draw(GTK_WIDGET(surface_view_widget));
 }
 
 /* PixelCopy of a SurfaceView, a TextureView's Surface or a Surface of either: their widget */

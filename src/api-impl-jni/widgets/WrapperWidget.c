@@ -629,8 +629,7 @@ void wrapper_widget_set_child(WrapperWidget *parent, GtkWidget *child) // TODO: 
 
 static guint queue_queue_redraw(GtkWidget *widget)
 {
-	gtk_widget_queue_draw(widget);
-	atl_queue_render(widget);
+	atl_widget_queue_draw(widget);
 	g_object_unref(widget);
 	return G_SOURCE_REMOVE;
 }
@@ -645,8 +644,7 @@ void wrapper_widget_queue_draw(WrapperWidget *wrapper)
 	}
 
 	if (wrapper->child) {
-		gtk_widget_queue_draw(wrapper->child);
-		atl_queue_render(wrapper->child);
+		atl_widget_queue_draw(wrapper->child);
 	}
 	if (wrapper->have_custom_computeScroll) {
 		atl_safe_gtk_widget_queue_allocate(GTK_WIDGET(wrapper));

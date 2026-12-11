@@ -726,7 +726,7 @@ JNIEXPORT void JNICALL Java_android_view_View_native_1setVisibility(JNIEnv *env,
 		gboolean alpha_zero = visibility == android_view_View_VISIBLE && alpha == 0.0f;
 		if (WRAPPER_WIDGET(wrapper)->alpha_zero != alpha_zero) {
 			WRAPPER_WIDGET(wrapper)->alpha_zero = alpha_zero;
-			gtk_widget_queue_draw(wrapper);
+			atl_widget_queue_draw(wrapper);
 		}
 	}
 	/* GTK only hands an event to the picked widget and its parents, never to siblings below it,
