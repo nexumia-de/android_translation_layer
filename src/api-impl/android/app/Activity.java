@@ -933,9 +933,18 @@ public class Activity extends ContextThemeWrapper implements Window.Callback, Ke
 		dispatchActivityLifecycleEvent(Application.ACTIVITY_POST_CREATED, savedInstanceState);
 	}
 
+	/* the dialogs this activity shows, see Dialog.atlSetCovered() */
+	final java.util.ArrayList<Dialog> atlDialogs = new java.util.ArrayList<Dialog>();
+
+	boolean atlIsStopped() {
+		return stopped;
+	}
+
 	@Export
 	final void performStart() {
 		stopped = false;
+		for (Dialog dialog : new java.util.ArrayList<Dialog>(atlDialogs))
+			dialog.atlSetCovered(false);
 		dispatchActivityLifecycleEvent(Application.ACTIVITY_PRE_STARTED, null);
 		onStart();
 		dispatchActivityLifecycleEvent(Application.ACTIVITY_POST_STARTED, null);
@@ -970,6 +979,8 @@ public class Activity extends ContextThemeWrapper implements Window.Callback, Ke
 	@Export
 	final void performStop() {
 		stopped = true;
+		for (Dialog dialog : new java.util.ArrayList<Dialog>(atlDialogs))
+			dialog.atlSetCovered(true);
 		dispatchActivityLifecycleEvent(Application.ACTIVITY_PRE_STOPPED, null);
 		onStop();
 		dispatchActivityLifecycleEvent(Application.ACTIVITY_POST_STOPPED, null);
@@ -979,6 +990,9 @@ public class Activity extends ContextThemeWrapper implements Window.Callback, Ke
 	final void performDestroy() {
 		dispatchActivityLifecycleEvent(Application.ACTIVITY_PRE_DESTROYED, null);
 		onDestroy();
+		for (Dialog dialog : new java.util.ArrayList<Dialog>(atlDialogs))
+			dialog.atlOwnerDestroyed();
+		atlDialogs.clear();
 		dispatchActivityLifecycleEvent(Application.ACTIVITY_POST_DESTROYED, null);
 	}
 

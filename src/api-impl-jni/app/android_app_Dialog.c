@@ -178,3 +178,12 @@ JNIEXPORT void JNICALL Java_android_app_Dialog_nativeSetCanceledOnTouchOutside(J
 {
 	g_object_set_data(G_OBJECT(_PTR(ptr)), "cancel-on-touch-outside", GINT_TO_POINTER(cancel));
 }
+
+/* the dialog's activity is not in front: the layer is hidden, and shown again when it returns */
+JNIEXPORT void JNICALL Java_android_app_Dialog_nativeSetCovered(JNIEnv *env, jobject this, jlong ptr, jboolean covered)
+{
+	GtkWidget *dialog = GTK_WIDGET(_PTR(ptr));
+	if (GTK_IS_WINDOW(dialog) || !gtk_widget_get_parent(dialog))
+		return;
+	gtk_widget_set_visible(dialog, !covered);
+}
