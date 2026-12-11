@@ -143,5 +143,54 @@ public class EditText extends TextView {
 		return native_getHint(widget);
 	}
 
-	public void selectAll() {}
+	private native void native_setSelection(long widget, int start, int end);
+	private native int native_getSelectionBound(long widget, boolean end);
+	private boolean selectAllOnFocus;
+
+	@Override
+	public void setSelection(int start, int stop) {
+		int length = native_getText(widget).length();
+		if (start < 0 || stop < 0 || start > length || stop > length)
+			throw new IndexOutOfBoundsException("setSelection (" + start + " ... " + stop + ") ends beyond length " + length);
+		native_setSelection(widget, start, stop);
+	}
+
+	@Override
+	public void setSelection(int index) {
+		setSelection(index, index);
+	}
+
+	public void selectAll() {
+		native_setSelection(widget, 0, native_getText(widget).length());
+	}
+
+	public void extendSelection(int index) {
+		setSelection(getSelectionStart(), index);
+	}
+
+	/* QUIRK: the smaller and the larger end; Android reports the anchor as the start when the
+	 * selection was made backwards */
+	@Override
+	public int getSelectionStart() {
+		return native_getSelectionBound(widget, false);
+	}
+
+	@Override
+	public int getSelectionEnd() {
+		return native_getSelectionBound(widget, true);
+	}
+
+	@Override
+	public void setSelectAllOnFocus(boolean selectAllOnFocus) {
+		this.selectAllOnFocus = selectAllOnFocus;
+	}
+
+	@Override
+	public boolean requestFocus(int direction, android.graphics.Rect previouslyFocusedRect) {
+		boolean had = hasFocus();
+		boolean ret = super.requestFocus(direction, previouslyFocusedRect);
+		if (ret && !had && selectAllOnFocus)
+			selectAll();
+		return ret;
+	}
 }

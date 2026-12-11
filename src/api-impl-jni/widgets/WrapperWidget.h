@@ -35,6 +35,7 @@ struct _WrapperWidget {
 	GArray *draw_children;    // struct draw_child: the widgets draw() snapshotted, in order
 	gboolean draw_recorded;
 	gboolean draw_dirty; // the view was invalidated: draw() has to run again
+	gboolean alpha_zero; // a visible view with alpha 0: draw() runs, nothing of it is kept
 	int draw_width;
 	int draw_height;
 	int draw_scale;

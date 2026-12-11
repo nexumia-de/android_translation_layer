@@ -86,6 +86,15 @@ JNIEXPORT jlong JNICALL Java_android_view_RenderNode_nativeClipRounded(JNIEnv *e
 JNIEXPORT jlong JNICALL Java_android_view_RenderNode_nativeClipPath(JNIEnv *env, jobject this, jlong node_ptr, jlong path_ptr, jint fill_rule)
 {
 	GskRenderNode *node = _PTR(node_ptr);
+	/* a rectangle or a rounded rectangle (Compose: a shape with unequal corners) is a clip GTK
+	 * has; as a mask the whole layer was drawn into an image first, see atl_path_get_shape() */
+	GskRoundedRect rect;
+	enum atl_path_shape shape = atl_path_get_shape(_PTR(path_ptr), &rect);
+	if (shape != ATL_PATH_OTHER) {
+		GskRenderNode *clipped = shape == ATL_PATH_RECT ? gsk_clip_node_new(node, &rect.bounds) : gsk_rounded_clip_node_new(node, &rect);
+		gsk_render_node_unref(node);
+		return _INTPTR(clipped);
+	}
 	graphene_rect_t bounds;
 	gsk_path_get_bounds(_PTR(path_ptr), &bounds);
 	GskRenderNode *color = gsk_color_node_new(&(GdkRGBA){1, 1, 1, 1}, &bounds);

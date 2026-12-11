@@ -134,3 +134,36 @@ JNIEXPORT void JNICALL Java_android_widget_EditText_native_1setTextSize(JNIEnv *
 	gtk_text_set_attributes(gtk_text, attrs); // also used for the placeholder (hint)
 	pango_attr_list_unref(attrs);
 }
+
+/* Java indices count UTF-16 code units, GtkEditable positions count characters */
+static int utf16_index_to_chars(const char *text, int index)
+{
+	int chars = 0;
+	for (const char *p = text; *p && index > 0; p = g_utf8_next_char(p), chars++)
+		index -= g_utf8_get_char(p) > 0xffff ? 2 : 1;
+	return chars;
+}
+
+static int chars_to_utf16_index(const char *text, int chars)
+{
+	int index = 0;
+	for (const char *p = text; *p && chars > 0; p = g_utf8_next_char(p), chars--)
+		index += g_utf8_get_char(p) > 0xffff ? 2 : 1;
+	return index;
+}
+
+JNIEXPORT void JNICALL Java_android_widget_EditText_native_1setSelection(JNIEnv *env, jobject this, jlong widget_ptr, jint start, jint end)
+{
+	GtkEditable *editable = GTK_EDITABLE(_PTR(widget_ptr));
+	const char *text = gtk_editable_get_text(editable);
+	/* the cursor is at the second position, as Android's selection end */
+	gtk_editable_select_region(editable, utf16_index_to_chars(text, start), utf16_index_to_chars(text, end));
+}
+
+JNIEXPORT jint JNICALL Java_android_widget_EditText_native_1getSelectionBound(JNIEnv *env, jobject this, jlong widget_ptr, jboolean end)
+{
+	GtkEditable *editable = GTK_EDITABLE(_PTR(widget_ptr));
+	int bounds[2];
+	gtk_editable_get_selection_bounds(editable, &bounds[0], &bounds[1]);
+	return chars_to_utf16_index(gtk_editable_get_text(editable), bounds[end ? 1 : 0]);
+}

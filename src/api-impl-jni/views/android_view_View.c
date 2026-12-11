@@ -722,6 +722,13 @@ JNIEXPORT void JNICALL Java_android_view_View_native_1setVisibility(JNIEnv *env,
 	 * GTK skips widgets with opacity 0 (it keeps opacity in 8 bits), so use the smallest
 	 * one it draws, which is invisible */
 	gtk_widget_set_opacity(wrapper, visibility == android_view_View_INVISIBLE ? 0 : alpha == 0.0f ? 1.0 / 255 : alpha);
+	if (WRAPPER_IS_WIDGET(wrapper)) {
+		gboolean alpha_zero = visibility == android_view_View_VISIBLE && alpha == 0.0f;
+		if (WRAPPER_WIDGET(wrapper)->alpha_zero != alpha_zero) {
+			WRAPPER_WIDGET(wrapper)->alpha_zero = alpha_zero;
+			gtk_widget_queue_draw(wrapper);
+		}
+	}
 	/* GTK only hands an event to the picked widget and its parents, never to siblings below it,
 	 * so an invisible overlay (e.g. a faded out splash screen) would take all touches */
 	gtk_widget_set_can_target(wrapper, visibility != android_view_View_INVISIBLE && alpha != 0.0f);
@@ -1122,7 +1129,13 @@ JNIEXPORT void JNICALL Java_android_view_View_nativeRequestFocus(JNIEnv *env, jo
 {
 	GtkWidget *widget = GTK_WIDGET(_PTR(widget_ptr));
 	GtkWidget *wrapper = gtk_widget_get_parent(widget);
-	if (gtk_widget_get_focusable(widget))
+	/* gtk_widget_grab_focus() on a GtkText selects its whole text (gtk-entry-select-on-focus), so
+	 * the next typed character replaced everything; Android keeps the cursor where it is. Apps
+	 * that request the focus after every text change (Bumble's search fields) lost all but the
+	 * last character. setSelectAllOnFocus() is handled by EditText. */
+	if (GTK_IS_TEXT(widget))
+		gtk_text_grab_focus_without_selecting(GTK_TEXT(widget));
+	else if (gtk_widget_get_focusable(widget))
 		gtk_widget_grab_focus(widget);
 	else
 		gtk_widget_grab_focus(wrapper);
