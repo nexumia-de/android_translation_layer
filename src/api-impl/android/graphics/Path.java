@@ -63,7 +63,7 @@ public class Path {
 		return native_ref_path(getGskPath());
 	}
 
-	private synchronized long getBuilder() {
+	synchronized long getBuilder() { // also for PathMeasure.getSegment()
 		if (builder == 0 || path != 0) {
 			builder = native_create_builder(path, builder);
 			path = 0;
@@ -204,7 +204,7 @@ public class Path {
 	}
 
 	public void addCircle(float x, float y, float radius, Direction direction) {
-		Log.w("Path", "STUB: addCircle");
+		addOval(x - radius, y - radius, x + radius, y + radius, direction);
 	}
 
 	public void transform(Matrix matrix) {
@@ -212,11 +212,16 @@ public class Path {
 		path = 0;
 	}
 
+	/* writes this path, transformed, to out_path; this path only changes when out_path is null
+	 * (out_path itself was transformed instead, whatever it held) */
 	public void transform(Matrix matrix, Path out_path) {
-		if (out_path == null)
-			out_path = this;
-
-		out_path.transform(matrix);
+		if (out_path == null || out_path == this) {
+			transform(matrix);
+			return;
+		}
+		out_path.reset();
+		out_path.addPath(this, matrix);
+		out_path.setFillType(getFillType());
 	}
 
 	public void computeBounds(RectF bounds, boolean exact) {
