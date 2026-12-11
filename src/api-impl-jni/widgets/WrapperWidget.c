@@ -531,7 +531,14 @@ static void wrapper_widget_snapshot(GtkWidget *widget, GdkSnapshot *snapshot)
 	/* a view laid out with no width or no height shows nothing (a GtkLabel would still draw its
 	 * ellipsis); both 0 means the size is not known yet */
 	bool clip = (wrapper->real_height > 0 || wrapper->real_width > 0) && wrapper_widget_clipped_by_parent(wrapper);
-	if (clip) {
+	if (wrapper->alpha_zero) {
+		/* A visible view with alpha 0 is still drawn (see native_setVisibility), at the smallest
+		 * opacity GTK has. GTK draws a group with an opacity into an image first, in every frame
+		 * the group changes: five such images per frame in Bumble's card stack, for nothing to
+		 * see. An empty clip keeps the draw() and drops what it drew. */
+		gtk_snapshot_push_clip(snapshot, &GRAPHENE_RECT_INIT(0, 0, 0, 0));
+		clip = true;
+	} else if (clip) {
 		gtk_snapshot_push_clip(snapshot, &GRAPHENE_RECT_INIT(0, 0, wrapper->real_width, wrapper->real_height));
 	}
 	if (wrapper->have_custom_draw_method) {
