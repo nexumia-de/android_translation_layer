@@ -63,7 +63,7 @@ public class Path {
 		return native_ref_path(getGskPath());
 	}
 
-	private synchronized long getBuilder() {
+	synchronized long getBuilder() { // also for PathMeasure.getSegment()
 		if (builder == 0 || path != 0) {
 			builder = native_create_builder(path, builder);
 			path = 0;
@@ -204,7 +204,7 @@ public class Path {
 	}
 
 	public void addCircle(float x, float y, float radius, Direction direction) {
-		Log.w("Path", "STUB: addCircle");
+		addOval(x - radius, y - radius, x + radius, y + radius, direction);
 	}
 
 	public void transform(Matrix matrix) {

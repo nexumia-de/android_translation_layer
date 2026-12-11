@@ -8,6 +8,7 @@ conformance_srcs = files(
 	'src/de/nexumia/atl/conformance/ConstantsTest.java',
 	'src/de/nexumia/atl/conformance/DrawActivity.java',
 	'src/de/nexumia/atl/conformance/MatrixTest.java',
+	'src/de/nexumia/atl/conformance/PathMeasureTest.java',
 	'src/de/nexumia/atl/conformance/EditTextSelectionTest.java',
 	'src/de/nexumia/atl/conformance/ContextTest.java',
 	'src/de/nexumia/atl/conformance/KeyListenerTest.java',
