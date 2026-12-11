@@ -506,7 +506,7 @@ PangoContext *atl_pango_context(void)
 
 /* DEBUG ONLY (not for merge): when $ATL_VIEWDUMP.gtk appears, log the state of the window's
  * widgets and frame clock, then try, one second apart, what makes GTK paint again */
-extern GtkWindow *window;
+static GtkWindow *debug_window;
 static int debug_step;
 static void debug_phase(GdkFrameClock *clock, const char *name)
 {
@@ -529,12 +529,12 @@ static void debug_queue_all(GtkWidget *widget)
 }
 static gboolean debug_steps(gpointer data)
 {
-	GdkSurface *surface = gtk_native_get_surface(GTK_NATIVE(window));
-	GtkWidget *stack = g_object_get_data(G_OBJECT(window), "activity-stack");
+	GdkSurface *surface = gtk_native_get_surface(GTK_NATIVE(debug_window));
+	GtkWidget *stack = g_object_get_data(G_OBJECT(debug_window), "activity-stack");
 	switch (debug_step++) {
 		case 0:
 			fprintf(stderr, "GTKDBG step 1: gtk_widget_queue_draw(window)\n");
-			gtk_widget_queue_draw(GTK_WIDGET(window));
+			gtk_widget_queue_draw(GTK_WIDGET(debug_window));
 			break;
 		case 1:
 			fprintf(stderr, "GTKDBG step 2: gdk_surface_queue_render\n");
@@ -546,11 +546,11 @@ static gboolean debug_steps(gpointer data)
 			break;
 		case 3:
 			fprintf(stderr, "GTKDBG step 4: queue_draw on every widget\n");
-			debug_queue_all(GTK_WIDGET(window));
+			debug_queue_all(GTK_WIDGET(debug_window));
 			break;
 		case 4:
 			fprintf(stderr, "GTKDBG step 5: queue_resize on the window\n");
-			gtk_widget_queue_resize(GTK_WIDGET(window));
+			gtk_widget_queue_resize(GTK_WIDGET(debug_window));
 			break;
 		default:
 			fprintf(stderr, "GTKDBG done\n");
@@ -563,13 +563,13 @@ static gboolean debug_poll(gpointer data)
 {
 	static gboolean connected;
 	char *req = g_strdup_printf("%s.gtk", getenv("ATL_VIEWDUMP"));
-	if (window && g_file_test(req, G_FILE_TEST_EXISTS)) {
+	if (debug_window && g_file_test(req, G_FILE_TEST_EXISTS)) {
 		unlink(req);
-		GdkSurface *surface = gtk_native_get_surface(GTK_NATIVE(window));
+		GdkSurface *surface = gtk_native_get_surface(GTK_NATIVE(debug_window));
 		GdkFrameClock *clock = gdk_surface_get_frame_clock(surface);
-		fprintf(stderr, "GTKDBG window visible=%d mapped=%d surface mapped=%d state=0x%x frame=%" G_GINT64_FORMAT " snapshot_in_progress=%d\n", gtk_widget_get_visible(GTK_WIDGET(window)),
-		        gtk_widget_get_mapped(GTK_WIDGET(window)), gdk_surface_get_mapped(surface), gdk_toplevel_get_state(GDK_TOPLEVEL(surface)), gdk_frame_clock_get_frame_counter(clock), snapshot_in_progress);
-		debug_tree(GTK_WIDGET(window), 0, 7);
+		fprintf(stderr, "GTKDBG window visible=%d mapped=%d surface mapped=%d state=0x%x frame=%" G_GINT64_FORMAT " snapshot_in_progress=%d\n", gtk_widget_get_visible(GTK_WIDGET(debug_window)),
+		        gtk_widget_get_mapped(GTK_WIDGET(debug_window)), gdk_surface_get_mapped(surface), gdk_toplevel_get_state(GDK_TOPLEVEL(surface)), gdk_frame_clock_get_frame_counter(clock), snapshot_in_progress);
+		debug_tree(GTK_WIDGET(debug_window), 0, 7);
 		if (!connected) {
 			connected = TRUE;
 			g_signal_connect(clock, "layout", G_CALLBACK(debug_phase), "layout");
@@ -582,8 +582,9 @@ static gboolean debug_poll(gpointer data)
 	g_free(req);
 	return G_SOURCE_CONTINUE;
 }
-void atl_debug_start(void)
+void atl_debug_start(GtkWidget *w)
 {
+	debug_window = GTK_WINDOW(w);
 	if (getenv("ATL_VIEWDUMP"))
 		g_timeout_add(500, debug_poll, NULL);
 }

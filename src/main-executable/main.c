@@ -2074,8 +2074,8 @@ static void open(GtkApplication *app, GFile **files, gint nfiles, const gchar *h
 	gtk_window_set_child(GTK_WINDOW(window), rotate_box);
 	g_object_set_data(G_OBJECT(window), "activity-stack", stack);
 	g_object_set_data(G_OBJECT(window), "dialog-overlay", overlay);
-	extern void atl_debug_start(void);
-	atl_debug_start();
+	extern void atl_debug_start(GtkWidget *w);
+	atl_debug_start(GTK_WIDGET(window));
 
 	const char *disable_decoration_env = getenv("ATL_DISABLE_WINDOW_DECORATIONS");
 	gboolean decorated;
