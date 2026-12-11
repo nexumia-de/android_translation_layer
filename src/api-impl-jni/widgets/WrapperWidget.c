@@ -620,22 +620,11 @@ void wrapper_widget_set_child(WrapperWidget *parent, GtkWidget *child) // TODO: 
 	parent->draw_dirty = TRUE;
 }
 
-/*
- * gtk_widget_queue_draw() marks the widget and its ancestors up to the first one that is marked
- * already, where GTK takes a redraw as queued. While GTK snapshots, the widgets being
- * snapshotted are still marked: a view invalidated from inside a draw() (its own, or one of
- * another branch: a dialog's content invalidating a view of the activity below) got marked up
- * to such a widget, which lost its mark when its snapshot ended. The branch below kept its
- * marks, so every later invalidation in it stopped at once and nothing was drawn again:
- * Bumble's window stood still from the moment its travel sheet appeared, with the app running.
- * So an invalidation during a snapshot is queued once the snapshot is over, and marks every
- * ancestor by itself.
- */
+/* an invalidation from inside a draw() is queued once the snapshot is over, see atl_queue_draw_chain() */
 static guint queue_draw_after_snapshot(WrapperWidget *wrapper)
 {
 	wrapper->redraw_after_snapshot = FALSE;
-	for (GtkWidget *widget = wrapper->child ? wrapper->child : GTK_WIDGET(wrapper); widget; widget = gtk_widget_get_parent(widget))
-		gtk_widget_queue_draw(widget);
+	atl_queue_draw_chain(wrapper->child ? wrapper->child : GTK_WIDGET(wrapper));
 	g_object_unref(wrapper);
 	return G_SOURCE_REMOVE;
 }
@@ -650,10 +639,7 @@ void wrapper_widget_queue_draw(WrapperWidget *wrapper)
 			g_idle_add_full(G_PRIORITY_HIGH_IDLE + 20, G_SOURCE_FUNC(queue_draw_after_snapshot), g_object_ref(wrapper), NULL);
 		}
 	} else {
-		if (wrapper->have_custom_draw_method)
-			gtk_widget_queue_draw(GTK_WIDGET(wrapper));
-		if (wrapper->child)
-			gtk_widget_queue_draw(wrapper->child);
+		atl_queue_draw_chain(wrapper->child ? wrapper->child : GTK_WIDGET(wrapper));
 	}
 	if (wrapper->have_custom_computeScroll) {
 		atl_safe_gtk_widget_queue_allocate(GTK_WIDGET(wrapper));

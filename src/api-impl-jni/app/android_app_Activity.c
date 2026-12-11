@@ -36,6 +36,7 @@ static void activity_close(JNIEnv *env, jobject activity)
 	GtkWidget *decor_view = get_decor_view(env, activity);
 	GtkStack *stack = GTK_STACK(g_object_get_data(G_OBJECT(window), "activity-stack"));
 	gtk_stack_remove(stack, decor_view);
+	atl_queue_draw_chain(GTK_WIDGET(stack));
 
 	/* -- run the activity's onDestroy -- */
 	J__Activity__performDestroy(env, activity);
@@ -74,6 +75,7 @@ static void activity_focus(JNIEnv *env, jobject activity)
 	GtkWidget *decor_view = get_decor_view(env, activity);
 	GtkStack *stack = GTK_STACK(g_object_get_data(G_OBJECT(window), "activity-stack"));
 	gtk_stack_set_visible_child(stack, decor_view);
+	atl_queue_draw_chain(decor_view);
 
 	J__Activity__performResume(env, activity);
 	if ((*env)->ExceptionCheck(env))

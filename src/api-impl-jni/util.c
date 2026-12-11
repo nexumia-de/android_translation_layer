@@ -203,6 +203,24 @@ static gboolean queue_queue_resize(GtkWidget *widget, GdkFrameClock *frame_clock
 	return G_SOURCE_REMOVE;
 }
 
+/*
+ * gtk_widget_queue_draw() for the widget and each of its ancestors.
+ *
+ * gtk_widget_queue_draw() marks the widget and its ancestors up to the first one that is marked
+ * already, where GTK takes a redraw as queued. While GTK snapshots, the widgets being
+ * snapshotted are still marked: a widget queued from inside a draw() (an app that invalidates,
+ * sets a text or changes a visibility while it draws) is marked up to such a widget, which
+ * loses its mark when its snapshot ends. The branch below keeps its marks, and every later
+ * gtk_widget_queue_draw() in it stops at once: nothing is drawn again while the app goes on
+ * (Bumble's window stood still when its travel sheet appeared, and when the next activity came
+ * to the front). Marking every ancestor passes such a branch.
+ */
+void atl_queue_draw_chain(GtkWidget *widget)
+{
+	for (; widget; widget = gtk_widget_get_parent(widget))
+		gtk_widget_queue_draw(widget);
+}
+
 /* Some functions call gtk_widget_queue_allocate or similar internally.
  * To prevent that from breaking the snapshotting process, when called at the wrong time,
  * we have to follow those functions with this pile of hacks that will unset the problematic flags. */
