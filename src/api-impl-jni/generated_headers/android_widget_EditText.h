@@ -305,6 +305,22 @@ JNIEXPORT jobject JNICALL Java_android_widget_EditText_native_1getHint
 JNIEXPORT void JNICALL Java_android_widget_EditText_native_1setTextSize
   (JNIEnv *, jobject, jlong, jfloat);
 
+/*
+ * Class:     android_widget_EditText
+ * Method:    native_setSelection
+ * Signature: (JII)V
+ */
+JNIEXPORT void JNICALL Java_android_widget_EditText_native_1setSelection
+  (JNIEnv *, jobject, jlong, jint, jint);
+
+/*
+ * Class:     android_widget_EditText
+ * Method:    native_getSelectionBound
+ * Signature: (JZ)I
+ */
+JNIEXPORT jint JNICALL Java_android_widget_EditText_native_1getSelectionBound
+  (JNIEnv *, jobject, jlong, jboolean);
+
 #ifdef __cplusplus
 }
 #endif

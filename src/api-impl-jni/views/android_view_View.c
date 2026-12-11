@@ -1122,7 +1122,13 @@ JNIEXPORT void JNICALL Java_android_view_View_nativeRequestFocus(JNIEnv *env, jo
 {
 	GtkWidget *widget = GTK_WIDGET(_PTR(widget_ptr));
 	GtkWidget *wrapper = gtk_widget_get_parent(widget);
-	if (gtk_widget_get_focusable(widget))
+	/* gtk_widget_grab_focus() on a GtkText selects its whole text (gtk-entry-select-on-focus), so
+	 * the next typed character replaced everything; Android keeps the cursor where it is. Apps
+	 * that request the focus after every text change (Bumble's search fields) lost all but the
+	 * last character. setSelectAllOnFocus() is handled by EditText. */
+	if (GTK_IS_TEXT(widget))
+		gtk_text_grab_focus_without_selecting(GTK_TEXT(widget));
+	else if (gtk_widget_get_focusable(widget))
 		gtk_widget_grab_focus(widget);
 	else
 		gtk_widget_grab_focus(wrapper);
