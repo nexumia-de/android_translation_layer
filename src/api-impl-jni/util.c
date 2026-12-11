@@ -203,6 +203,29 @@ static gboolean queue_queue_resize(GtkWidget *widget, GdkFrameClock *frame_clock
 	return G_SOURCE_REMOVE;
 }
 
+/*
+ * Asks GDK to render the widget's window, after a gtk_widget_queue_draw().
+ *
+ * gtk_widget_queue_draw() marks the widget and its ancestors up to the first one that is marked
+ * already, where GTK takes a render as queued; only an unmarked window asks GDK for one. The
+ * window can keep its mark without a render to come: seen in Bumble when GTK gave up a layout
+ * ("gdk-frame-clock: layout continuously requested, giving up after 4 tries") as an activity
+ * came to the front. From then on gtk_widget_queue_draw() on the window itself led to no paint
+ * phase and the window showed its last frame for good, with the app running and taking input;
+ * gdk_surface_queue_render() brought the frames back at once.
+ * **Inference**, not read from a debugger: the paint after the given-up layout found the window
+ * without a valid allocation and skipped its snapshot, which is what would have cleared the mark.
+ */
+void atl_queue_render(GtkWidget *widget)
+{
+	if (!widget || !gtk_widget_get_mapped(widget))
+		return;
+	GtkNative *native = gtk_widget_get_native(widget);
+	GdkSurface *surface = native ? gtk_native_get_surface(native) : NULL;
+	if (surface)
+		gdk_surface_queue_render(surface);
+}
+
 /* Some functions call gtk_widget_queue_allocate or similar internally.
  * To prevent that from breaking the snapshotting process, when called at the wrong time,
  * we have to follow those functions with this pile of hacks that will unset the problematic flags. */

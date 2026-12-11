@@ -32,6 +32,7 @@ public class Dialog implements Window.Callback, KeyEvent.Callback, DialogInterfa
 	private native void nativeClose(long ptr);
 	private native boolean nativeIsShowing(long ptr);
 	private native void nativeSetCanceledOnTouchOutside(long ptr, boolean cancel);
+	private native void nativeSetCovered(long ptr, boolean covered);
 
 	private Context context;
 	private Window window;
@@ -198,6 +199,11 @@ public class Dialog implements Window.Callback, KeyEvent.Callback, DialogInterfa
 
 				nativeShow(nativePtr);
 				showing = true;
+				if (ownerActivity != null) {
+					if (!ownerActivity.atlDialogs.contains(Dialog.this))
+						ownerActivity.atlDialogs.add(Dialog.this);
+					atlSetCovered(ownerActivity.atlIsStopped());
+				}
 				/* GTK can allocate a new layer 0x0 in the frame it is added (FAIRTIQ's Compose hCaptcha
 				 * dialog); measure it again once it is in place */
 				final View decor = getWindow().getDecorView();
@@ -219,7 +225,31 @@ public class Dialog implements Window.Callback, KeyEvent.Callback, DialogInterfa
 	}
 
 	public boolean isShowing() {
-		return nativeIsShowing(nativePtr);
+		return covered ? showing : nativeIsShowing(nativePtr);
+	}
+
+	/* On Android a dialog is a window of its activity: an activity started later covers it, and
+	 * it goes away with its activity. Here dialogs are layers above all activities, so the
+	 * dialog of an activity that is not in front is hidden (Bumble's travel sheet stayed over
+	 * the cards its button opens). */
+	private boolean covered;
+
+	void atlSetCovered(boolean covered) {
+		if (this.covered == covered)
+			return;
+		this.covered = covered;
+		nativeSetCovered(nativePtr, covered);
+	}
+
+	/* the owner was destroyed: Android removes the window ("leaked window") without telling
+	 * the dialog's listeners */
+	void atlOwnerDestroyed() {
+		if (!showing)
+			return;
+		covered = false;
+		nativeSetCovered(nativePtr, false);
+		nativeClose(nativePtr);
+		showing = false;
 	}
 
 	@Export
@@ -238,6 +268,8 @@ public class Dialog implements Window.Callback, KeyEvent.Callback, DialogInterfa
 				nativeClose(nativePtr);
 				onStop();
 				showing = false;
+				if (ownerActivity != null)
+					ownerActivity.atlDialogs.remove(Dialog.this);
 				if (onDismissListener != null)
 					onDismissListener.onDismiss(Dialog.this);
 			}

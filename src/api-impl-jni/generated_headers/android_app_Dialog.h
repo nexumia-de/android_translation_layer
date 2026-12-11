@@ -63,6 +63,14 @@ JNIEXPORT jboolean JNICALL Java_android_app_Dialog_nativeIsShowing
 JNIEXPORT void JNICALL Java_android_app_Dialog_nativeSetCanceledOnTouchOutside
   (JNIEnv *, jobject, jlong, jboolean);
 
+/*
+ * Class:     android_app_Dialog
+ * Method:    nativeSetCovered
+ * Signature: (JZ)V
+ */
+JNIEXPORT void JNICALL Java_android_app_Dialog_nativeSetCovered
+  (JNIEnv *, jobject, jlong, jboolean);
+
 #ifdef __cplusplus
 }
 #endif
