@@ -212,11 +212,16 @@ public class Path {
 		path = 0;
 	}
 
+	/* writes this path, transformed, to out_path; this path only changes when out_path is null
+	 * (out_path itself was transformed instead, whatever it held) */
 	public void transform(Matrix matrix, Path out_path) {
-		if (out_path == null)
-			out_path = this;
-
-		out_path.transform(matrix);
+		if (out_path == null || out_path == this) {
+			transform(matrix);
+			return;
+		}
+		out_path.reset();
+		out_path.addPath(this, matrix);
+		out_path.setFillType(getFillType());
 	}
 
 	public void computeBounds(RectF bounds, boolean exact) {
