@@ -63,6 +63,7 @@ public class Canvas {
 		}
 	}
 
+
 	public int save() {
 		synchronized (bitmap) {
 			gsk_canvas.snapshot = bitmap.getSnapshot();
@@ -600,19 +601,27 @@ public class Canvas {
 	}
 
 	public int saveLayer(RectF bounds, Paint paint, int flags) {
-		return save();
+		if (bounds == null)
+			return saveLayer(-1e6f, -1e6f, 1e6f, 1e6f, paint, flags);
+		return saveLayer(bounds.left, bounds.top, bounds.right, bounds.bottom, paint, flags);
 	}
 
 	public int saveLayer(RectF bounds, Paint paint) {
-		return save();
+		return saveLayer(bounds, paint, 0x1f /*ALL_SAVE_FLAG*/);
 	}
 
 	public int saveLayer(float left, float top, float right, float bottom, Paint paint) {
-		return save();
+		return saveLayer(left, top, right, bottom, paint, 0x1f /*ALL_SAVE_FLAG*/);
 	}
 
+	/* see GskCanvas.saveLayer() */
 	public int saveLayer(float left, float top, float right, float bottom, Paint paint, int flags) {
-		return save();
+		if (bitmap == null)
+			return save();
+		synchronized (bitmap) {
+			gsk_canvas.snapshot = bitmap.getSnapshot();
+			return gsk_canvas.saveLayer(left, top, right, bottom, paint, flags);
+		}
 	}
 
 	public void enableZ() {}
@@ -765,19 +774,23 @@ public class Canvas {
 	}
 	/* layers are not composited separately: the alpha is ignored */
 	public int saveLayerAlpha(RectF bounds, int alpha, int flags) {
-		return save();
+		Paint paint = new Paint();
+		paint.setAlpha(alpha);
+		return saveLayer(bounds, paint, flags);
 	}
 
 	public int saveLayerAlpha(RectF bounds, int alpha) {
-		return save();
+		return saveLayerAlpha(bounds, alpha, 0x1f /*ALL_SAVE_FLAG*/);
 	}
 
 	public int saveLayerAlpha(float left, float top, float right, float bottom, int alpha) {
-		return save();
+		return saveLayerAlpha(left, top, right, bottom, alpha, 0x1f /*ALL_SAVE_FLAG*/);
 	}
 
 	public int saveLayerAlpha(float left, float top, float right, float bottom, int alpha, int flags) {
-		return save();
+		Paint paint = new Paint();
+		paint.setAlpha(alpha);
+		return saveLayer(left, top, right, bottom, paint, flags);
 	}
 
 	public void drawRGB(int r, int g, int b) {

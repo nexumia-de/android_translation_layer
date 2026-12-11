@@ -464,6 +464,7 @@ static const GskPorterDuff porter_duff_ops[] = {
 	GSK_PORTER_DUFF_SOURCE_ATOP_DEST, GSK_PORTER_DUFF_DEST_ATOP_SOURCE,
 	GSK_PORTER_DUFF_XOR,
 };
+#define MODE_SRC_OVER 3
 #endif
 
 JNIEXPORT jboolean JNICALL Java_android_atl_GskCanvas_native_1pushComposite(JNIEnv *env, jclass this_class, jlong snapshot_ptr, jint mode, jfloat left, jfloat top, jfloat right, jfloat bottom)
@@ -479,5 +480,51 @@ JNIEXPORT jboolean JNICALL Java_android_atl_GskCanvas_native_1pushComposite(JNIE
 	return JNI_TRUE;
 #else
 	return JNI_FALSE;
+#endif
+}
+
+/* as native_pushComposite(), for a path: the mode applies where the paint covers the path */
+JNIEXPORT jboolean JNICALL Java_android_atl_GskCanvas_native_1pushCompositePath(JNIEnv *env, jclass this_class, jlong snapshot_ptr, jint mode, jlong path_ptr, jint fill_rule, jlong paint_ptr)
+{
+#if GTK_CHECK_VERSION(4, 22, 0)
+	if (mode < 0 || mode >= (jint)G_N_ELEMENTS(porter_duff_ops))
+		return JNI_FALSE;
+	GdkSnapshot *snapshot = GTK_SNAPSHOT(_PTR(snapshot_ptr));
+	struct AndroidPaint *paint = _PTR(paint_ptr);
+	GskPath *gtk_path = atl_path_for_gtk(_PTR(path_ptr), TRUE);
+	gtk_snapshot_push_composite(snapshot, porter_duff_ops[mode]);
+	if (paint->is_fill)
+		gtk_snapshot_append_fill(snapshot, gtk_path, fill_rule, &(GdkRGBA){1, 1, 1, 1});
+	if (paint->is_stroke)
+		gtk_snapshot_append_stroke(snapshot, gtk_path, paint->gsk_stroke, &(GdkRGBA){1, 1, 1, 1});
+	gtk_snapshot_pop(snapshot);
+	gsk_path_unref(gtk_path);
+	return JNI_TRUE;
+#else
+	return JNI_FALSE;
+#endif
+}
+
+/* Canvas.saveLayer(): the pushes that restore() has to pop. The layer is isolated from what is
+ * below it; its transfer mode applies in its bounds, its alpha to the whole of it. */
+JNIEXPORT jint JNICALL Java_android_atl_GskCanvas_native_1pushLayer(JNIEnv *env, jclass this_class, jlong snapshot_ptr, jint mode, jfloat alpha, jfloat left, jfloat top, jfloat right, jfloat bottom)
+{
+#if GTK_CHECK_VERSION(4, 22, 0)
+	GdkSnapshot *snapshot = GTK_SNAPSHOT(_PTR(snapshot_ptr));
+	int pushes = 0;
+	if (mode >= 0 && mode != MODE_SRC_OVER && mode < (jint)G_N_ELEMENTS(porter_duff_ops)) {
+		gtk_snapshot_push_composite(snapshot, porter_duff_ops[mode]);
+		gtk_snapshot_append_color(snapshot, &(GdkRGBA){1, 1, 1, 1}, &GRAPHENE_RECT_INIT(left, top, right - left, bottom - top));
+		gtk_snapshot_pop(snapshot);
+		pushes++;
+	}
+	if (alpha < 1) {
+		gtk_snapshot_push_opacity(snapshot, alpha);
+		pushes++;
+	}
+	gtk_snapshot_push_isolation(snapshot, GSK_ISOLATION_BACKGROUND);
+	return pushes + 1;
+#else
+	return 0;
 #endif
 }

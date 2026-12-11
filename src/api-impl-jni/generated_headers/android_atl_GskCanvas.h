@@ -165,6 +165,22 @@ JNIEXPORT jboolean JNICALL Java_android_atl_GskCanvas_native_1pushComposite
 
 /*
  * Class:     android_atl_GskCanvas
+ * Method:    native_pushCompositePath
+ * Signature: (JIJIJ)Z
+ */
+JNIEXPORT jboolean JNICALL Java_android_atl_GskCanvas_native_1pushCompositePath
+  (JNIEnv *, jclass, jlong, jint, jlong, jint, jlong);
+
+/*
+ * Class:     android_atl_GskCanvas
+ * Method:    native_pushLayer
+ * Signature: (JIFFFFF)I
+ */
+JNIEXPORT jint JNICALL Java_android_atl_GskCanvas_native_1pushLayer
+  (JNIEnv *, jclass, jlong, jint, jfloat, jfloat, jfloat, jfloat, jfloat);
+
+/*
+ * Class:     android_atl_GskCanvas
  * Method:    native_drawRenderNode
  * Signature: (JJ)V
  */

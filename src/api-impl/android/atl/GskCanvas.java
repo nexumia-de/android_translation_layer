@@ -24,6 +24,7 @@ public class GskCanvas extends RecordingCanvas {
 	}
 
 	@Override
+
 	public int save() {
 		native_save(snapshot);
 		state_stack.push(new Matrix(state_stack.peek()));
@@ -39,8 +40,40 @@ public class GskCanvas extends RecordingCanvas {
 			native_pop(snapshot, push_history[save_count]);
 			push_history[save_count] = 0;
 		}
+		if (layer_saves.get(save_count)) {
+			layer_saves.clear(save_count);
+			layer_depth--;
+		}
 		state_stack.pop();
 		native_restore(snapshot);
+	}
+
+	private void addPushes(int count) {
+		int save_count = getSaveCount();
+		if (push_history == null)
+			push_history = new int[save_count + 1];
+		else if (push_history.length <= save_count)
+			push_history = Arrays.copyOf(push_history, save_count + 1);
+		push_history[save_count] += count;
+	}
+
+	/* A layer: what is drawn until the matching restore() is put together on its own (a mode
+	 * that erases only erases in the layer) and then drawn as one, with the paint's alpha and
+	 * transfer mode. Lottie cuts shapes out of each other this way (mattes and masks); as a plain
+	 * save() the cut-out shapes were dropped, e.g. the frame of Bumble's People tab icon. */
+	private java.util.BitSet layer_saves = new java.util.BitSet();
+	private int layer_depth;
+
+	@Override
+	public int saveLayer(float left, float top, float right, float bottom, Paint paint, int flags) {
+		int count = save();
+		int pushes = native_pushLayer(snapshot, paint != null ? paint.atlPorterDuffMode() : -1, paint != null ? paint.getAlpha() / 255f : 1, left, top, right, bottom);
+		if (pushes > 0) {
+			addPushes(pushes);
+			layer_saves.set(getSaveCount());
+			layer_depth++;
+		}
+		return count;
 	}
 
 	@Override
@@ -154,10 +187,20 @@ public class GskCanvas extends RecordingCanvas {
 	public void drawPath(Path path, Paint paint) {
 		if (path == null)
 			return;
-		/* no transfer modes yet; drawn plainly, ShapeableImageView's DST_OUT mask (white, to erase
-		 * the corners) covered its image */
-		if (paint != null && paint.atlXfermodeErases())
+		/* a path that erases (CLEAR, DST_OUT) does so inside a layer; without one it is left out:
+		 * drawn plainly, ShapeableImageView's DST_OUT mask (white, to erase the corners) covered
+		 * its image */
+		if (paint != null && paint.atlXfermodeErases()) {
+			if (layer_depth == 0 || !native_pushCompositePath(snapshot, paint.atlPorterDuffMode(), path.getGskPath(), path.getFillType().fill_rule, paint.paint))
+				return;
+			drawPathPlain(path, paint);
+			native_pop(snapshot, 1);
 			return;
+		}
+		drawPathPlain(path, paint);
+	}
+
+	private void drawPathPlain(Path path, Paint paint) {
 		Shader shader = paint != null ? paint.getShader() : null;
 		float[] geometry = new float[4];
 		int gradient = shader != null ? shader.getGradient(geometry) : Shader.GRADIENT_NONE;
@@ -282,5 +325,7 @@ public class GskCanvas extends RecordingCanvas {
 	protected native void native_clipPath(long snapshot, long path, int fill_rule);
 	protected native void native_pop(long snapshot, int pop_count);
 	protected static native boolean native_pushComposite(long snapshot, int mode, float left, float top, float right, float bottom);
+	protected static native boolean native_pushCompositePath(long snapshot, int mode, long path, int fill_rule, long paint);
+	protected static native int native_pushLayer(long snapshot, int mode, float alpha, float left, float top, float right, float bottom);
 	protected native void native_drawRenderNode(long snapshot, long render_node);
 }
