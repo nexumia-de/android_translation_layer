@@ -931,7 +931,7 @@ EGLBoolean bionic_eglSwapBuffers(EGLDisplay display, EGLSurface surface)
 	{
 		static int dbg = -1;
 		if (dbg < 0)
-			dbg = getenv("ATL_DEBUG_FRAMES") != NULL;
+			dbg = getenv("DBG_FRAMES") != NULL;
 		if (dbg) {
 			atl_surface->dbg_swaps++;
 			if (atl_surface->back_buffer == &atl_surface->buffers[NUM_BUFFERS])
