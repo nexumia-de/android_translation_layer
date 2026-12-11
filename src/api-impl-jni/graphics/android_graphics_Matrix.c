@@ -266,13 +266,13 @@ JNIEXPORT jboolean JNICALL Java_android_graphics_Matrix_native_1preTranslate(JNI
 JNIEXPORT jboolean JNICALL Java_android_graphics_Matrix_native_1preRotate__JFFF(JNIEnv *env, jclass class, jlong matrix_ptr, jfloat degrees, jfloat px, jfloat py)
 {
 	graphene_matrix_t *matrix = (graphene_matrix_t *)_PTR(matrix_ptr);
+	/* M' = M * R(degrees, px, py): the rotation around the pivot comes before M (the pivot was
+	 * applied on the wrong sides: a point at the pivot moved) */
 	graphene_matrix_t rotation;
-	graphene_vec3_t rotation_axis;
-	graphene_vec3_init(&rotation_axis, 0, 0, 1);
-	graphene_matrix_init_rotate(&rotation, degrees, &rotation_axis);
-	graphene_matrix_translate(&rotation, &GRAPHENE_POINT3D_INIT(-px, -py, 0));
+	graphene_matrix_init_translate(&rotation, &GRAPHENE_POINT3D_INIT(-px, -py, 0));
+	graphene_matrix_rotate_z(&rotation, degrees);
+	graphene_matrix_translate(&rotation, &GRAPHENE_POINT3D_INIT(px, py, 0));
 	graphene_matrix_multiply(&rotation, matrix, matrix);
-	graphene_matrix_translate(matrix, &GRAPHENE_POINT3D_INIT(px, py, 0));
 	return true;
 }
 

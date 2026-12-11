@@ -102,6 +102,7 @@ static void wrapper_widget_clear_recording(WrapperWidget *wrapper);
 
 static void wrapper_widget_dispose(GObject *wrapper_widget)
 {
+	g_clear_pointer(&WRAPPER_WIDGET(wrapper_widget)->view_transform, gsk_transform_unref);
 	GtkWidget *widget = GTK_WIDGET(wrapper_widget);
 	GtkWidget *child = gtk_widget_get_first_child(widget);
 	while (child) {

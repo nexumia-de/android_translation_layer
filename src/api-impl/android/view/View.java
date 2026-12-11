@@ -2322,7 +2322,7 @@ public class View implements Drawable.Callback {
 		}
 	}
 
-	public float getRotation() { return 0.f; }
+	public float getRotation() { return atlRotation; }
 
 	public void bringToFront() {}
 
@@ -2393,13 +2393,17 @@ public class View implements Drawable.Callback {
 
 	protected native boolean native_getMatrix(long widget, long matrix);
 	/**
-	 * The transform of this view relative to its position in the parent. ATL
-	 * draws translation only (scale and rotation are not implemented), so the
-	 * matrix holds translationX/Y; gesture libraries map touches with it.
+	 * The transform of this view relative to its position in the parent:
+	 * translation, then rotation (around Z) and scale around the pivot;
+	 * rotationX/Y are not implemented. Gesture libraries map touches with it.
 	 */
 	public Matrix getMatrix() {
 		Matrix matrix = new Matrix();
 		matrix.setTranslate(getTranslationX(), getTranslationY());
+		if (atlRotation != 0)
+			matrix.preRotate(atlRotation, getPivotX(), getPivotY());
+		if (atlScaleX != 1 || atlScaleY != 1)
+			matrix.preScale(atlScaleX, atlScaleY, getPivotX(), getPivotY());
 		return matrix;
 	}
 
@@ -2927,24 +2931,69 @@ public class View implements Drawable.Callback {
 
 	public native void getWindowVisibleDisplayFrame(Rect rect);
 
-	public void setRotation(float rotation) {}
+	/* rotation around Z, scale and their pivot: part of the widget's transform, see native_layout */
+	private float atlRotation;
+	private float atlScaleX = 1, atlScaleY = 1;
+	private float atlPivotX, atlPivotY;
+	private boolean atlPivotSet;
+
+	private void transformChanged() {
+		if (parent instanceof View)
+			((View)parent).native_queueAllocate(((View)parent).widget);
+	}
+
+	public void setRotation(float atlRotation) {
+		if (this.atlRotation == atlRotation)
+			return;
+		this.atlRotation = atlRotation;
+		transformChanged();
+	}
 	public void setRotationX(float deg) {}
 	public void setRotationY(float deg) {}
 
 	public float getRotationX() { return 0.f; }
 	public float getRotationY() { return 0.f; }
 
-	public void setScaleX(float scaleX) {}
-	public void setScaleY(float scaleY) {}
+	public void setScaleX(float atlScaleX) {
+		if (this.atlScaleX == atlScaleX)
+			return;
+		this.atlScaleX = atlScaleX;
+		transformChanged();
+	}
 
-	public float getScaleX() { return 1.f; }
-	public float getScaleY() { return 1.f; }
+	public void setScaleY(float atlScaleY) {
+		if (this.atlScaleY == atlScaleY)
+			return;
+		this.atlScaleY = atlScaleY;
+		transformChanged();
+	}
 
-	public void setPivotX(float pivot_x) {}
-	public void setPivotY(float pivot_y) {}
+	public float getScaleX() { return atlScaleX; }
+	public float getScaleY() { return atlScaleY; }
 
-	public float getPivotX() { return 0.f; }
-	public float getPivotY() { return 0.f; }
+	public void setPivotX(float atlPivotX) {
+		if (atlPivotSet && this.atlPivotX == atlPivotX)
+			return;
+		if (!atlPivotSet)
+			atlPivotY = getHeight() / 2f;
+		atlPivotSet = true;
+		this.atlPivotX = atlPivotX;
+		transformChanged();
+	}
+
+	public void setPivotY(float atlPivotY) {
+		if (atlPivotSet && this.atlPivotY == atlPivotY)
+			return;
+		if (!atlPivotSet)
+			atlPivotX = getWidth() / 2f;
+		atlPivotSet = true;
+		this.atlPivotY = atlPivotY;
+		transformChanged();
+	}
+
+	/* the centre of the view until the app sets a pivot, as on Android */
+	public float getPivotX() { return atlPivotSet ? atlPivotX : getWidth() / 2f; }
+	public float getPivotY() { return atlPivotSet ? atlPivotY : getHeight() / 2f; }
 
 	public float getTranslationZ() { return translationZ; }
 

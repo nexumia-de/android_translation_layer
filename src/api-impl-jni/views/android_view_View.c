@@ -849,9 +849,29 @@ JNIEXPORT void JNICALL Java_android_view_View_native_1layout(JNIEnv *env, jobjec
 		allocation.height = height;
 	}
 
+	g_clear_pointer(&wrapper->view_transform, gsk_transform_unref);
 	if (wrapper->jobj) {
-		allocation.x += _GET_FLOAT_FIELD(wrapper->jobj, "translationX");
-		allocation.y += _GET_FLOAT_FIELD(wrapper->jobj, "translationY");
+		float translation_x = _GET_FLOAT_FIELD(wrapper->jobj, "translationX");
+		float translation_y = _GET_FLOAT_FIELD(wrapper->jobj, "translationY");
+		float rotation = _GET_FLOAT_FIELD(wrapper->jobj, "atlRotation");
+		float scale_x = _GET_FLOAT_FIELD(wrapper->jobj, "atlScaleX");
+		float scale_y = _GET_FLOAT_FIELD(wrapper->jobj, "atlScaleY");
+		if (rotation != 0 || scale_x != 1 || scale_y != 1) {
+			/* View.getMatrix(): translation, then rotation and scale around the pivot (the
+			 * centre unless the app set one); GTK draws the widget and maps input through it */
+			gboolean pivot_set = _GET_BOOL_FIELD(wrapper->jobj, "atlPivotSet");
+			float pivot_x = pivot_set ? _GET_FLOAT_FIELD(wrapper->jobj, "atlPivotX") : width / 2.f;
+			float pivot_y = pivot_set ? _GET_FLOAT_FIELD(wrapper->jobj, "atlPivotY") : height / 2.f;
+			GskTransform *transform = gsk_transform_translate(NULL, &GRAPHENE_POINT_INIT(l + translation_x + pivot_x, t + translation_y + pivot_y));
+			transform = gsk_transform_rotate(transform, rotation);
+			transform = gsk_transform_scale(transform, scale_x, scale_y);
+			transform = gsk_transform_translate(transform, &GRAPHENE_POINT_INIT(-pivot_x, -pivot_y));
+			wrapper->view_transform = transform;
+			gtk_widget_allocate(widget, allocation.width, allocation.height, -1, gsk_transform_ref(transform));
+			return;
+		}
+		allocation.x += translation_x;
+		allocation.y += translation_y;
 	}
 
 	gtk_widget_size_allocate(widget, &allocation, -1);

@@ -226,8 +226,16 @@ void atl_ensure_widget_snapshotability(GtkWidget *widget)
 			gtk_widget_get_request_mode(widget);
 			transformed = wrapper_widget_reallocate_zoomed_child(WRAPPER_WIDGET(holder));
 		}
+		if (!transformed && WRAPPER_IS_WIDGET(widget) && WRAPPER_WIDGET(widget)->view_transform) {
+			/* a rotated or scaled view */
+			gtk_widget_get_request_mode(widget);
+			gtk_widget_allocate(widget, gtk_widget_get_width(widget), gtk_widget_get_height(widget), -1,
+			                    gsk_transform_ref(WRAPPER_WIDGET(widget)->view_transform));
+			transformed = TRUE;
+		}
 		if (transformed) {
-			atl_ensure_widget_snapshotability(holder);
+			if (holder)
+				atl_ensure_widget_snapshotability(holder);
 			return;
 		}
 		G_GNUC_BEGIN_IGNORE_DEPRECATIONS
