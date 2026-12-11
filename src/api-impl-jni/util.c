@@ -204,21 +204,26 @@ static gboolean queue_queue_resize(GtkWidget *widget, GdkFrameClock *frame_clock
 }
 
 /*
- * gtk_widget_queue_draw() for the widget and each of its ancestors.
+ * Asks GDK to render the widget's window, after a gtk_widget_queue_draw().
  *
  * gtk_widget_queue_draw() marks the widget and its ancestors up to the first one that is marked
- * already, where GTK takes a redraw as queued. While GTK snapshots, the widgets being
- * snapshotted are still marked: a widget queued from inside a draw() (an app that invalidates,
- * sets a text or changes a visibility while it draws) is marked up to such a widget, which
- * loses its mark when its snapshot ends. The branch below keeps its marks, and every later
- * gtk_widget_queue_draw() in it stops at once: nothing is drawn again while the app goes on
- * (Bumble's window stood still when its travel sheet appeared, and when the next activity came
- * to the front). Marking every ancestor passes such a branch.
+ * already, where GTK takes a render as queued; only an unmarked window asks GDK for one. The
+ * window can keep its mark without a render to come: seen in Bumble when GTK gave up a layout
+ * ("gdk-frame-clock: layout continuously requested, giving up after 4 tries") as an activity
+ * came to the front. From then on gtk_widget_queue_draw() on the window itself led to no paint
+ * phase and the window showed its last frame for good, with the app running and taking input;
+ * gdk_surface_queue_render() brought the frames back at once.
+ * **Inference**, not read from a debugger: the paint after the given-up layout found the window
+ * without a valid allocation and skipped its snapshot, which is what would have cleared the mark.
  */
-void atl_queue_draw_chain(GtkWidget *widget)
+void atl_queue_render(GtkWidget *widget)
 {
-	for (; widget; widget = gtk_widget_get_parent(widget))
-		gtk_widget_queue_draw(widget);
+	if (!widget || !gtk_widget_get_mapped(widget))
+		return;
+	GtkNative *native = gtk_widget_get_native(widget);
+	GdkSurface *surface = native ? gtk_native_get_surface(native) : NULL;
+	if (surface)
+		gdk_surface_queue_render(surface);
 }
 
 /* Some functions call gtk_widget_queue_allocate or similar internally.
@@ -541,8 +546,8 @@ static gboolean debug_steps(gpointer data)
 			gdk_surface_queue_render(surface);
 			break;
 		case 2:
-			fprintf(stderr, "GTKDBG step 3: chain from the visible activity\n");
-			atl_queue_draw_chain(gtk_stack_get_visible_child(GTK_STACK(stack)));
+			fprintf(stderr, "GTKDBG step 3: nothing\n");
+			(void)stack;
 			break;
 		case 3:
 			fprintf(stderr, "GTKDBG step 4: queue_draw on every widget\n");

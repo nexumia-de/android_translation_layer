@@ -152,7 +152,7 @@ JNIEXPORT void JNICALL Java_android_app_Dialog_nativeShow(JNIEnv *env, jobject t
 	if (!gtk_widget_get_parent(dialog))
 		gtk_overlay_add_overlay(dialog_overlay(), dialog);
 	gtk_widget_set_visible(dialog, TRUE);
-	atl_queue_draw_chain(dialog);
+	atl_queue_render(GTK_WIDGET(dialog_overlay()));
 	back_button_set_sensitive(true); // back dismisses the dialog
 }
 
@@ -165,7 +165,7 @@ JNIEXPORT void JNICALL Java_android_app_Dialog_nativeClose(JNIEnv *env, jobject 
 	}
 	if (gtk_widget_get_parent(dialog)) {
 		gtk_overlay_remove_overlay(dialog_overlay(), dialog);
-		atl_queue_draw_chain(GTK_WIDGET(dialog_overlay()));
+		atl_queue_render(GTK_WIDGET(dialog_overlay()));
 	}
 }
 
@@ -189,5 +189,5 @@ JNIEXPORT void JNICALL Java_android_app_Dialog_nativeSetCovered(JNIEnv *env, job
 	if (GTK_IS_WINDOW(dialog) || !gtk_widget_get_parent(dialog))
 		return;
 	gtk_widget_set_visible(dialog, !covered);
-	atl_queue_draw_chain(GTK_WIDGET(dialog_overlay()));
+	atl_queue_render(GTK_WIDGET(dialog_overlay()));
 }

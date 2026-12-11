@@ -620,26 +620,26 @@ void wrapper_widget_set_child(WrapperWidget *parent, GtkWidget *child) // TODO: 
 	parent->draw_dirty = TRUE;
 }
 
-/* an invalidation from inside a draw() is queued once the snapshot is over, see atl_queue_draw_chain() */
-static guint queue_draw_after_snapshot(WrapperWidget *wrapper)
+static guint queue_queue_redraw(GtkWidget *widget)
 {
-	wrapper->redraw_after_snapshot = FALSE;
-	atl_queue_draw_chain(wrapper->child ? wrapper->child : GTK_WIDGET(wrapper));
-	g_object_unref(wrapper);
+	gtk_widget_queue_draw(widget);
+	atl_queue_render(widget);
+	g_object_unref(widget);
 	return G_SOURCE_REMOVE;
 }
 
 void wrapper_widget_queue_draw(WrapperWidget *wrapper)
 {
 	wrapper->draw_dirty = TRUE;
-	if (snapshot_in_progress) {
+	if (wrapper->have_custom_draw_method) {
+		/* schedule the call to gtk_widget_queue_draw for a future event loop pass in case we're currently inside the snapshot */
 		/* GTK+ uses G_PRIORITY_HIGH_IDLE + 10 for resizing operations, and G_PRIORITY_HIGH_IDLE + 20 for redrawing operations. */
-		if (!wrapper->redraw_after_snapshot) {
-			wrapper->redraw_after_snapshot = TRUE;
-			g_idle_add_full(G_PRIORITY_HIGH_IDLE + 20, G_SOURCE_FUNC(queue_draw_after_snapshot), g_object_ref(wrapper), NULL);
-		}
-	} else {
-		atl_queue_draw_chain(wrapper->child ? wrapper->child : GTK_WIDGET(wrapper));
+		g_idle_add_full(G_PRIORITY_HIGH_IDLE + 20, G_SOURCE_FUNC(queue_queue_redraw), g_object_ref(wrapper), NULL);
+	}
+
+	if (wrapper->child) {
+		gtk_widget_queue_draw(wrapper->child);
+		atl_queue_render(wrapper->child);
 	}
 	if (wrapper->have_custom_computeScroll) {
 		atl_safe_gtk_widget_queue_allocate(GTK_WIDGET(wrapper));
