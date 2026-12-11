@@ -95,6 +95,19 @@ JNIEXPORT void JNICALL Java_android_atl_GskCanvas_native_1drawPath(JNIEnv *env, 
 	struct AndroidPaint *paint = _PTR(paint_ptr);
 	if (paint->use_color_filter)
 		gtk_snapshot_push_color_matrix(snapshot, &paint->color_matrix, &paint->color_offset);
+	/* a filled rectangle or rounded rectangle needs no path, see atl_path_get_shape() */
+	GskRoundedRect rect;
+	enum atl_path_shape shape = paint->is_fill && !paint->is_stroke ? atl_path_get_shape(path, &rect) : ATL_PATH_OTHER;
+	if (shape != ATL_PATH_OTHER) {
+		if (shape == ATL_PATH_ROUNDED_RECT)
+			gtk_snapshot_push_rounded_clip(snapshot, &rect);
+		gtk_snapshot_append_color(snapshot, &paint->color, &rect.bounds);
+		if (shape == ATL_PATH_ROUNDED_RECT)
+			gtk_snapshot_pop(snapshot);
+		if (paint->use_color_filter)
+			gtk_snapshot_pop(snapshot);
+		return;
+	}
 	GskPath *gtk_path = atl_path_for_gtk(path, FALSE);
 	if (paint->is_stroke) {
 		if (gtk_path)
@@ -148,8 +161,15 @@ JNIEXPORT void JNICALL Java_android_atl_GskCanvas_native_1drawPathGradient(JNIEn
 	if (paint->use_color_filter)
 		gtk_snapshot_push_color_matrix(snapshot, &paint->color_matrix, &paint->color_offset);
 	GskPath *gtk_path = atl_path_for_gtk(path, TRUE);
+	/* a gradient over a rectangle or a rounded rectangle needs no path, see atl_path_get_shape() */
+	GskRoundedRect rect;
+	enum atl_path_shape shape = paint->is_fill ? atl_path_get_shape(path, &rect) : ATL_PATH_OTHER;
 	for (int pass = 0; pass < 2; pass++) {
-		if (pass == 0 && paint->is_fill)
+		if (pass == 0 && shape == ATL_PATH_RECT)
+			gtk_snapshot_push_clip(snapshot, &rect.bounds);
+		else if (pass == 0 && shape == ATL_PATH_ROUNDED_RECT)
+			gtk_snapshot_push_rounded_clip(snapshot, &rect);
+		else if (pass == 0 && paint->is_fill)
 			gtk_snapshot_push_fill(snapshot, gtk_path, fill_rule);
 		else if (pass == 1 && paint->is_stroke && gsk_path_get_stroke_bounds(path, paint->gsk_stroke, &bounds))
 			gtk_snapshot_push_stroke(snapshot, gtk_path, paint->gsk_stroke);
@@ -413,6 +433,17 @@ JNIEXPORT void JNICALL Java_android_atl_GskCanvas_native_1clipPath(JNIEnv *env, 
 {
 	GdkSnapshot *snapshot = GTK_SNAPSHOT(_PTR(snapshot_ptr));
 	GskPath *path = _PTR(path_ptr);
+	/* a rectangle or a rounded rectangle is a clip GTK has, see atl_path_get_shape() */
+	GskRoundedRect rect;
+	enum atl_path_shape shape = atl_path_get_shape(path, &rect);
+	if (shape == ATL_PATH_RECT) {
+		gtk_snapshot_push_clip(snapshot, &rect.bounds);
+		return;
+	}
+	if (shape == ATL_PATH_ROUNDED_RECT) {
+		gtk_snapshot_push_rounded_clip(snapshot, &rect);
+		return;
+	}
 	gtk_snapshot_push_mask(snapshot, GSK_MASK_MODE_ALPHA);
 	GskPath *gtk_path = atl_path_for_gtk(path, FALSE);
 	if (gtk_path)
@@ -424,22 +455,25 @@ JNIEXPORT void JNICALL Java_android_atl_GskCanvas_native_1clipPath(JNIEnv *env, 
 }
 
 /* Porter/Duff modes as Android numbers them (PorterDuff.Mode.nativeInt, CLEAR to XOR) */
+#if GTK_CHECK_VERSION(4, 22, 0)
+static const GskPorterDuff porter_duff_ops[] = {
+	GSK_PORTER_DUFF_CLEAR, GSK_PORTER_DUFF_SOURCE, GSK_PORTER_DUFF_DEST,
+	GSK_PORTER_DUFF_SOURCE_OVER_DEST, GSK_PORTER_DUFF_DEST_OVER_SOURCE,
+	GSK_PORTER_DUFF_SOURCE_IN_DEST, GSK_PORTER_DUFF_DEST_IN_SOURCE,
+	GSK_PORTER_DUFF_SOURCE_OUT_DEST, GSK_PORTER_DUFF_DEST_OUT_SOURCE,
+	GSK_PORTER_DUFF_SOURCE_ATOP_DEST, GSK_PORTER_DUFF_DEST_ATOP_SOURCE,
+	GSK_PORTER_DUFF_XOR,
+};
+#endif
+
 JNIEXPORT jboolean JNICALL Java_android_atl_GskCanvas_native_1pushComposite(JNIEnv *env, jclass this_class, jlong snapshot_ptr, jint mode, jfloat left, jfloat top, jfloat right, jfloat bottom)
 {
 #if GTK_CHECK_VERSION(4, 22, 0)
-	static const GskPorterDuff ops[] = {
-		GSK_PORTER_DUFF_CLEAR, GSK_PORTER_DUFF_SOURCE, GSK_PORTER_DUFF_DEST,
-		GSK_PORTER_DUFF_SOURCE_OVER_DEST, GSK_PORTER_DUFF_DEST_OVER_SOURCE,
-		GSK_PORTER_DUFF_SOURCE_IN_DEST, GSK_PORTER_DUFF_DEST_IN_SOURCE,
-		GSK_PORTER_DUFF_SOURCE_OUT_DEST, GSK_PORTER_DUFF_DEST_OUT_SOURCE,
-		GSK_PORTER_DUFF_SOURCE_ATOP_DEST, GSK_PORTER_DUFF_DEST_ATOP_SOURCE,
-		GSK_PORTER_DUFF_XOR,
-	};
-	if (mode < 0 || mode >= (jint)G_N_ELEMENTS(ops))
+	if (mode < 0 || mode >= (jint)G_N_ELEMENTS(porter_duff_ops))
 		return JNI_FALSE;
 	GdkSnapshot *snapshot = GTK_SNAPSHOT(_PTR(snapshot_ptr));
 	/* the mode applies where the drawing goes, as with Skia's bounded draws: the mask is its rectangle */
-	gtk_snapshot_push_composite(snapshot, ops[mode]);
+	gtk_snapshot_push_composite(snapshot, porter_duff_ops[mode]);
 	gtk_snapshot_append_color(snapshot, &(GdkRGBA){1, 1, 1, 1}, &GRAPHENE_RECT_INIT(left, top, right - left, bottom - top));
 	gtk_snapshot_pop(snapshot);
 	return JNI_TRUE;

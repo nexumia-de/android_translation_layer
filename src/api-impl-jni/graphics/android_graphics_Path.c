@@ -1,3 +1,5 @@
+#include <math.h>
+
 #include <gsk/gsk.h>
 
 #include "../defines.h"
@@ -411,4 +413,133 @@ JNIEXPORT jlong JNICALL Java_android_graphics_Path_native_1content_1hash(JNIEnv 
 	guint64 hash = 0xcbf29ce484222325;
 	gsk_path_foreach(_PTR(path_ptr), GSK_PATH_FOREACH_ALLOW_QUAD | GSK_PATH_FOREACH_ALLOW_CUBIC | GSK_PATH_FOREACH_ALLOW_CONIC, hash_path_op, &hash);
 	return (jlong)hash;
+}
+
+/*
+ * Is the path one rectangle or one rounded rectangle with its sides along the axes (what
+ * Path.addRect() and Path.addRoundRect() make, also after a translation or a scale)?
+ *
+ * GTK draws a fill, a clip or a mask with a path through an image of the path, and what such a
+ * node contains through an image of its own; for rectangles and rounded rectangles it has nodes
+ * its GPU renderer draws directly. Compose makes paths of them all the time: the outline of a
+ * shape with unequal corners, a gradient over a whole card. In Bumble every card of the stack
+ * was drawn into an image of its own size in every frame of a scroll for its rounded outline.
+ */
+struct shape_scan {
+	int n_ops, n_lines, n_conics;
+	gboolean closed, failed;
+	graphene_point_t points[9]; // the start and the ends of the lines
+	struct {
+		graphene_point_t start, control, end;
+	} conics[4];
+};
+
+static gboolean shape_scan_op(GskPathOperation op, const graphene_point_t *pts, gsize n_pts, float weight, gpointer user_data)
+{
+	struct shape_scan *scan = user_data;
+	if (scan->closed) // a second contour
+		scan->failed = TRUE;
+	switch (op) {
+		case GSK_PATH_MOVE:
+			if (scan->n_ops)
+				scan->failed = TRUE;
+			scan->points[0] = pts[0];
+			break;
+		case GSK_PATH_LINE:
+			if (scan->n_lines >= 8 || (pts[0].x != pts[1].x && pts[0].y != pts[1].y))
+				scan->failed = TRUE;
+			else
+				scan->points[++scan->n_lines] = pts[1];
+			break;
+		case GSK_PATH_CONIC:
+			if (scan->n_conics >= 4 || fabsf(weight - (float)M_SQRT1_2) > 0.001f) {
+				scan->failed = TRUE;
+			} else {
+				scan->conics[scan->n_conics].start = pts[0];
+				scan->conics[scan->n_conics].control = pts[1];
+				scan->conics[scan->n_conics].end = pts[2];
+				scan->n_conics++;
+			}
+			break;
+		case GSK_PATH_CLOSE:
+			if (pts[0].x != pts[1].x && pts[0].y != pts[1].y)
+				scan->failed = TRUE;
+			scan->closed = TRUE;
+			break;
+		default:
+			scan->failed = TRUE;
+			break;
+	}
+	scan->n_ops++;
+	return !scan->failed;
+}
+
+enum atl_path_shape atl_path_get_shape(GskPath *path, GskRoundedRect *rect)
+{
+	struct shape_scan scan = {0};
+	gsk_path_foreach(path, GSK_PATH_FOREACH_ALLOW_QUAD | GSK_PATH_FOREACH_ALLOW_CUBIC | GSK_PATH_FOREACH_ALLOW_CONIC, shape_scan_op, &scan);
+	if (scan.failed || !scan.closed || (scan.n_conics != 0 && scan.n_conics != 4))
+		return ATL_PATH_OTHER;
+
+	/* the corners: of a rectangle the points themselves, of a rounded one the conics' control points */
+	graphene_point_t corners[4];
+	if (scan.n_conics == 0) {
+		if (scan.n_lines == 4 && !graphene_point_equal(&scan.points[4], &scan.points[0]))
+			return ATL_PATH_OTHER;
+		if (scan.n_lines != 3 && scan.n_lines != 4)
+			return ATL_PATH_OTHER;
+		for (int i = 0; i < 4; i++)
+			corners[i] = scan.points[i];
+	} else {
+		for (int i = 0; i < 4; i++)
+			corners[i] = scan.conics[i].control;
+	}
+	float min_x = corners[0].x, max_x = corners[0].x, min_y = corners[0].y, max_y = corners[0].y;
+	for (int i = 1; i < 4; i++) {
+		min_x = MIN(min_x, corners[i].x);
+		max_x = MAX(max_x, corners[i].x);
+		min_y = MIN(min_y, corners[i].y);
+		max_y = MAX(max_y, corners[i].y);
+	}
+	if (!(max_x > min_x) || !(max_y > min_y))
+		return ATL_PATH_OTHER;
+	/* each corner of the bounds once */
+	int seen = 0;
+	int corner_of[4]; // GskCorner of corners[i]
+	for (int i = 0; i < 4; i++) {
+		gboolean left = corners[i].x == min_x, top = corners[i].y == min_y;
+		if ((!left && corners[i].x != max_x) || (!top && corners[i].y != max_y))
+			return ATL_PATH_OTHER;
+		corner_of[i] = top ? (left ? GSK_CORNER_TOP_LEFT : GSK_CORNER_TOP_RIGHT) : (left ? GSK_CORNER_BOTTOM_LEFT : GSK_CORNER_BOTTOM_RIGHT);
+		seen |= 1 << corner_of[i];
+	}
+	if (seen != 0xf)
+		return ATL_PATH_OTHER;
+	rect->bounds = GRAPHENE_RECT_INIT(min_x, min_y, max_x - min_x, max_y - min_y);
+	for (int i = 0; i < 4; i++)
+		rect->corner[i] = GRAPHENE_SIZE_INIT(0, 0);
+	if (scan.n_conics == 0)
+		return ATL_PATH_RECT;
+
+	/* the lines of a rounded rectangle run along its sides */
+	for (int i = 0; i <= scan.n_lines; i++)
+		if (scan.points[i].x != min_x && scan.points[i].x != max_x && scan.points[i].y != min_y && scan.points[i].y != max_y)
+			return ATL_PATH_OTHER;
+	gboolean rounded = FALSE;
+	for (int i = 0; i < 4; i++) {
+		const graphene_point_t *start = &scan.conics[i].start, *control = &scan.conics[i].control, *end = &scan.conics[i].end;
+		/* a quarter of an ellipse: it arrives along one side and leaves along the other */
+		gboolean along_x_first = start->y == control->y && end->x == control->x;
+		gboolean along_y_first = start->x == control->x && end->y == control->y;
+		if (!along_x_first && !along_y_first)
+			return ATL_PATH_OTHER;
+		float width = fabsf(start->x - control->x) + fabsf(end->x - control->x);
+		float height = fabsf(start->y - control->y) + fabsf(end->y - control->y);
+		if (width > max_x - min_x || height > max_y - min_y)
+			return ATL_PATH_OTHER;
+		rect->corner[corner_of[i]] = GRAPHENE_SIZE_INIT(width, height);
+		if (width > 0 && height > 0)
+			rounded = TRUE;
+	}
+	return rounded ? ATL_PATH_ROUNDED_RECT : ATL_PATH_RECT;
 }
