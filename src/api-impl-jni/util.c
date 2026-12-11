@@ -567,6 +567,24 @@ static gboolean debug_steps(gpointer data)
 static gboolean debug_poll(gpointer data)
 {
 	static gboolean connected;
+	char *node_req = g_strdup_printf("%s.node", getenv("ATL_VIEWDUMP"));
+	if (debug_window && g_file_test(node_req, G_FILE_TEST_EXISTS)) {
+		unlink(node_req);
+		char *node_out = g_strdup_printf("%s.node.out", getenv("ATL_VIEWDUMP"));
+		GdkPaintable *paintable = gtk_widget_paintable_new(GTK_WIDGET(debug_window));
+		GtkSnapshot *snapshot = gtk_snapshot_new();
+		gdk_paintable_snapshot(paintable, snapshot, gtk_widget_get_width(GTK_WIDGET(debug_window)), gtk_widget_get_height(GTK_WIDGET(debug_window)));
+		GskRenderNode *node = gtk_snapshot_free_to_node(snapshot);
+		GError *error = NULL;
+		if (!node || !gsk_render_node_write_to_file(node, node_out, &error))
+			fprintf(stderr, "GTKDBG node dump failed: %s\n", error ? error->message : "no node");
+		else
+			fprintf(stderr, "GTKDBG node dump written\n");
+		g_clear_pointer(&node, gsk_render_node_unref);
+		g_object_unref(paintable);
+		g_free(node_out);
+	}
+	g_free(node_req);
 	char *req = g_strdup_printf("%s.gtk", getenv("ATL_VIEWDUMP"));
 	if (debug_window && g_file_test(req, G_FILE_TEST_EXISTS)) {
 		unlink(req);
