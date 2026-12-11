@@ -1767,6 +1767,7 @@ public class View implements Drawable.Callback {
 	}
 
 	public void scrollTo(int x, int y) {
+		dbgMove("scrollTo " + x + "," + y + "");
 		scrollX = x;
 		scrollY = y;
 		invalidate();
@@ -2156,6 +2157,7 @@ public class View implements Drawable.Callback {
 	}
 
 	public void offsetLeftAndRight(int offset) {
+		dbgMove("offsetLeftAndRight " + offset + "");
 		layout(left + offset, top, right + offset, bottom);
 	}
 
@@ -2193,6 +2195,7 @@ public class View implements Drawable.Callback {
 	}
 
 	public void requestLayout() {
+		dbgMove("requestLayout");
 		native_requestLayout(widget);
 		/* like Android, stop at a parent that already has a layout requested, not at
 		 * this view: one that was never measured (e.g. while GONE) keeps the flag set,
@@ -2343,6 +2346,7 @@ public class View implements Drawable.Callback {
 
 	private ViewPropertyAnimator viewPropertyAnimator;
 	public ViewPropertyAnimator animate() {
+		dbgMove("animate");
 		if (viewPropertyAnimator == null)
 			viewPropertyAnimator = new ViewPropertyAnimator(this);
 		return viewPropertyAnimator;
@@ -2356,13 +2360,32 @@ public class View implements Drawable.Callback {
 		return translationY;
 	}
 
+	/* DEBUG only, not for merging: what moves or redraws views while a touch is down */
+	static final boolean DBG_MOVE = System.getenv("ATL_DEBUG_TOUCH") != null;
+	public static long dbgMoveUntil;
+	void dbgMove(String what) {
+		if (!DBG_MOVE || android.os.SystemClock.uptimeMillis() > dbgMoveUntil)
+			return;
+		String caller = "?";
+		for (StackTraceElement e : new Throwable().getStackTrace()) {
+			String c = e.getClassName();
+			if (!c.startsWith("android.") && !c.startsWith("java.") && !c.startsWith("dalvik.")) {
+				caller = c + "." + e.getMethodName();
+				break;
+			}
+		}
+		System.err.println("TOUCHM " + getClass().getName() + "@" + Integer.toHexString(hashCode()) + " " + what + " by " + caller);
+	}
+
 	public void setTranslationX(float translationX) {
+		dbgMove("setTranslationX " + translationX + "");
 		this.translationX = translationX;
 		if (parent instanceof View)
 			((View)parent).native_queueAllocate(((View)parent).widget);
 	}
 
 	public void setTranslationY(float translationY) {
+		dbgMove("setTranslationY " + translationY + "");
 		this.translationY = translationY;
 		if (parent instanceof View)
 			((View)parent).native_queueAllocate(((View)parent).widget);
@@ -2377,6 +2400,7 @@ public class View implements Drawable.Callback {
 	}
 
 	public void setAlpha(float alpha) {
+		dbgMove("setAlpha " + alpha + "");
 		native_setVisibility(widget, visibility, alpha, atl_enabled);
 		this.alpha = alpha;
 	}
@@ -2927,20 +2951,20 @@ public class View implements Drawable.Callback {
 
 	public native void getWindowVisibleDisplayFrame(Rect rect);
 
-	public void setRotation(float rotation) {}
+	public void setRotation(float rotation) { dbgMove("setRotation " + rotation); }
 	public void setRotationX(float deg) {}
 	public void setRotationY(float deg) {}
 
 	public float getRotationX() { return 0.f; }
 	public float getRotationY() { return 0.f; }
 
-	public void setScaleX(float scaleX) {}
+	public void setScaleX(float scaleX) { dbgMove("setScaleX " + scaleX); }
 	public void setScaleY(float scaleY) {}
 
 	public float getScaleX() { return 1.f; }
 	public float getScaleY() { return 1.f; }
 
-	public void setPivotX(float pivot_x) {}
+	public void setPivotX(float pivot_x) { dbgMove("setPivotX " + pivot_x); }
 	public void setPivotY(float pivot_y) {}
 
 	public float getPivotX() { return 0.f; }
@@ -3253,6 +3277,7 @@ public class View implements Drawable.Callback {
 	public boolean getClipToOutline() { return clipToOutline; }
 
 	public void setLeft(int left) {
+		dbgMove("setLeft " + left + "");
 		layout(left, top, right, bottom);
 	}
 
@@ -3489,13 +3514,14 @@ public class View implements Drawable.Callback {
 	/* views are not transformed relative to their parent here, as in transformMatrixToGlobal */
 	public void transformMatrixToLocal(Matrix matrix) {}
 
-	public void setAnimationMatrix(Matrix matrix) {}
+	public void setAnimationMatrix(Matrix matrix) { dbgMove("setAnimationMatrix"); }
 
 	public final int getMeasuredHeightAndState() {
 		return measuredHeight;
 	}
 
 	public void setLeftTopRightBottom(int left, int top, int right, int bottom) {
+		dbgMove("setLTRB " + left + "");
 		layout(left, top, right, bottom);
 	}
 
@@ -3504,6 +3530,7 @@ public class View implements Drawable.Callback {
 	private float transitionAlpha = 1.0f;
 
 	public void setTransitionAlpha(float alpha) {
+		dbgMove("setTransitionAlpha " + alpha + "");
 		transitionAlpha = alpha;
 	}
 

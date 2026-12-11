@@ -249,6 +249,8 @@ public class ViewGroup extends View implements ViewParent, ViewManager {
 		if (touchTarget == null)
 			handled = super.dispatchTouchEvent(event);
 
+		if (DEBUG_TOUCH)
+			View.dbgMoveUntil = android.os.SystemClock.uptimeMillis() + 700;
 		if (DEBUG_TOUCH && (action != MotionEvent.ACTION_MOVE || intercepting_touch != debugLastIntercept || touchTarget != debugLastTarget))
 			System.err.println("TOUCHJ " + event.getEventTime() + " " + getClass().getName() + "@" + Integer.toHexString(System.identityHashCode(this))
 				+ " a=" + action + " y=" + event.getY() + " icpt=" + intercepting_touch + " dis=" + disallowIntercept
