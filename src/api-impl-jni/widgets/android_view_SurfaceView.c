@@ -40,6 +40,7 @@ static void surface_view_widget_size_allocate(GtkWidget *widget, int width, int 
 static void surface_view_widget_snapshot(GtkWidget *widget, GdkSnapshot *snapshot)
 {
 	SurfaceViewWidget *surface_view_widget = SURFACE_VIEW_WIDGET(widget);
+	surface_view_widget->dbg_snapshots++;
 #if (GTK_MAJOR_VERSION >= 4 && GTK_MINOR_VERSION >= 22)
 	if (getenv("ATL_DIRECT_EGL")) {
 		graphene_rect_t bounds = GRAPHENE_RECT_INIT(0, 0, gtk_widget_get_width(widget), gtk_widget_get_height(widget));

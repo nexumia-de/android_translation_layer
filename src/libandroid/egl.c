@@ -266,6 +266,9 @@ struct _ATLSurface {
 	gboolean blocks;
 	/* GTK could not make a texture of an exported buffer: use GL textures (main thread) */
 	gboolean no_dmabuf;
+	/* DEBUG */
+	int dbg_swaps, dbg_dropped, dbg_notfront, dbg_shown, dbg_redraws, dbg_fencewait;
+	gint64 dbg_last;
 };
 G_DECLARE_FINAL_TYPE(ATLSurface, atl_surface, ATL, SURFACE, GObject);
 G_DEFINE_TYPE(ATLSurface, atl_surface, G_TYPE_OBJECT)
@@ -832,6 +835,7 @@ static gboolean queue_texture(gpointer data)
 	 * thread instead blocked it for a fifth of the time on Duolingo's home screen.
 	 */
 	if (buffer->rendered_fd >= 0) {
+		atl_surface->dbg_fencewait++;
 		g_unix_fd_add_full(G_PRIORITY_HIGH_IDLE + 20, buffer->rendered_fd, G_IO_IN, frame_rendered, buffer, NULL);
 		return G_SOURCE_REMOVE;
 	}
@@ -847,6 +851,7 @@ static gboolean queue_texture(gpointer data)
 	}
 	if (buffer != atl_surface->front_buffer) {
 		/* the app has swapped again since: this frame is not shown */
+		atl_surface->dbg_notfront++;
 		release_buffer(buffer);
 		return G_SOURCE_REMOVE;
 	}
@@ -860,8 +865,11 @@ static gboolean queue_texture(gpointer data)
 	 */
 	gint64 now = g_get_monotonic_time();
 	gboolean redraw = !surface_view_widget->frame_callback || now - surface_view_widget->last_redraw > 250000; // 250ms
-	if (redraw)
+	atl_surface->dbg_shown++;
+	if (redraw) {
+		atl_surface->dbg_redraws++;
 		surface_view_widget->last_redraw = now;
+	}
 	surface_view_widget->frame_callback_data = atl_surface->vsync;
 	surface_view_widget->frame_callback = frame_callback;
 	/* the reference to atl_surface taken with the swap is dropped in buffer_texture_toggled */
@@ -919,6 +927,34 @@ EGLBoolean bionic_eglSwapBuffers(EGLDisplay display, EGLSurface surface)
 	 * fourth buffer of a TextureView.
 	 */
 	gboolean blocks = atl_surface->blocks;
+
+	{
+		static int dbg = -1;
+		if (dbg < 0)
+			dbg = getenv("ATL_DEBUG_FRAMES") != NULL;
+		if (dbg) {
+			atl_surface->dbg_swaps++;
+			if (atl_surface->back_buffer == &atl_surface->buffers[NUM_BUFFERS])
+				atl_surface->dbg_dropped++;
+			gint64 now = g_get_monotonic_time();
+			if (now - atl_surface->dbg_last > 2000000) {
+				char held[128] = "";
+				int pos = 0;
+				for (int i = 0; i < NUM_BUFFERS; i++) {
+					struct atl_surface_buffer *b = &atl_surface->buffers[i];
+					pos += snprintf(held + pos, sizeof(held) - pos, " %d:%s%s/%d", i, b->in_gtk ? "G" : "-", b == atl_surface->front_buffer ? "F" : b == atl_surface->back_buffer ? "B" : "", b->texture ? (int)G_OBJECT(b->texture)->ref_count : 0);
+				}
+				SurfaceViewWidget *w = atl_surface->surface_view_widget;
+				fprintf(stderr, "FRAMES %p %dx%d swaps=%d dropped=%d notfront=%d fencewait=%d shown=%d redraws=%d snaps=%d cb=%d free=%d bufs:%s\n", atl_surface, native_window->width, native_window->height,
+				        atl_surface->dbg_swaps, atl_surface->dbg_dropped, atl_surface->dbg_notfront, atl_surface->dbg_fencewait, atl_surface->dbg_shown, atl_surface->dbg_redraws, w ? w->dbg_snapshots : -1, w ? w->frame_callback != NULL : -1,
+				        atl_surface->unused_buffers ? g_async_queue_length(atl_surface->unused_buffers) : -1, held);
+				atl_surface->dbg_swaps = atl_surface->dbg_dropped = atl_surface->dbg_notfront = atl_surface->dbg_fencewait = atl_surface->dbg_shown = atl_surface->dbg_redraws = 0;
+				if (w)
+					w->dbg_snapshots = 0;
+				atl_surface->dbg_last = now;
+			}
+		}
+	}
 
 	if (atl_surface->back_buffer && atl_surface->back_buffer != &atl_surface->buffers[NUM_BUFFERS])
 		buffer_fence(atl_surface->back_buffer, display); // flushes
