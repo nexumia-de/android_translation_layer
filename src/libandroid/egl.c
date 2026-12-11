@@ -269,6 +269,8 @@ struct _ATLSurface {
 	/* DEBUG */
 	int dbg_swaps, dbg_dropped, dbg_notfront, dbg_shown, dbg_redraws, dbg_fencewait;
 	gint64 dbg_last;
+	/* when a redraw was last asked for because a frame had no buffer (app's thread, monotonic time) */
+	gint64 last_starved_redraw;
 };
 G_DECLARE_FINAL_TYPE(ATLSurface, atl_surface, ATL, SURFACE, GObject);
 G_DEFINE_TYPE(ATLSurface, atl_surface, G_TYPE_OBJECT)
@@ -904,6 +906,24 @@ static void buffer_fence(struct atl_surface_buffer *buffer, EGLDisplay display)
 	}
 }
 
+/*
+ * Main thread. The app has no buffer for its frames: GTK holds them all. A buffer comes back
+ * when GTK has drawn a newer frame, and a newer frame is only queued from a buffer, so when the
+ * widget's last frames are still held by nodes that nothing draws again (a recording of a
+ * view or of a Compose layer that was not invalidated, GTK's node of the last paint), the
+ * view kept its last picture for good while the app went on rendering: Duolingo's chess
+ * board stopped in the middle of an animation until a tap made something else redraw.
+ * Drawing the widget again makes those nodes take the current frame and frees the others.
+ */
+static gboolean starved_redraw(gpointer data)
+{
+	ATLSurface *atl_surface = data;
+	if (!atl_surface->destroyed && atl_surface->surface_view_widget)
+		redraw_later(atl_surface->surface_view_widget);
+	g_object_unref(atl_surface);
+	return G_SOURCE_REMOVE;
+}
+
 EGLBoolean bionic_eglSwapBuffers(EGLDisplay display, EGLSurface surface)
 {
 	if (getenv("ATL_DIRECT_EGL"))
@@ -963,6 +983,11 @@ EGLBoolean bionic_eglSwapBuffers(EGLDisplay display, EGLSurface surface)
 	if (atl_surface->back_buffer == &atl_surface->buffers[NUM_BUFFERS]) {
 		/* a dropped frame: continue with a buffer GTK gave back meanwhile, if any */
 		acquire_back_buffer(atl_surface, native_window, 0);
+		gint64 now = g_get_monotonic_time();
+		if (atl_surface->back_buffer == &atl_surface->buffers[NUM_BUFFERS] && now - atl_surface->last_starved_redraw > 100000) { // 100ms
+			atl_surface->last_starved_redraw = now;
+			g_idle_add_full(G_PRIORITY_HIGH_IDLE + 20, starved_redraw, g_object_ref(atl_surface), NULL);
+		}
 		return EGL_TRUE;
 	}
 	if (atl_surface->back_buffer) {
