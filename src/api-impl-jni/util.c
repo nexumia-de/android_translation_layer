@@ -10,6 +10,8 @@
 
 #include "src/api-impl-jni/defines.h"
 #include "util.h"
+#include "widgets/WrapperWidget.h"
+#include "widgets/atl_rotate_box.h"
 
 const char *attribute_set_get_string(JNIEnv *env, jobject attrs, char *attribute, char *schema)
 {
@@ -209,6 +211,25 @@ void atl_ensure_widget_snapshotability(GtkWidget *widget)
 {
 	if (snapshot_in_progress) {
 		GtkAllocation allocation;
+		GtkWidget *holder = gtk_widget_get_parent(widget);
+		/* A widget its parent allocated with a transform (the window's box: density scale and
+		 * landscape turn; a zoomed GTK-styled widget or WebView) must get that transform again:
+		 * gtk_widget_size_allocate() below would replace it with a plain offset, and the content
+		 * was drawn enlarged by the density scale until the next layout (a page whose view got an
+		 * alpha while a frame was drawn, as in a ViewPager2 fake drag). */
+		gboolean transformed = FALSE;
+		if (holder && ATL_IS_ROTATE_BOX(holder)) {
+			gtk_widget_get_request_mode(widget);
+			atl_rotate_box_reallocate_child(ATL_ROTATE_BOX(holder));
+			transformed = TRUE;
+		} else if (holder && WRAPPER_IS_WIDGET(holder) && WRAPPER_WIDGET(holder)->child == widget) {
+			gtk_widget_get_request_mode(widget);
+			transformed = wrapper_widget_reallocate_zoomed_child(WRAPPER_WIDGET(holder));
+		}
+		if (transformed) {
+			atl_ensure_widget_snapshotability(holder);
+			return;
+		}
 		G_GNUC_BEGIN_IGNORE_DEPRECATIONS
 		/* we probably don't need to use this deprecated function but it sure is convenient */
 		gtk_widget_get_allocation(widget, &allocation);

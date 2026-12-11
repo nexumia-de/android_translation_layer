@@ -49,6 +49,7 @@ GtkWidget *wrapper_widget_new(void);
 void wrapper_widget_set_child(WrapperWidget *parent, GtkWidget *child);
 /* for a child drawn by the GTK theme: see child_zoom */
 void wrapper_widget_zoom_gtk_child(WrapperWidget *wrapper);
+gboolean wrapper_widget_reallocate_zoomed_child(WrapperWidget *wrapper);
 void wrapper_widget_set_jobject(WrapperWidget *wrapper, JNIEnv *env, jobject jobj);
 void wrapper_widget_queue_draw(WrapperWidget *wrapper);
 /* the view's drawing changed in a way GTK does not see (a child added, layout requested) */

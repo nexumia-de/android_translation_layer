@@ -13,6 +13,7 @@ G_DECLARE_FINAL_TYPE(AtlRotateBox, atl_rotate_box, ATL, ROTATE_BOX, GtkWidget)
 GtkWidget *atl_rotate_box_new(GtkWidget *child);
 void atl_rotate_box_set_rotated(AtlRotateBox *self, gboolean rotated);
 gboolean atl_rotate_box_get_rotated(AtlRotateBox *self);
+void atl_rotate_box_reallocate_child(AtlRotateBox *self);
 
 /* the density scale apps get (DisplayMetrics.density); the box draws its child scaled down by it */
 double atl_display_scale(void);

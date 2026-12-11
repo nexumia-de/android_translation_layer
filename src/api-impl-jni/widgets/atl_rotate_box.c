@@ -55,6 +55,12 @@ static void atl_rotate_box_size_allocate(GtkWidget *widget, int width, int heigh
 	gtk_widget_allocate(self->child, width, height, baseline, transform);
 }
 
+/* allocates the child again as it is, with the box's transform (see atl_ensure_widget_snapshotability) */
+void atl_rotate_box_reallocate_child(AtlRotateBox *self)
+{
+	atl_rotate_box_size_allocate(GTK_WIDGET(self), gtk_widget_get_width(GTK_WIDGET(self)), gtk_widget_get_height(GTK_WIDGET(self)), -1);
+}
+
 static void atl_rotate_box_dispose(GObject *object)
 {
 	AtlRotateBox *self = ATL_ROTATE_BOX(object);

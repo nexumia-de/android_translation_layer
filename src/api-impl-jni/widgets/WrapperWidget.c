@@ -203,6 +203,19 @@ void wrapper_widget_allocate(GtkWidget *widget, int width, int height, int basel
 		gtk_widget_size_allocate(wrapper->background, &allocation, baseline);
 }
 
+/* allocates a zoomed child again as it is, with its zoom (see atl_ensure_widget_snapshotability);
+ * FALSE if the child is not zoomed */
+gboolean wrapper_widget_reallocate_zoomed_child(WrapperWidget *wrapper)
+{
+	double zoom = wrapper->child_zoom;
+
+	if (!(zoom > 0) || !wrapper->child || ATL_IS_ANDROID_LAYOUT(gtk_widget_get_layout_manager(wrapper->child)))
+		return FALSE;
+	gtk_widget_allocate(wrapper->child, floor(gtk_widget_get_width(GTK_WIDGET(wrapper)) / zoom),
+	                    floor(gtk_widget_get_height(GTK_WIDGET(wrapper)) / zoom), -1, gsk_transform_scale(NULL, zoom, zoom));
+	return TRUE;
+}
+
 /* As on Android, a view is clipped to its bounds when its parent clips its
  * children (ViewGroup.clipChildren, true unless the app says otherwise) */
 bool wrapper_widget_clipped_by_parent(WrapperWidget *wrapper)
