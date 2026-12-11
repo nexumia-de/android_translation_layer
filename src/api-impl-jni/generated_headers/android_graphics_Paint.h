@@ -52,10 +52,10 @@ JNIEXPORT jlong JNICALL Java_android_graphics_Paint_native_1clone
 /*
  * Class:     android_graphics_Paint
  * Method:    native_set_typeface
- * Signature: (JLjava/lang/String;ZZ)V
+ * Signature: (JLjava/lang/String;IZ)V
  */
 JNIEXPORT void JNICALL Java_android_graphics_Paint_native_1set_1typeface
-  (JNIEnv *, jclass, jlong, jstring, jboolean, jboolean);
+  (JNIEnv *, jclass, jlong, jstring, jint, jboolean);
 
 /*
  * Class:     android_graphics_Paint

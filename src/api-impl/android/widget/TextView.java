@@ -412,17 +412,11 @@ public class TextView extends View {
 		setTypeface(style > 0 ? Typeface.create(tf, style) : tf);
 	}
 
-	/* the family comes from fontconfig, bold and italic from CSS */
+	/* family, weight and slant go to the widget's CSS; fontconfig picks the font file */
 	public void setTypeface(Typeface tf) {
 		typeface = tf;
 		paint.setTypeface(tf);
-		native_setFontFamily(widget, tf != null ? tf.getFamily() : null);
-		String[] classesToRemove = {"ATL-font-bold", "ATL-font-italic"};
-		native_removeClasses(widget, classesToRemove);
-		if (tf != null && tf.isBold())
-			native_addClass(widget, "ATL-font-bold");
-		if (tf != null && tf.isItalic())
-			native_addClass(widget, "ATL-font-italic");
+		native_setFontFamily(widget, tf != null ? tf.getFamily() : null, tf != null ? tf.getWeight() : 400, tf != null && tf.isItalicFont());
 		/* another font measures differently, as on Android */
 		requestLayout();
 		invalidate();
@@ -431,7 +425,7 @@ public class TextView extends View {
 	private int getTypefaceStyle() {
 		return typeface != null ? typeface.getStyle() : Typeface.NORMAL;
 	}
-	private native void native_setFontFamily(long widget, String family);
+	private native void native_setFontFamily(long widget, String family, int weight, boolean italic);
 	public void setLineSpacing(float add, float mult) {}
 	public final void setLinksClickable(boolean whether) {}
 

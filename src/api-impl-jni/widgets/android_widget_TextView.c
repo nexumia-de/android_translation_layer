@@ -40,7 +40,7 @@ JNIEXPORT jlong JNICALL Java_android_widget_TextView_native_1constructor(JNIEnv 
 	return _INTPTR(box);
 }
 
-JNIEXPORT void JNICALL Java_android_widget_TextView_native_1setFontFamily(JNIEnv *env, jobject this, jlong widget_ptr, jstring family_jstr)
+JNIEXPORT void JNICALL Java_android_widget_TextView_native_1setFontFamily(JNIEnv *env, jobject this, jlong widget_ptr, jstring family_jstr, jint weight, jboolean italic)
 {
 	GtkWidget *widget = GTK_WIDGET(_PTR(widget_ptr));
 	GtkStyleContext *style_context = gtk_widget_get_style_context(widget);
@@ -49,15 +49,23 @@ JNIEXPORT void JNICALL Java_android_widget_TextView_native_1setFontFamily(JNIEnv
 	if (old_provider)
 		gtk_style_context_remove_provider(style_context, GTK_STYLE_PROVIDER(old_provider));
 	g_object_set_data(G_OBJECT(widget), "font_style_provider", NULL);
-	if (!family_jstr)
+	if (!family_jstr && weight == 400 && !italic)
 		return;
 
 	GtkCssProvider *css_provider = gtk_css_provider_new();
-	const char *family = (*env)->GetStringUTFChars(env, family_jstr, NULL);
-	char *css_string = g_strdup_printf("* { font-family: \"%s\"; }", family);
-	(*env)->ReleaseStringUTFChars(env, family_jstr, family);
-	gtk_css_provider_load_from_string(css_provider, css_string);
-	g_free(css_string);
+	GString *css = g_string_new("* {");
+	if (family_jstr) {
+		const char *family = (*env)->GetStringUTFChars(env, family_jstr, NULL);
+		g_string_append_printf(css, " font-family: \"%s\";", family);
+		(*env)->ReleaseStringUTFChars(env, family_jstr, family);
+	}
+	if (weight != 400)
+		g_string_append_printf(css, " font-weight: %d;", weight);
+	if (italic)
+		g_string_append(css, " font-style: italic;");
+	g_string_append(css, " }");
+	gtk_css_provider_load_from_string(css_provider, css->str);
+	g_string_free(css, TRUE);
 
 	gtk_style_context_add_provider(style_context, GTK_STYLE_PROVIDER(css_provider), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
 	g_object_set_data(G_OBJECT(widget), "font_style_provider", css_provider);

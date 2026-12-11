@@ -18,10 +18,10 @@ extern "C" {
 /*
  * Class:     android_graphics_Typeface
  * Method:    nativeAddFontFile
- * Signature: (Ljava/lang/String;Z)Ljava/lang/String;
+ * Signature: (Ljava/lang/String;Z[I)Ljava/lang/String;
  */
 JNIEXPORT jstring JNICALL Java_android_graphics_Typeface_nativeAddFontFile
-  (JNIEnv *, jclass, jstring, jboolean);
+  (JNIEnv *, jclass, jstring, jboolean, jintArray);
 
 #ifdef __cplusplus
 }
