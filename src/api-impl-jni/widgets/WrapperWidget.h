@@ -18,6 +18,7 @@ struct _WrapperWidget {
 	int real_width;
 	int real_height;
 	gboolean needs_allocation;
+	GskTransform *view_transform; /* of a rotated or scaled view, as it was allocated; else NULL */
 	gboolean intercepting_touch;
 	gboolean custom_dispatch_touch;
 	int hover_x;
