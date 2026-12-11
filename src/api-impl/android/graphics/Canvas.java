@@ -63,13 +63,41 @@ public class Canvas {
 		}
 	}
 
+
+	/* DEBUG ONLY (not for merge): ATL_DEBUG_SMALLCANVAS=1 logs the calls on canvases of small bitmaps */
+	public static final boolean ATL_TRACE = System.getenv("ATL_DEBUG_SMALLCANVAS") != null;
+	static String atlDescribe(Object o) {
+		if (o instanceof Paint) {
+			Paint p = (Paint)o;
+			return "Paint{c=" + Integer.toHexString(p.getColor()) + " " + p.getStyle() + " x=" + p.atlPorterDuffMode() + " cf=" + (p.getColorFilter() == null ? null : p.getColorFilter().getClass().getSimpleName()) + " sh=" + (p.getShader() == null ? null : p.getShader().getClass().getSimpleName()) + "}";
+		}
+		if (o instanceof Path) {
+			RectF b = new RectF();
+			((Path)o).computeBounds(b, true);
+			return "Path{" + b.toShortString() + " " + ((Path)o).getFillType() + " @" + Integer.toHexString(System.identityHashCode(o)) + "}";
+		}
+		if (o instanceof Bitmap)
+			return "Bitmap{" + ((Bitmap)o).getWidth() + "x" + ((Bitmap)o).getHeight() + " " + ((Bitmap)o).getConfig() + " @" + Integer.toHexString(System.identityHashCode(o)) + "}";
+		return String.valueOf(o);
+	}
+	void atlTrace(String what, Object... args) {
+		if (!ATL_TRACE || bitmap == null || bitmap.getWidth() > 150)
+			return;
+		StringBuilder sb = new StringBuilder("SMALLCANVAS " + Integer.toHexString(System.identityHashCode(bitmap)) + " " + bitmap.getWidth() + "x" + bitmap.getHeight() + " " + bitmap.getConfig() + " " + what + "(");
+		for (Object a : args)
+			sb.append(atlDescribe(a)).append(", ");
+		System.out.println(sb.append(")").toString());
+	}
+
 	public int save() {
+		atlTrace("save");
 		synchronized (bitmap) {
 			gsk_canvas.snapshot = bitmap.getSnapshot();
 			return gsk_canvas.save();
 		}
 	}
 	public void restore() {
+		atlTrace("restore");
 		synchronized (bitmap) {
 			gsk_canvas.snapshot = bitmap.getSnapshot();
 			gsk_canvas.restore();
@@ -93,6 +121,7 @@ public class Canvas {
 	 * @param paint The paint used to draw the rect
 	 */
 	public void drawRect(RectF r, Paint paint) {
+		atlTrace("drawRect", r, paint);
 		drawRect(r.left, r.top, r.right, r.bottom, paint);
 	}
 
@@ -104,6 +133,7 @@ public class Canvas {
 	 * @param paint    The paint used to draw the rectangle
 	 */
 	public void drawRect(Rect r, Paint paint) {
+		atlTrace("drawRect", r, paint);
 		drawRect(r.left, r.top, r.right, r.bottom, paint);
 	}
 
@@ -118,6 +148,7 @@ public class Canvas {
 	 * @param paint  The paint used to draw the rect
 	 */
 	public void drawRect(float left, float top, float right, float bottom, Paint paint) {
+		atlTrace("drawRect", left, top, right, bottom, paint);
 		synchronized (bitmap) {
 			if (paint != null && paint.getXfermode() instanceof PorterDuffXfermode && ((PorterDuffXfermode)paint.getXfermode()).porterDuffMode == PorterDuff.Mode.CLEAR.nativeInt) {
 				int oldSaveCount = gsk_canvas.getSaveCount();
@@ -140,6 +171,7 @@ public class Canvas {
 	 * @param degrees The amount to rotate, in degrees
 	 */
 	public void rotate(float degrees) {
+		atlTrace("rotate", degrees);
 		synchronized (bitmap) {
 			gsk_canvas.snapshot = bitmap.getSnapshot();
 			gsk_canvas.rotate(degrees);
@@ -154,6 +186,7 @@ public class Canvas {
 	 * @param py The y-coord for the pivot point (unchanged by the rotation)
 	 */
 	public void rotate(float degrees, float px, float py) {
+		atlTrace("rotate", degrees, px, py);
 		translate(px, py);
 		rotate(degrees);
 		translate(-px, -py);
@@ -270,6 +303,7 @@ public class Canvas {
 	 * @param sy The amount to scale in Y
 	 */
 	public /*native*/ void scale(float sx, float sy) {
+		atlTrace("scale", sx, sy);
 		synchronized (bitmap) {
 			gsk_canvas.snapshot = bitmap.getSnapshot();
 			gsk_canvas.scale(sx, sy);
@@ -285,6 +319,7 @@ public class Canvas {
 	 * @param py The y-coord for the pivot point (unchanged by the scale)
 	 */
 	public final void scale(float sx, float sy, float px, float py) {
+		atlTrace("scale", sx, sy, px, py);
 		translate(px, py);
 		scale(sx, sy);
 		translate(-px, -py);
@@ -310,6 +345,7 @@ public class Canvas {
 	 * @param paint  The paint used to draw the bitmap (may be null)
 	 */
 	public void drawBitmap(Bitmap bitmap, float left, float top, Paint paint) {
+		atlTrace("drawBitmap", bitmap, left, top, paint);
 		Rect dst = new Rect((int)left, (int)top, (int)left + bitmap.getWidth(), (int)top + bitmap.getHeight());
 		drawBitmap(bitmap, null, dst, paint);
 	}
@@ -337,6 +373,7 @@ public class Canvas {
 	 * @param paint  May be null. The paint used to draw the bitmap
 	 */
 	public void drawBitmap(Bitmap bitmap, Rect src, RectF dst, Paint paint) {
+		atlTrace("drawBitmap", bitmap, src, dst, paint);
 		drawBitmap(bitmap, src, new Rect((int)dst.left, (int)dst.top, (int)dst.right, (int)dst.bottom), paint);
 	}
 
@@ -363,6 +400,7 @@ public class Canvas {
 	 * @param paint  May be null. The paint used to draw the bitmap
 	 */
 	public void drawBitmap(Bitmap bitmap, Rect src, Rect dst, Paint paint) {
+		atlTrace("drawBitmap", bitmap, src, dst, paint);
 		synchronized (bitmap) {
 			gsk_canvas.snapshot = this.bitmap.getSnapshot();
 			gsk_canvas.drawBitmap(bitmap, src, dst, paint);
@@ -434,6 +472,7 @@ public class Canvas {
 	 * @param paint  May be null. The paint used to draw the bitmap
 	 */
 	public void drawBitmap(Bitmap bitmap, Matrix matrix, Paint paint) {
+		atlTrace("drawBitmap", bitmap, matrix, paint);
 		save();
 		concat(matrix);
 		drawBitmap(bitmap, 0, 0, paint);
@@ -479,6 +518,7 @@ public class Canvas {
 	}
 
 	public void drawPath(Path path, Paint paint) {
+		atlTrace("drawPath", path, paint);
 		synchronized (bitmap) {
 			gsk_canvas.snapshot = bitmap.getSnapshot();
 			gsk_canvas.drawPath(path, paint);
@@ -486,6 +526,7 @@ public class Canvas {
 	}
 
 	public void restoreToCount(int count) {
+		atlTrace("restoreToCount", count);
 		if (count < 1)
 			throw new IllegalArgumentException("count must be >= 1");
 		while (getSaveCount() > count)
@@ -493,6 +534,7 @@ public class Canvas {
 	}
 
 	public void drawRoundRect(float left, float top, float right, float bottom, float rx, float ry, Paint paint) {
+		atlTrace("drawRoundRect", left, top, right, bottom, rx, ry, paint);
 		synchronized (bitmap) {
 			if (paint.getShader() instanceof BitmapShader) {
 				BitmapShader shader = (BitmapShader)paint.getShader();
@@ -512,6 +554,7 @@ public class Canvas {
 	}
 
 	public void drawRoundRect(RectF rect, float rx, float ry, Paint paint) {
+		atlTrace("drawRoundRect", rect, rx, ry, paint);
 		drawRoundRect(rect.left, rect.top, rect.right, rect.bottom, rx, ry, paint);
 	}
 
@@ -533,6 +576,7 @@ public class Canvas {
 	}
 
 	public void translate(float dx, float dy) {
+		atlTrace("translate", dx, dy);
 		synchronized (bitmap) {
 			gsk_canvas.snapshot = bitmap.getSnapshot();
 			gsk_canvas.translate(dx, dy);
@@ -540,6 +584,7 @@ public class Canvas {
 	}
 
 	public void drawCircle(float cx, float cy, float radius, Paint paint) {
+		atlTrace("drawCircle", cx, cy, radius, paint);
 		synchronized (bitmap) {
 			gsk_canvas.snapshot = bitmap.getSnapshot();
 			gsk_canvas.drawCircle(cx, cy, radius, paint);
@@ -547,6 +592,7 @@ public class Canvas {
 	}
 
 	public void drawOval(float left, float top, float right, float bottom, Paint paint) {
+		atlTrace("drawOval", left, top, right, bottom, paint);
 		synchronized (bitmap) {
 			gsk_canvas.snapshot = bitmap.getSnapshot();
 			gsk_canvas.drawOval(left, top, right, bottom, paint);
@@ -560,6 +606,7 @@ public class Canvas {
 	}
 
 	public void concat(Matrix matrix) {
+		atlTrace("concat", matrix);
 		synchronized (bitmap) {
 			gsk_canvas.snapshot = bitmap.getSnapshot();
 			gsk_canvas.concat(matrix);
@@ -567,6 +614,7 @@ public class Canvas {
 	}
 
 	public void setMatrix(Matrix matrix) {
+		atlTrace("setMatrix", matrix);
 		if (bitmap == null)
 			return;
 		if (matrix == null)
@@ -590,6 +638,7 @@ public class Canvas {
 	}
 
 	public void drawColor(int color) {
+		atlTrace("drawColor", color);
 		Paint paint = new Paint();
 		paint.setColor(color);
 		drawPaint(paint);
@@ -600,18 +649,22 @@ public class Canvas {
 	}
 
 	public int saveLayer(RectF bounds, Paint paint, int flags) {
+		atlTrace("saveLayer", bounds, paint, flags);
 		return save();
 	}
 
 	public int saveLayer(RectF bounds, Paint paint) {
+		atlTrace("saveLayer", bounds, paint);
 		return save();
 	}
 
 	public int saveLayer(float left, float top, float right, float bottom, Paint paint) {
+		atlTrace("saveLayer", left, top, right, bottom, paint);
 		return save();
 	}
 
 	public int saveLayer(float left, float top, float right, float bottom, Paint paint, int flags) {
+		atlTrace("saveLayer", left, top, right, bottom, paint, flags);
 		return save();
 	}
 
@@ -622,18 +675,22 @@ public class Canvas {
 	public void drawRenderNode(RenderNode node) {}
 
 	public void drawOval(RectF oval, Paint paint) {
+		atlTrace("drawOval", oval, paint);
 		drawRoundRect(oval, oval.width() / 2, oval.height() / 2, paint);
 	}
 
 	public void drawColor(int color, PorterDuff.Mode mode) {
+		atlTrace("drawColor", color, mode);
 		Log.w("Canvas", "STUB: drawColor(" + String.format("0x%08x", color) + ", " + mode + ")");
 	}
 
 	public boolean clipRect(int left, int top, int right, int bottom) {
+		atlTrace("clipRect", left, top, right, bottom);
 		return clipRect((float)left, top, right, bottom);
 	}
 
 	public boolean clipRect(float left, float top, float right, float bottom) {
+		atlTrace("clipRect", left, top, right, bottom);
 		synchronized (bitmap) {
 			gsk_canvas.snapshot = bitmap.getSnapshot();
 			return gsk_canvas.clipRect(left, top, right, bottom);
@@ -641,14 +698,17 @@ public class Canvas {
 	}
 
 	public boolean clipRect(Rect rect) {
+		atlTrace("clipRect", rect);
 		return clipRect((float)rect.left, rect.top, rect.right, rect.bottom);
 	}
 
 	public boolean clipRect(Rect rect, Region.Op op) {
+		atlTrace("clipRect", rect, op);
 		return clipRect((float)rect.left, rect.top, rect.right, rect.bottom);
 	}
 
 	public boolean clipPath(Path path) {
+		atlTrace("clipPath", path);
 		synchronized (bitmap) {
 			gsk_canvas.snapshot = bitmap.getSnapshot();
 			return gsk_canvas.clipPath(path);
@@ -656,6 +716,7 @@ public class Canvas {
 	}
 
 	public boolean clipPath(Path path, Region.Op op) {
+		atlTrace("clipPath", path, op);
 		return clipPath(path);
 	}
 
@@ -690,14 +751,17 @@ public class Canvas {
 	}
 
 	public boolean clipRect(RectF rect) {
+		atlTrace("clipRect", rect);
 		return clipRect(rect.left, rect.top, rect.right, rect.bottom);
 	}
 
 	public boolean clipRect(float left, float top, float right, float bottom, Region.Op op) {
+		atlTrace("clipRect", left, top, right, bottom, op);
 		return clipRect(left, top, right, bottom);
 	}
 
 	public boolean clipRect(RectF rect, Region.Op op) {
+		atlTrace("clipRect", rect, op);
 		return clipRect(rect.left, rect.top, rect.right, rect.bottom);
 	}
 
@@ -715,6 +779,7 @@ public class Canvas {
 	}
 
 	public void drawPaint(Paint paint) {
+		atlTrace("drawPaint", paint);
 		// GskColorNode needs a fixed size. Draw a large rectangle to fill the whole viewport.
 		// Values should not be near MAXINT to avoid overflow in the renderer.
 		drawRect(-100000, -100000, 100000, 100000, paint);
@@ -765,18 +830,22 @@ public class Canvas {
 	}
 	/* layers are not composited separately: the alpha is ignored */
 	public int saveLayerAlpha(RectF bounds, int alpha, int flags) {
+		atlTrace("saveLayerAlpha", bounds, alpha, flags);
 		return save();
 	}
 
 	public int saveLayerAlpha(RectF bounds, int alpha) {
+		atlTrace("saveLayerAlpha", bounds, alpha);
 		return save();
 	}
 
 	public int saveLayerAlpha(float left, float top, float right, float bottom, int alpha) {
+		atlTrace("saveLayerAlpha", left, top, right, bottom, alpha);
 		return save();
 	}
 
 	public int saveLayerAlpha(float left, float top, float right, float bottom, int alpha, int flags) {
+		atlTrace("saveLayerAlpha", left, top, right, bottom, alpha, flags);
 		return save();
 	}
 
@@ -785,10 +854,12 @@ public class Canvas {
 	}
 
 	public void drawColor(long color) {
+		atlTrace("drawColor", color);
 		drawColor(Color.toArgb(color));
 	}
 
 	public void drawColor(int color, BlendMode mode) {
+		atlTrace("drawColor", color, mode);
 		if (mode == null || mode == BlendMode.SRC_OVER || mode == BlendMode.SRC)
 			drawColor(color);
 		else
@@ -796,6 +867,7 @@ public class Canvas {
 	}
 
 	public void drawColor(long color, BlendMode mode) {
+		atlTrace("drawColor", color, mode);
 		drawColor(Color.toArgb(color), mode);
 	}
 

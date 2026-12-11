@@ -129,6 +129,8 @@ public class GskCanvas extends RecordingCanvas {
 
 	@Override
 	public void drawBitmap(Bitmap bitmap, Rect src, Rect dst, Paint paint) {
+		if (android.graphics.Canvas.ATL_TRACE && bitmap.getWidth() <= 150)
+			System.out.println("SMALLBITMAP drawn " + bitmap.getWidth() + "x" + bitmap.getHeight() + " " + bitmap.getConfig() + " @" + Integer.toHexString(System.identityHashCode(bitmap)) + " src=" + src + " dst=" + dst + " cf=" + (paint == null || paint.getColorFilter() == null ? null : paint.getColorFilter().getClass().getSimpleName()) + " x=" + (paint == null ? -1 : paint.atlPorterDuffMode()));
 		/* transfer modes, such as Glide's circleCrop drawing the picture SRC_IN over a circle */
 		int mode = paint != null ? paint.atlPorterDuffMode() : -1;
 		if (mode >= 0 && mode != PorterDuff.Mode.SRC_OVER.nativeInt) {
