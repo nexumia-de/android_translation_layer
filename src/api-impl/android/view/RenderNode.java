@@ -371,6 +371,8 @@ public class RenderNode {
 	public DisplayListCanvas start(int width, int height) {
 		this.width = width;
 		this.height = height;
+		if (android.atl.GskCanvas.atlTraceUntil != 0 && System.nanoTime() < android.atl.GskCanvas.atlTraceUntil)
+			System.out.println("RENDERNODE " + Integer.toHexString(System.identityHashCode(this)) + " start " + width + "x" + height + " pos=" + left + "," + top + " scale=" + scaleX + "," + scaleY + " tr=" + translationX + "," + translationY + " rot=" + rotation + " pivot=" + pivotX + "," + pivotY + " clipB=" + clipToBounds + " clipO=" + clipToOutline + " alpha=" + alpha + " outline=" + (outline == null ? null : "mode" + outline.mMode + " r=" + outline.getRadius()));
 		children.clear();
 		children_nodes.clear();
 		return new GskCanvas(nativeCreateSnapshot()) {
@@ -378,6 +380,8 @@ public class RenderNode {
 			public void drawRenderNode(RenderNode node) {
 				/* gtk_snapshot_append_node() may unpack container nodes since GTK 4.22 https://gitlab.gnome.org/GNOME/gtk/-/merge_requests/9488
 				 * We prevent this using stub nodes, because we need the container nodes as handles in nativePatchNode() */
+				if (android.atl.GskCanvas.atlTraceUntil != 0 && System.nanoTime() < android.atl.GskCanvas.atlTraceUntil)
+					System.out.println("RENDERNODE   child " + Integer.toHexString(System.identityHashCode(node)) + " " + node.width + "x" + node.height + " pos=" + node.left + "," + node.top + " scale=" + node.scaleX + "," + node.scaleY + " tr=" + node.translationX + "," + node.translationY + " pivot=" + node.pivotX + "," + node.pivotY + " clipB=" + node.clipToBounds + " clipO=" + node.clipToOutline + " alpha=" + node.alpha + " outline=" + (node.outline == null ? null : "mode" + node.outline.mMode + " r=" + node.outline.getRadius()));
 				long stub_node = nativeAddStubNode(snapshot);
 				children.add(node);
 				children_nodes.add(stub_node);

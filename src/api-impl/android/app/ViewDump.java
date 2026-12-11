@@ -25,6 +25,10 @@ class ViewDump {
 		Thread t = new Thread(new Runnable() { public void run() {
 			while (true) {
 				try { Thread.sleep(500); } catch (InterruptedException e) {}
+				if (new File(base + ".draw").exists()) {
+					new File(base + ".draw").delete();
+					android.atl.GskCanvas.atlTraceUntil = System.nanoTime() + 2500000000L;
+				}
 				File req = new File(base + ".req");
 				if (req.exists()) {
 					req.delete();

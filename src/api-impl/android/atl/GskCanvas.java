@@ -23,8 +23,21 @@ public class GskCanvas extends RecordingCanvas {
 		state_stack.push(new Matrix());
 	}
 
+	/* DEBUG ONLY (not for merge): every call until this time (System.nanoTime) is logged; ViewDump sets it when $ATL_VIEWDUMP.draw appears */
+	public static volatile long atlTraceUntil;
+	void atlTrace(String what, Object... args) {
+		if (atlTraceUntil == 0 || System.nanoTime() > atlTraceUntil)
+			return;
+		StringBuilder sb = new StringBuilder("GSKCANVAS " + Integer.toHexString(System.identityHashCode(this)) + " " + what + "(");
+		for (Object a : args)
+			sb.append(a instanceof Matrix ? ((Matrix)a).toShortString() : android.graphics.Canvas.atlDescribe(a)).append(", ");
+		System.out.println(sb.append(")").toString());
+	}
+
 	@Override
+
 	public int save() {
+		atlTrace("save");
 		native_save(snapshot);
 		state_stack.push(new Matrix(state_stack.peek()));
 		return getSaveCount() - 1;
@@ -32,6 +45,7 @@ public class GskCanvas extends RecordingCanvas {
 
 	@Override
 	public void restore() {
+		atlTrace("restore");
 		int save_count = getSaveCount();
 		if (save_count <= 1)
 			throw new IllegalStateException("No more saves to restore");
@@ -50,24 +64,28 @@ public class GskCanvas extends RecordingCanvas {
 
 	@Override
 	public void translate(float dx, float dy) {
+		atlTrace("translate", dx, dy);
 		native_translate(snapshot, dx, dy);
 		state_stack.peek().preTranslate(dx, dy);
 	}
 
 	@Override
 	public void rotate(float degrees) {
+		atlTrace("rotate", degrees);
 		native_rotate(snapshot, degrees);
 		state_stack.peek().preRotate(degrees);
 	}
 
 	@Override
 	public void scale(float sx, float sy) {
+		atlTrace("scale", sx, sy);
 		native_scale(snapshot, sx, sy);
 		state_stack.peek().preScale(sx, sy);
 	}
 
 	@Override
 	public void concat(Matrix matrix) {
+		atlTrace("concat", matrix);
 		if (matrix != null) {
 			float[] v = new float[9];
 			matrix.getValues(v);
@@ -103,6 +121,7 @@ public class GskCanvas extends RecordingCanvas {
 
 	@Override
 	public boolean clipRect(float left, float top, float right, float bottom) {
+		atlTrace("clipRect", left, top, right, bottom);
 		native_clipRect(snapshot, left, top, right, bottom);
 		int save_count = getSaveCount();
 		if (push_history == null)
@@ -115,6 +134,7 @@ public class GskCanvas extends RecordingCanvas {
 
 	@Override
 	public boolean clipPath(Path path) {
+		atlTrace("clipPath", path);
 		native_clipPath(snapshot, path.getGskPath(), path.getFillType().fill_rule);
 		int save_count = getSaveCount();
 		if (push_history == null)
@@ -129,6 +149,7 @@ public class GskCanvas extends RecordingCanvas {
 
 	@Override
 	public void drawBitmap(Bitmap bitmap, Rect src, Rect dst, Paint paint) {
+		atlTrace("drawBitmap", bitmap, src, dst, paint);
 		if (android.graphics.Canvas.ATL_TRACE && bitmap.getWidth() <= 150)
 			System.out.println("SMALLBITMAP drawn " + bitmap.getWidth() + "x" + bitmap.getHeight() + " " + bitmap.getConfig() + " @" + Integer.toHexString(System.identityHashCode(bitmap)) + " src=" + src + " dst=" + dst + " cf=" + (paint == null || paint.getColorFilter() == null ? null : paint.getColorFilter().getClass().getSimpleName()) + " x=" + (paint == null ? -1 : paint.atlPorterDuffMode()));
 		/* transfer modes, such as Glide's circleCrop drawing the picture SRC_IN over a circle */
@@ -154,6 +175,7 @@ public class GskCanvas extends RecordingCanvas {
 
 	@Override
 	public void drawPath(Path path, Paint paint) {
+		atlTrace("drawPath", path, paint);
 		if (path == null)
 			return;
 		/* no transfer modes yet; drawn plainly, ShapeableImageView's DST_OUT mask (white, to erase
@@ -182,6 +204,7 @@ public class GskCanvas extends RecordingCanvas {
 
 	@Override
 	public void drawRect(float left, float top, float right, float bottom, Paint paint) {
+		atlTrace("drawRect", left, top, right, bottom, paint);
 		/* SRC_OVER is plain drawing: Compose reuses its paints and sets SRC_OVER back after another
 		 * blend mode, so skipping every paint with a transfer mode lost Claude's top bar background */
 		int mode = paint != null ? paint.atlPorterDuffMode() : -1;
@@ -215,6 +238,7 @@ public class GskCanvas extends RecordingCanvas {
 
 	@Override
 	public void drawText(String text, float x, float y, Paint paint) {
+		atlTrace("drawText", text, x, y, paint);
 		if (text == null) {
 			new Exception("drawText: text is null; stack trace:").printStackTrace();
 			return;
@@ -224,6 +248,7 @@ public class GskCanvas extends RecordingCanvas {
 
 	@Override
 	public void drawLine(float startX, float startY, float stopX, float stopY, Paint paint) {
+		atlTrace("drawLine", startX, startY, stopX, stopY, paint);
 		native_drawLine(snapshot, startX, startY, stopX, stopY, paint != null ? paint.paint : default_paint.paint);
 	}
 
@@ -236,6 +261,7 @@ public class GskCanvas extends RecordingCanvas {
 
 	@Override
 	public void drawRoundRect(float left, float top, float right, float bottom, float rx, float ry, Paint paint) {
+		atlTrace("drawRoundRect", left, top, right, bottom, rx, ry, paint);
 		if (hasGradient(paint)) {
 			Path path = new Path();
 			path.addRoundRect(left, top, right, bottom, rx, ry, Path.Direction.CW);
@@ -247,21 +273,25 @@ public class GskCanvas extends RecordingCanvas {
 
 	@Override
 	public void drawCircle(float cx, float cy, float radius, Paint paint) {
+		atlTrace("drawCircle", cx, cy, radius, paint);
 		drawRoundRect(cx - radius, cy - radius, cx + radius, cy + radius, radius, radius, paint);
 	}
 
 	@Override
 	public void drawOval(float left, float top, float right, float bottom, Paint paint) {
+		atlTrace("drawOval", left, top, right, bottom, paint);
 		drawRoundRect(left, top, right, bottom, (right - left) / 2, (bottom - top) / 2, paint);
 	}
 
 	@Override
 	public void drawRenderNode(RenderNode node) {
+		atlTrace("drawRenderNode", node);
 		native_drawRenderNode(snapshot, node.getGskNode());
 	}
 
 	@Override
 	public void drawRenderNode(android.graphics.RenderNode node) {
+		atlTrace("drawRenderNode", node);
 		drawRenderNode((RenderNode)node);
 	}
 

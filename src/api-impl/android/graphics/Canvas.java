@@ -66,7 +66,7 @@ public class Canvas {
 
 	/* DEBUG ONLY (not for merge): ATL_DEBUG_SMALLCANVAS=1 logs the calls on canvases of small bitmaps */
 	public static final boolean ATL_TRACE = System.getenv("ATL_DEBUG_SMALLCANVAS") != null;
-	static String atlDescribe(Object o) {
+	public static String atlDescribe(Object o) {
 		if (o instanceof Paint) {
 			Paint p = (Paint)o;
 			return "Paint{c=" + Integer.toHexString(p.getColor()) + " " + p.getStyle() + " x=" + p.atlPorterDuffMode() + " cf=" + (p.getColorFilter() == null ? null : p.getColorFilter().getClass().getSimpleName()) + " sh=" + (p.getShader() == null ? null : p.getShader().getClass().getSimpleName()) + "}";
