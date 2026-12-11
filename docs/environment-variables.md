@@ -55,6 +55,7 @@ Off by default, per app, on the owner's decision
 | `ATL_CLOSE_GUARD=1` | Keep ART's CloseGuard on (a stack trace at every guarded open, a report for each resource never closed) | off, as for apps on Android | `src/main-executable/main.c` |
 | `ATL_DRAW_STATS=1` | Print every 5 seconds how many `View.draw()` calls ran and how many were replaced by the view's recording, per class | off | `src/api-impl-jni/widgets/WrapperWidget.c` |
 | `ATL_VIEW_DISPLAY_LISTS=0` | Run `draw()` of every view on the way to a changed view in every frame, as before the recordings (to tell a stale drawing from another bug) | on | `src/api-impl-jni/widgets/WrapperWidget.c` |
+| `ATL_DEBUG_TOUCH` | DEBUG branch only: log the touch dispatch per view | off | `src/api-impl-jni/views/android_view_View.c` |
 | `ATL_TRANSPARENT_HUGE_PAGES=1` | Keep the system's transparent huge page setting instead of turning it off for the process | off | [Base cost](performance.md) |
 
 `ATL_CHECK_JNI` and `ATL_RELOCATE_BOOT_IMAGE`, which this fork made opt-in
