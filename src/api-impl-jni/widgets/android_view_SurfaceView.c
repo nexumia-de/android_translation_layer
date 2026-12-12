@@ -122,6 +122,7 @@ void surface_view_widget_set_texture(SurfaceViewWidget *surface_view_widget, Gdk
 	if (surface_view_widget->texture)
 		g_object_unref(surface_view_widget->texture);
 	surface_view_widget->texture = texture;
+	surface_view_widget->last_texture = g_get_monotonic_time();
 	surface_view_widget->needs_flip = needs_flip;
 	if (redraw)
 		surface_view_widget_redraw(surface_view_widget);

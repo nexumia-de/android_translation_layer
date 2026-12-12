@@ -596,8 +596,13 @@ static void atl_surface_buffer_alloc(ATLSurface *atl_surface, struct atl_surface
 static gboolean surface_is_drawn(ATLSurface *atl_surface)
 {
 	SurfaceViewWidget *widget = atl_surface->surface_view_widget;
+	if (!widget)
+		return FALSE;
 	/* written on the main thread; a stale value only changes which of the two is done */
-	return widget && g_get_monotonic_time() - widget->last_snapshot < 500000; // 500ms
+	gint64 last_snapshot = widget->last_snapshot;
+	/* drawn lately, or GTK drew the last frame it got: a view that was still for a while
+	 * (GTK draws it from its cache) and has a new frame now, a piece put on the board */
+	return last_snapshot && (g_get_monotonic_time() - last_snapshot < 500000 || last_snapshot >= widget->last_texture); // 500ms
 }
 
 static void acquire_back_buffer(ATLSurface *atl_surface, struct ANativeWindow *native_window, gint64 timeout)
