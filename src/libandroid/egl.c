@@ -585,8 +585,10 @@ static void atl_surface_buffer_alloc(ATLSurface *atl_surface, struct atl_surface
  * the app renders nothing after it, and the view kept a picture from the
  * middle (Duolingo's chess board and its pieces, the coach). Such a view gets
  * another buffer instead, up to MAX_BUFFERS (a buffer is allocated when it
- * is first used). A view that is not drawn still drops frames: its buffers
- * come back only when it is drawn, and Rive renders hidden views on.
+ * is first used), and with all of them held the app waits a frame of GTK's
+ * for one, as an Android producer waits in dequeueBuffer. A view that is not
+ * drawn still drops frames without waiting: its buffers come back only when
+ * it is drawn, and Rive renders hidden views on.
  */
 static gboolean surface_is_drawn(ATLSurface *atl_surface)
 {
@@ -602,9 +604,14 @@ static void acquire_back_buffer(ATLSurface *atl_surface, struct ANativeWindow *n
 		buffer = g_async_queue_timeout_pop(atl_surface->unused_buffers, timeout);
 	else
 		buffer = g_async_queue_try_pop(atl_surface->unused_buffers);
-	if (!buffer && atl_surface->n_buffers > 0 && atl_surface->n_buffers < MAX_BUFFERS && surface_is_drawn(atl_surface)) {
-		buffer = &atl_surface->buffers[atl_surface->n_buffers++];
-		buffer->surface = atl_surface;
+	if (!buffer && atl_surface->n_buffers > 0 && surface_is_drawn(atl_surface)) {
+		if (atl_surface->n_buffers < MAX_BUFFERS) {
+			buffer = &atl_surface->buffers[atl_surface->n_buffers++];
+			buffer->surface = atl_surface;
+		} else {
+			/* GTK is behind: it gives one back with its next frame */
+			buffer = g_async_queue_timeout_pop(atl_surface->unused_buffers, 33000); // 33ms
+		}
 	}
 	if (!buffer)
 		buffer = &atl_surface->buffers[MAX_BUFFERS];
