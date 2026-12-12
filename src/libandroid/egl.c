@@ -201,6 +201,8 @@ EGLSurface bionic_eglCreatePbufferSurface(EGLDisplay display, EGLConfig config, 
 
 /* a TextureView has one more buffer than a SurfaceView, see bionic_eglSwapBuffers */
 #define NUM_BUFFERS 4
+/* a view GTK draws gets more when GTK holds all of them, see acquire_back_buffer */
+#define MAX_BUFFERS 6
 #define MAX_PLANES 4
 
 /* DRM fourcc codes (drm_fourcc.h) of the formats a GL_RGBA buffer is exported as, and their opaque forms */
@@ -257,7 +259,9 @@ struct _ATLSurface {
 	uint32_t renderbuffer;
 	int renderbuffer_width;
 	int renderbuffer_height;
-	struct atl_surface_buffer buffers[NUM_BUFFERS + 1]; // the last one is never shown, see acquire_back_buffer
+	struct atl_surface_buffer buffers[MAX_BUFFERS + 1]; // the last one is never shown, see acquire_back_buffer
+	/* how many of the others are in use (app's thread) */
+	int n_buffers;
 	struct atl_surface_buffer *back_buffer;
 	struct atl_surface_buffer *front_buffer;
 	GAsyncQueue *vsync;
@@ -289,8 +293,8 @@ static void buffer_texture_toggled(gpointer data, GObject *texture, gboolean is_
 
 struct atl_surface_gtk_side {
 	SurfaceViewWidget *surface_view_widget;
-	GdkTexture *textures[NUM_BUFFERS];
-	gpointer buffers[NUM_BUFFERS]; /* the data of the toggle references; not used otherwise */
+	GdkTexture *textures[MAX_BUFFERS];
+	gpointer buffers[MAX_BUFFERS]; /* the data of the toggle references; not used otherwise */
 };
 
 /*
@@ -300,7 +304,7 @@ struct atl_surface_gtk_side {
 static gboolean atl_surface_free_gtk_side(gpointer data)
 {
 	struct atl_surface_gtk_side *gtk_side = data;
-	for (int i = 0; i < NUM_BUFFERS; i++) {
+	for (int i = 0; i < MAX_BUFFERS; i++) {
 		if (gtk_side->textures[i])
 			g_object_remove_toggle_ref(G_OBJECT(gtk_side->textures[i]), buffer_texture_toggled, gtk_side->buffers[i]);
 	}
@@ -319,7 +323,7 @@ static void atl_surface_dispose(GObject *object)
 	if (atl_surface->surface_view_widget) {
 		struct atl_surface_gtk_side *gtk_side = g_new0(struct atl_surface_gtk_side, 1);
 		gtk_side->surface_view_widget = g_steal_pointer(&atl_surface->surface_view_widget);
-		for (int i = 0; i < NUM_BUFFERS; i++) {
+		for (int i = 0; i < MAX_BUFFERS; i++) {
 			gtk_side->textures[i] = g_steal_pointer(&atl_surface->buffers[i].texture);
 			gtk_side->buffers[i] = &atl_surface->buffers[i];
 		}
@@ -391,7 +395,7 @@ EGLSurface bionic_eglCreateWindowSurface(EGLDisplay display, EGLConfig config, s
 		}
 		atl_surface->blocks = !atl_surface->surface_view_widget->texture_callback;
 		atl_surface->egl_display = display;
-		for (int i = 0; i < NUM_BUFFERS + 1; i++) {
+		for (int i = 0; i < MAX_BUFFERS + 1; i++) {
 			for (int j = 0; j < MAX_PLANES; j++)
 				atl_surface->buffers[i].dmabuf.fds[j] = -1;
 			atl_surface->buffers[i].rendered_fd = -1;
@@ -453,7 +457,7 @@ EGLBoolean bionic_eglDestroySurface(EGLDisplay display, EGLSurface surface)
 	} else {
 		ATLSurface *atl_surface = surface;
 		atl_surface->destroyed = TRUE;
-		for (int i = 0; i < NUM_BUFFERS + 1; i++) {
+		for (int i = 0; i < MAX_BUFFERS + 1; i++) {
 			/* a texture GTK still shows keeps the memory through its own copies of the dmabuf's fds */
 			buffer_close_dmabuf(&atl_surface->buffers[i]);
 			if (atl_surface->buffers[i].egl_image)
@@ -554,7 +558,7 @@ static void atl_surface_buffer_alloc(ATLSurface *atl_surface, struct atl_surface
 	buffer->egl_image = eglCreateImage(eglGetCurrentDisplay(), eglGetCurrentContext(), EGL_GL_TEXTURE_2D,
 	                                   (EGLClientBuffer)(uintptr_t)buffer->gl_texture, NULL);
 	buffer->allocation++;
-	if (buffer != &atl_surface->buffers[NUM_BUFFERS])
+	if (buffer != &atl_surface->buffers[MAX_BUFFERS])
 		buffer_export_dmabuf(buffer);
 	if (!buffer->gl_framebuffer)
 		glGenFramebuffers(1, &buffer->gl_framebuffer);
@@ -571,10 +575,26 @@ static void atl_surface_buffer_alloc(ATLSurface *atl_surface, struct atl_surface
  * Takes a free buffer as the back buffer and binds its framebuffer (timeout
  * in µs). GTK gives a buffer back when it has drawn a newer one, which it
  * does not do for a widget that is not drawn (hidden, covered) or while the
- * main thread is busy. When none got free in time the app renders into a
- * buffer that is never shown: the frame is dropped. Waiting longer would
- * stop every view that renders on the same thread.
+ * main thread is busy, and a texture stays held by recorded nodes (a view's
+ * recording that was not drawn again) until they are replaced. When none got
+ * free in time the app renders into a buffer that is never shown: the frame
+ * is dropped. Waiting longer would stop every view that renders on the same
+ * thread.
+ *
+ * A dropped frame of a view GTK draws can be the last one of an animation:
+ * the app renders nothing after it, and the view kept a picture from the
+ * middle (Duolingo's chess board and its pieces, the coach). Such a view gets
+ * another buffer instead, up to MAX_BUFFERS (a buffer is allocated when it
+ * is first used). A view that is not drawn still drops frames: its buffers
+ * come back only when it is drawn, and Rive renders hidden views on.
  */
+static gboolean surface_is_drawn(ATLSurface *atl_surface)
+{
+	SurfaceViewWidget *widget = atl_surface->surface_view_widget;
+	/* written on the main thread; a stale value only changes which of the two is done */
+	return widget && g_get_monotonic_time() - widget->last_snapshot < 500000; // 500ms
+}
+
 static void acquire_back_buffer(ATLSurface *atl_surface, struct ANativeWindow *native_window, gint64 timeout)
 {
 	struct atl_surface_buffer *buffer;
@@ -582,8 +602,12 @@ static void acquire_back_buffer(ATLSurface *atl_surface, struct ANativeWindow *n
 		buffer = g_async_queue_timeout_pop(atl_surface->unused_buffers, timeout);
 	else
 		buffer = g_async_queue_try_pop(atl_surface->unused_buffers);
+	if (!buffer && atl_surface->n_buffers > 0 && atl_surface->n_buffers < MAX_BUFFERS && surface_is_drawn(atl_surface)) {
+		buffer = &atl_surface->buffers[atl_surface->n_buffers++];
+		buffer->surface = atl_surface;
+	}
 	if (!buffer)
-		buffer = &atl_surface->buffers[NUM_BUFFERS];
+		buffer = &atl_surface->buffers[MAX_BUFFERS];
 	atl_surface->back_buffer = buffer;
 	if (buffer->width != native_window->width || buffer->height != native_window->height)
 		atl_surface_buffer_alloc(atl_surface, buffer, native_window->width, native_window->height);
@@ -616,7 +640,8 @@ EGLBoolean bionic_eglMakeCurrent(EGLDisplay display, EGLSurface draw, EGLSurface
 		atl_surface->unused_buffers = g_async_queue_new();
 		if (atl_surface->renderbuffer_format)
 			glGenRenderbuffers(1, &atl_surface->renderbuffer);
-		for (int i = 0; i < (atl_surface->blocks ? NUM_BUFFERS - 1 : NUM_BUFFERS); i++) {
+		atl_surface->n_buffers = atl_surface->blocks ? NUM_BUFFERS - 1 : NUM_BUFFERS;
+		for (int i = 0; i < atl_surface->n_buffers; i++) {
 			atl_surface->buffers[i].surface = atl_surface;
 			g_async_queue_push(atl_surface->unused_buffers, &atl_surface->buffers[i]);
 		}
@@ -940,15 +965,15 @@ EGLBoolean bionic_eglSwapBuffers(EGLDisplay display, EGLSurface surface)
 	 */
 	gboolean blocks = atl_surface->blocks;
 
-	if (atl_surface->back_buffer && atl_surface->back_buffer != &atl_surface->buffers[NUM_BUFFERS])
+	if (atl_surface->back_buffer && atl_surface->back_buffer != &atl_surface->buffers[MAX_BUFFERS])
 		buffer_fence(atl_surface->back_buffer, display); // flushes
 	else
 		glFlush();
-	if (atl_surface->back_buffer == &atl_surface->buffers[NUM_BUFFERS]) {
+	if (atl_surface->back_buffer == &atl_surface->buffers[MAX_BUFFERS]) {
 		/* a dropped frame: continue with a buffer GTK gave back meanwhile, if any */
 		acquire_back_buffer(atl_surface, native_window, 0);
 		gint64 now = g_get_monotonic_time();
-		if (atl_surface->back_buffer == &atl_surface->buffers[NUM_BUFFERS] && now - atl_surface->last_starved_redraw > 100000) { // 100ms
+		if (atl_surface->back_buffer == &atl_surface->buffers[MAX_BUFFERS] && now - atl_surface->last_starved_redraw > 100000) { // 100ms
 			atl_surface->last_starved_redraw = now;
 			g_idle_add_full(G_PRIORITY_HIGH_IDLE + 20, starved_redraw, g_object_ref(atl_surface), NULL);
 		}
