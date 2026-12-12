@@ -487,6 +487,24 @@ static gboolean wrapper_widget_replay(WrapperWidget *wrapper, GtkSnapshot *snaps
 	return TRUE;
 }
 
+/*
+ * The snapshot the view's canvas draws into. GTK calls the snapshot functions from its main
+ * loop, which runs inside a native method that never returns, so a local reference made here
+ * is never freed: _SET_LONG_FIELD's GetObjectClass() added two per drawn view and frame, and
+ * ART's local reference table grew until adding to it (it scans for free slots) took half of
+ * the main thread (Duolingo, a few minutes after start).
+ */
+static void canvas_set_snapshot(JNIEnv *env, jobject canvas, GtkSnapshot *snapshot)
+{
+	static jfieldID snapshot_field = NULL;
+	if (!snapshot_field) {
+		jclass class = _CLASS(canvas);
+		snapshot_field = _FIELD_ID(class, "snapshot", "J");
+		(*env)->DeleteLocalRef(env, class);
+	}
+	(*env)->SetLongField(env, canvas, snapshot_field, _INTPTR(snapshot));
+}
+
 static void wrapper_widget_record(WrapperWidget *wrapper, GtkSnapshot *snapshot)
 {
 	JNIEnv *env = get_jni_env();
@@ -499,12 +517,12 @@ static void wrapper_widget_record(WrapperWidget *wrapper, GtkSnapshot *snapshot)
 	current_recording = &recording;
 	/* an invalidate() from inside draw() counts for the next frame */
 	wrapper->draw_dirty = FALSE;
-	_SET_LONG_FIELD(wrapper->canvas, "snapshot", _INTPTR(recording.snapshot));
+	canvas_set_snapshot(env, wrapper->canvas, recording.snapshot);
 	J__View__draw(env, wrapper->jobj, wrapper->canvas);
 	gboolean failed = (*env)->ExceptionCheck(env);
 	if (failed)
 		atl_callback_exception(env);
-	_SET_LONG_FIELD(wrapper->canvas, "snapshot", 0);
+	canvas_set_snapshot(env, wrapper->canvas, NULL);
 	current_recording = recording.outer;
 	wrapper->draw_node = gtk_snapshot_free_to_node(recording.snapshot);
 	wrapper->draw_width = wrapper->real_width;
@@ -526,6 +544,9 @@ int snapshot_in_progress = 0;
 static void wrapper_widget_snapshot(GtkWidget *widget, GdkSnapshot *snapshot)
 {
 	snapshot_in_progress++;
+	/* the local references the drawing makes are freed when it is done, see canvas_set_snapshot */
+	JNIEnv *frame_env = get_jni_env();
+	(*frame_env)->PushLocalFrame(frame_env, 16);
 
 	WrapperWidget *wrapper = WRAPPER_WIDGET(widget);
 	/* a view laid out with no width or no height shows nothing (a GtkLabel would still draw its
@@ -562,7 +583,7 @@ static void wrapper_widget_snapshot(GtkWidget *widget, GdkSnapshot *snapshot)
 				wrapper_widget_record(wrapper, snapshot);
 			} else {
 				JNIEnv *env = get_jni_env();
-				_SET_LONG_FIELD(wrapper->canvas, "snapshot", _INTPTR(snapshot));
+				canvas_set_snapshot(env, wrapper->canvas, snapshot);
 				J__View__draw(env, wrapper->jobj, wrapper->canvas);
 				if ((*env)->ExceptionCheck(env))
 					atl_callback_exception(env);
@@ -586,6 +607,7 @@ static void wrapper_widget_snapshot(GtkWidget *widget, GdkSnapshot *snapshot)
 		gtk_snapshot_pop(snapshot);
 	}
 
+	(*frame_env)->PopLocalFrame(frame_env, NULL);
 	snapshot_in_progress--;
 	if (draw_stats > 0 && !snapshot_in_progress)
 		draw_stats_print();
@@ -629,8 +651,7 @@ void wrapper_widget_set_child(WrapperWidget *parent, GtkWidget *child) // TODO: 
 
 static guint queue_queue_redraw(GtkWidget *widget)
 {
-	gtk_widget_queue_draw(widget);
-	atl_queue_render(widget);
+	atl_widget_queue_draw(widget);
 	g_object_unref(widget);
 	return G_SOURCE_REMOVE;
 }
@@ -645,8 +666,7 @@ void wrapper_widget_queue_draw(WrapperWidget *wrapper)
 	}
 
 	if (wrapper->child) {
-		gtk_widget_queue_draw(wrapper->child);
-		atl_queue_render(wrapper->child);
+		atl_widget_queue_draw(wrapper->child);
 	}
 	if (wrapper->have_custom_computeScroll) {
 		atl_safe_gtk_widget_queue_allocate(GTK_WIDGET(wrapper));

@@ -948,7 +948,21 @@ public class Activity extends ContextThemeWrapper implements Window.Callback, Ke
 		dispatchActivityLifecycleEvent(Application.ACTIVITY_PRE_STARTED, null);
 		onStart();
 		dispatchActivityLifecycleEvent(Application.ACTIVITY_POST_STARTED, null);
+		if (atlDecorHidden) {
+			atlDecorHidden = false;
+			View decor = window != null ? window.getDecorView() : null;
+			if (decor != null)
+				decor.setVisibility(View.VISIBLE);
+		}
 	}
+
+	/*
+	 * As ActivityThread.updateVisibility(): a stopped activity's decor view is made invisible
+	 * and visible again when it starts. Views stop their animations on it (onVisibilityChanged):
+	 * Rive's TextureViews of Duolingo's home screen went on rendering behind a lesson, and so
+	 * took time from the lesson's own animations on the main thread and Rive's render thread.
+	 */
+	private boolean atlDecorHidden;
 
 	@Export
 	final void performResume() {
@@ -983,6 +997,11 @@ public class Activity extends ContextThemeWrapper implements Window.Callback, Ke
 		dispatchActivityLifecycleEvent(Application.ACTIVITY_PRE_STOPPED, null);
 		onStop();
 		dispatchActivityLifecycleEvent(Application.ACTIVITY_POST_STOPPED, null);
+		View decor = window != null ? window.getDecorView() : null;
+		if (decor != null && decor.getVisibility() == View.VISIBLE) {
+			decor.setVisibility(View.INVISIBLE);
+			atlDecorHidden = true;
+		}
 	}
 
 	@Export

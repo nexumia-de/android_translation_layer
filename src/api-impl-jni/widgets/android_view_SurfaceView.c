@@ -40,6 +40,7 @@ static void surface_view_widget_size_allocate(GtkWidget *widget, int width, int 
 static void surface_view_widget_snapshot(GtkWidget *widget, GdkSnapshot *snapshot)
 {
 	SurfaceViewWidget *surface_view_widget = SURFACE_VIEW_WIDGET(widget);
+	surface_view_widget->last_snapshot = g_get_monotonic_time();
 #if (GTK_MAJOR_VERSION >= 4 && GTK_MINOR_VERSION >= 22)
 	if (getenv("ATL_DIRECT_EGL")) {
 		graphene_rect_t bounds = GRAPHENE_RECT_INIT(0, 0, gtk_widget_get_width(widget), gtk_widget_get_height(widget));
@@ -120,6 +121,7 @@ void surface_view_widget_set_texture(SurfaceViewWidget *surface_view_widget, Gdk
 	if (surface_view_widget->texture)
 		g_object_unref(surface_view_widget->texture);
 	surface_view_widget->texture = texture;
+	surface_view_widget->last_texture = g_get_monotonic_time();
 	surface_view_widget->needs_flip = needs_flip;
 	if (redraw)
 		surface_view_widget_redraw(surface_view_widget);
@@ -127,7 +129,7 @@ void surface_view_widget_set_texture(SurfaceViewWidget *surface_view_widget, Gdk
 
 void surface_view_widget_redraw(SurfaceViewWidget *surface_view_widget)
 {
-	gtk_widget_queue_draw(GTK_WIDGET(surface_view_widget));
+	atl_widget_queue_draw(GTK_WIDGET(surface_view_widget));
 	if (surface_view_widget->texture_callback)
 		surface_view_widget->texture_callback(surface_view_widget, surface_view_widget->texture_callback_data);
 }
@@ -446,7 +448,7 @@ JNIEXPORT void JNICALL Java_android_view_TextureView_native_1setTransform(JNIEnv
 		});
 		surface_view_widget->has_transform = TRUE;
 	}
-	gtk_widget_queue_draw(GTK_WIDGET(surface_view_widget));
+	atl_widget_queue_draw(GTK_WIDGET(surface_view_widget));
 }
 
 /* PixelCopy of a SurfaceView, a TextureView's Surface or a Surface of either: their widget */
