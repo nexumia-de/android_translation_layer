@@ -16,6 +16,8 @@ struct _SurfaceViewWidget {
 	/* when a redraw was last asked for with a new texture (monotonic time) */
 	gint64 last_redraw;
 	int dbg_snapshots; /* DEBUG */
+	/* when GTK last drew the widget (monotonic time, main thread) */
+	gint64 last_snapshot;
 	/* TextureView.setTransform(): the content drawn through this matrix, clipped to the view */
 	gboolean has_transform;
 	graphene_matrix_t transform;
