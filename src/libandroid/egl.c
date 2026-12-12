@@ -924,6 +924,50 @@ static gboolean starved_redraw(gpointer data)
 	return G_SOURCE_REMOVE;
 }
 
+
+/* DEBUG: the widget chain of a surface, main thread */
+#include "../api-impl-jni/widgets/WrapperWidget.h"
+static gboolean dbg_dump_chain(gpointer data)
+{
+	GtkWidget *w = data;
+	GString *out = g_string_new("CHAIN");
+	g_string_append_printf(out, " %p:", w);
+	for (GtkWidget *x = w; x; x = gtk_widget_get_parent(x)) {
+		const char *jname = "";
+		char buf[160] = "";
+		if (WRAPPER_IS_WIDGET(x) && WRAPPER_WIDGET(x)->jobj && WRAPPER_WIDGET(x)->jvm) {
+			JNIEnv *env = NULL;
+			(*WRAPPER_WIDGET(x)->jvm)->GetEnv(WRAPPER_WIDGET(x)->jvm, (void **)&env, JNI_VERSION_1_6);
+			if (env) {
+				jclass cls = (*env)->GetObjectClass(env, WRAPPER_WIDGET(x)->jobj);
+				jclass ccls = (*env)->FindClass(env, "java/lang/Class");
+				jmethodID gn = (*env)->GetMethodID(env, ccls, "getName", "()Ljava/lang/String;");
+				jstring s = (*env)->CallObjectMethod(env, cls, gn);
+				if (s) {
+					const char *c = (*env)->GetStringUTFChars(env, s, NULL);
+					snprintf(buf, sizeof(buf), "%s", c);
+					(*env)->ReleaseStringUTFChars(env, s, c);
+				}
+				(*env)->ExceptionClear(env);
+				jname = buf;
+			}
+		}
+		g_string_append_printf(out, " <%s%s%s v%d cv%d m%d %dx%d op%.2f", G_OBJECT_TYPE_NAME(x), *jname ? "=" : "", jname,
+		                       gtk_widget_get_visible(x), gtk_widget_get_child_visible(x), gtk_widget_get_mapped(x),
+		                       gtk_widget_get_width(x), gtk_widget_get_height(x), gtk_widget_get_opacity(x));
+		if (WRAPPER_IS_WIDGET(x)) {
+			WrapperWidget *ww = WRAPPER_WIDGET(x);
+			g_string_append_printf(out, " cd%d rec%d dirty%d a0%d nch%d", ww->have_custom_draw_method, ww->draw_recorded, ww->draw_dirty, ww->alpha_zero,
+			                       ww->draw_children ? (int)ww->draw_children->len : -1);
+		}
+		g_string_append(out, ">");
+	}
+	fprintf(stderr, "%s\n", out->str);
+	g_string_free(out, TRUE);
+	g_object_unref(w);
+	return G_SOURCE_REMOVE;
+}
+
 EGLBoolean bionic_eglSwapBuffers(EGLDisplay display, EGLSurface surface)
 {
 	if (getenv("ATL_DIRECT_EGL"))
@@ -969,6 +1013,8 @@ EGLBoolean bionic_eglSwapBuffers(EGLDisplay display, EGLSurface surface)
 				        atl_surface->dbg_swaps, atl_surface->dbg_dropped, atl_surface->dbg_notfront, atl_surface->dbg_fencewait, atl_surface->dbg_shown, atl_surface->dbg_redraws, w ? w->dbg_snapshots : -1, w ? w->frame_callback != NULL : -1,
 				        atl_surface->unused_buffers ? g_async_queue_length(atl_surface->unused_buffers) : -1, held);
 				atl_surface->dbg_swaps = atl_surface->dbg_dropped = atl_surface->dbg_notfront = atl_surface->dbg_fencewait = atl_surface->dbg_shown = atl_surface->dbg_redraws = 0;
+				if (w && w->dbg_snapshots == 0 && getenv("DBG_CHAIN"))
+					g_idle_add(dbg_dump_chain, g_object_ref(w));
 				if (w)
 					w->dbg_snapshots = 0;
 				atl_surface->dbg_last = now;
