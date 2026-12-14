@@ -140,6 +140,17 @@ public class IntentFilter {
 		return actions.contains(action);
 	}
 
+	/* like AOSP: null when every category of the intent is one of the filter's, else the first missing one */
+	public final String matchCategories(Set<String> categories) {
+		if (categories == null)
+			return null;
+		for (String category : categories) {
+			if (!this.categories.contains(category))
+				return category;
+		}
+		return null;
+	}
+
 	public int match(String action, String type, String scheme, Uri data, Set<String> categories, String logTag) {
 		int ret = 0;
 		if (!matchAction(action)) {
@@ -158,6 +169,8 @@ public class IntentFilter {
 		} else {
 			ret = -2 /*NO_MATCH_DATA*/;
 		}
+		if (ret >= 0 && matchCategories(categories) != null)
+			ret = -4 /*NO_MATCH_CATEGORY*/;
 		return ret;
 	}
 
