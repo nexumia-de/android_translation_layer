@@ -1675,7 +1675,34 @@ public class View implements Drawable.Callback {
 	public void invalidate(int l, int t, int r, int b) {
 		invalidate();
 	}
+	/* DEBUG (never merge): who invalidates an AndroidComposeView, -X -Ddbginv=1 */
+	static final boolean DBGINV = System.getProperty("dbginv") != null;
+	static java.util.HashMap<String, int[]> dbginv_map = new java.util.HashMap<>();
+	static long dbginv_last;
+	static void dbgInv(View v, String what) {
+		if (!v.getClass().getName().endsWith("AndroidComposeView"))
+			return;
+		StackTraceElement[] st = new Throwable().getStackTrace();
+		StringBuilder sb = new StringBuilder(what);
+		for (int i = 2; i < Math.min(14, st.length); i++)
+			sb.append(" < ").append(st[i].getClassName()).append('.').append(st[i].getMethodName());
+		String k = sb.toString();
+		int[] c = dbginv_map.get(k);
+		if (c == null)
+			dbginv_map.put(k, c = new int[1]);
+		c[0]++;
+		long now = System.currentTimeMillis();
+		if (now - dbginv_last > 5000) {
+			for (java.util.Map.Entry<String, int[]> e : dbginv_map.entrySet())
+				if (e.getValue()[0] > 2)
+					System.err.println("DBGINV " + e.getValue()[0] + " " + e.getKey());
+			dbginv_map.clear();
+			dbginv_last = now;
+		}
+	}
 	public void invalidate() {
+		if (DBGINV)
+			dbgInv(this, "invalidate");
 		propagateInvalidation();
 		nativeInvalidate(widget);
 	}
@@ -2184,6 +2211,8 @@ public class View implements Drawable.Callback {
 	}
 
 	public void requestLayout() {
+		if (DBGINV)
+			dbgInv(this, "requestLayout");
 		native_requestLayout(widget);
 		/* like Android, stop at a parent that already has a layout requested, not at
 		 * this view: one that was never measured (e.g. while GONE) keeps the flag set,
