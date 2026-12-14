@@ -456,6 +456,7 @@ struct jni_callback_data {
 	char *sdk_int;
 	gboolean uninstall;
 	gboolean dbus_activated;
+	gboolean compile_only;
 };
 
 static char *uri_option = NULL;
@@ -1753,6 +1754,29 @@ static char *install_split_apks(GFile *dest, GFile **files, gint nfiles)
 	return g_string_free(paths, FALSE);
 }
 
+/* --compile-only (docs/performance.md, "Compiling in the background"): the class loader the app's
+ * start creates (ATLLoadedApp), which makes ART run dex2oat for its dex files exactly as at the
+ * start: same paths, boot image and class loader context, so the start finds the result. Nothing
+ * of the app runs. Exit status 0 when every dex file now has compiled code, 75 (EX_TEMPFAIL) when
+ * not: another process compiled it at the same time (art_standalone's per-oat lock), or dex2oat
+ * failed or was stopped. */
+static void compile_only(JNIEnv *env)
+{
+	jboolean compiled = JNI_FALSE;
+	jclass loaded_app = (*env)->FindClass(env, "android/atl/ATLLoadedApp");
+	jmethodID compile = loaded_app ? (*env)->GetStaticMethodID(env, loaded_app, "compilePrimaryApplication", "()Z") : NULL;
+	if (compile)
+		compiled = (*env)->CallStaticBooleanMethod(env, loaded_app, compile);
+	if ((*env)->ExceptionCheck(env)) {
+		(*env)->ExceptionDescribe(env);
+		compiled = JNI_FALSE;
+	}
+	fflush(stdout);
+	fflush(stderr);
+	/* not exit(): the runtime's destructors are not meant to run with the VM still up */
+	_exit(compiled ? 0 : 75);
+}
+
 /* see the start of the app in open(): the first process to lock its data directory is the app */
 static gboolean instance_lock_take(const char *data_dir)
 {
@@ -1958,7 +1982,7 @@ static void open(GtkApplication *app, GFile **files, gint nfiles, const gchar *h
 		return;
 	}
 	gboolean in_flatpak = g_file_test("/.flatpak-info", G_FILE_TEST_EXISTS);
-	if (d->dbus_activated && !d->install && (uninstall_allowed || in_flatpak)) {
+	if (d->dbus_activated && !d->install && !d->compile_only && (uninstall_allowed || in_flatpak)) {
 		enum dbus_request request = dbus_activation_request(G_APPLICATION(app));
 		/* launcher actions that must not start the app first */
 		if ((request == DBUS_REQUEST_UNINSTALL && uninstall_allowed) || (request == DBUS_REQUEST_APP_INFO && in_flatpak)) {
@@ -1977,7 +2001,7 @@ static void open(GtkApplication *app, GFile **files, gint nfiles, const gchar *h
 	 * name only says where to hand over (the running one owns the app id once it started, see
 	 * RequestName below; a D-Bus activated start may already own it itself). */
 	/* not for installs: the installer service stages every apk under the same name */
-	if (!(d->install || d->install_internal || d->install_ask || d->install_flatpak) && !instance_lock_take(app_data_dir)) {
+	if (!(d->install || d->install_internal || d->install_ask || d->install_flatpak || d->compile_only) && !instance_lock_take(app_data_dir)) {
 		const char *id = g_application_get_application_id(G_APPLICATION(app));
 		if (!strcmp(id, "com.example.demo_application")) {
 			fprintf(stderr, "this apk is already running; start it with --gapplication-app-id to hand over to it\n");
@@ -1987,7 +2011,8 @@ static void open(GtkApplication *app, GFile **files, gint nfiles, const gchar *h
 	}
 	app_starting = TRUE;
 
-	ret = mkdir(app_data_dir, DEFFILEMODE | S_IXUSR | S_IXGRP | S_IXOTH);
+	/* --compile-only leaves the data directory alone: the app's first start may look at it */
+	ret = d->compile_only ? 0 : mkdir(app_data_dir, DEFFILEMODE | S_IXUSR | S_IXGRP | S_IXOTH);
 	if (ret && errno != EEXIST) {
 		fprintf(stderr, "can't create app data dir %s (%s)\n", app_data_dir, strerror(errno));
 		exit(1);
@@ -2005,7 +2030,8 @@ static void open(GtkApplication *app, GFile **files, gint nfiles, const gchar *h
 	strcpy(app_lib_dir, app_data_dir);
 	strcat(app_lib_dir, "/lib");
 	// create lib dir
-	mkdir(app_lib_dir, DEFFILEMODE | S_IXUSR | S_IXGRP | S_IXOTH);
+	if (!d->compile_only)
+		mkdir(app_lib_dir, DEFFILEMODE | S_IXUSR | S_IXGRP | S_IXOTH);
 
 	// Apps which extract libraries on their own can place them anywhere in app_data_dir. Therefore, we add app_data_dir/** to the
 	// BIONIC_LD_LIBRARY_PATH. While app_data_dir/lib is already matched by the wildcard, it needs to be specified again to allow loading
@@ -2021,6 +2047,9 @@ static void open(GtkApplication *app, GFile **files, gint nfiles, const gchar *h
 	JNIEnv *env = create_vm(api_impl_jar, apk_classpath, framework_res_apk, test_runner_jar, api_impl_natives_dir, app_lib_dir, d->sdk_int, d->extra_jvm_options);
 
 	free(app_lib_dir);
+
+	if (d->compile_only)
+		compile_only(env);
 
 	int window_width, window_height;
 	get_window_size(d, &window_width, &window_height);
@@ -2503,6 +2532,7 @@ void init_cmd_parameters(GApplication *app, struct jni_callback_data *d)
 		{ "android-apps",      0 , 0, G_OPTION_ARG_NONE,         &d->android_apps,              "show the settings for all Android apps (navigation, push server, installed apps)",            NULL            },
 		{ "app-info",          0 , 0, G_OPTION_ARG_STRING,       &d->app_info,                  "show App info of an app installed with --install-flatpak: permissions, data, uninstall",        "PACKAGE"       },
 		{ "uninstall",         0 , 0, G_OPTION_ARG_NONE,         &d->uninstall,                 "remove an apk installed with --install, its data and its launcher (asks first)",                NULL            },
+		{ "compile-only",      0 , 0, G_OPTION_ARG_NONE,         &d->compile_only,              "compile the apk's code as its start would (dex2oat into the same files), then exit; no display needed", NULL },
 		{ "dbus-activated",    0 , G_OPTION_FLAG_HIDDEN, G_OPTION_ARG_NONE, &d->dbus_activated, "started through the launcher's D-Bus service file",                                          NULL            },
 		{ "extra-jvm-option", 'X', 0, G_OPTION_ARG_STRING_ARRAY, &d->extra_jvm_options,         "pass an additional option directly to art (e.g -X \"-verbose:jni\")",                          "\"OPTION\""    },
 		{ "extra-string-key", 'e', 0, G_OPTION_ARG_STRING_ARRAY, &d->extra_string_keys,         "pass a string extra (-e key=value)",                                                           "\"KEY=VALUE\"" },
@@ -2633,13 +2663,23 @@ int main(int argc, char **argv)
 	callback_data->uninstall = FALSE;
 	callback_data->dbus_activated = FALSE;
 
-	app = gtk_application_new("com.example.demo_application", G_APPLICATION_NON_UNIQUE | G_APPLICATION_HANDLES_OPEN | G_APPLICATION_CAN_OVERRIDE_APP_ID);
+	/* --compile-only runs in the background, possibly before or without a session: a plain
+	 * GApplication, which needs no display (GTK's startup would exit without one) */
+	gboolean compile_only_requested = FALSE;
+	for (int i = 1; i < argc && strcmp(argv[i], "--"); i++)
+		if (!strcmp(argv[i], "--compile-only"))
+			compile_only_requested = TRUE;
+	if (compile_only_requested)
+		app = (GtkApplication *)g_application_new("com.example.demo_application", G_APPLICATION_NON_UNIQUE | G_APPLICATION_HANDLES_OPEN | G_APPLICATION_CAN_OVERRIDE_APP_ID);
+	else
+		app = gtk_application_new("com.example.demo_application", G_APPLICATION_NON_UNIQUE | G_APPLICATION_HANDLES_OPEN | G_APPLICATION_CAN_OVERRIDE_APP_ID);
 
 	// cmdline related setup
 	init_cmd_parameters(G_APPLICATION(app), callback_data);
 	g_application_set_option_context_summary(G_APPLICATION(app), "a translation layer for running android applications natively on Linux");
 
-	wait_for_network_monitor();
+	if (!compile_only_requested)
+		wait_for_network_monitor();
 
 	g_signal_connect(app, "activate", G_CALLBACK(activate), callback_data);
 	g_signal_connect(app, "open", G_CALLBACK(open), callback_data);

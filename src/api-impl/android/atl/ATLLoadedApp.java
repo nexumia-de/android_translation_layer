@@ -19,10 +19,13 @@ import android.os.Looper;
 import android.util.DisplayMetrics;
 import android.util.Slog;
 import dalvik.system.BaseDexClassLoader;
+import dalvik.system.DexFile;
 import dalvik.system.PathClassLoader;
 import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -121,12 +124,8 @@ public final class ATLLoadedApp {
 
 	/** classLoader: use this one instead of a PathClassLoader over classLoaderPath (which only gives the assets then) */
 	public static ATLLoadedApp loadFromPath(String mainApk, String nativePath, String classLoaderPath, boolean ghax, ClassLoader classLoaderOverride) throws IOException {
-		if (ghax && ATLToggles.ATL_GHAX) {
-			// Always load ghax.jar as the first element to override application library classes
-			classLoaderPath = ATLPaths.ghax_jar.getPath() + File.pathSeparator + classLoaderPath;
-		}
-		ClassLoader classLoader = classLoaderOverride != null ? classLoaderOverride : new PathClassLoader(
-		    classLoaderPath, nativePath, ATLLoadedApp.class.getClassLoader());
+		classLoaderPath = appClassPath(classLoaderPath, ghax);
+		ClassLoader classLoader = classLoaderOverride != null ? classLoaderOverride : newAppClassLoader(classLoaderPath, nativePath);
 		String assetPath = classLoaderPath + ":" + System.getProperty("java.class.path");
 		AssetManager assetManager = new AssetManager(assetPath);
 		PackageParser packageParser = new PackageParser(mainApk);
@@ -163,6 +162,54 @@ public final class ATLLoadedApp {
 		ATLLoadedApp app = new ATLLoadedApp(resources, classLoader, pkg);
 		app.asset_path = assetPath;
 		return app;
+	}
+
+	private static String appClassPath(String classLoaderPath, boolean ghax) {
+		if (ghax && ATLToggles.ATL_GHAX) {
+			// Always load ghax.jar as the first element to override application library classes
+			return ATLPaths.ghax_jar.getPath() + File.pathSeparator + classLoaderPath;
+		}
+		return classLoaderPath;
+	}
+
+	/* creating it opens the dex files, and ART compiles each that has no up-to-date oat file
+	 * (dex2oat, OatFileAssistant::GetBestOatFile) */
+	private static PathClassLoader newAppClassLoader(String classPath, String nativePath) {
+		return new PathClassLoader(classPath, nativePath, ATLLoadedApp.class.getClassLoader());
+	}
+
+	/**
+	 * android-translation-layer --compile-only: creates the primary app's class loader as
+	 * getPrimaryApplication() does, so ART compiles its dex files into the files the app's start
+	 * uses, and nothing else (no manifest, no app code; android.util.Log is not loaded either).
+	 * Returns whether every dex file of the class path is now backed by an oat file: false when
+	 * another process compiled one at the same time (it ran without compiled code then) or when
+	 * dex2oat failed or was stopped.
+	 */
+	public static boolean compilePrimaryApplication() throws ReflectiveOperationException {
+		String classLoaderPath = System.getProperty("atl.app.class.path");
+		if (classLoaderPath == null)
+			return false;
+		PathClassLoader loader = newAppClassLoader(appClassPath(classLoaderPath, true), System.getProperty("atl.app.library.path"));
+		Field pathListField = BaseDexClassLoader.class.getDeclaredField("pathList");
+		pathListField.setAccessible(true);
+		Object pathList = pathListField.get(loader);
+		Field elementsField = pathList.getClass().getDeclaredField("dexElements");
+		elementsField.setAccessible(true);
+		boolean compiled = true;
+		for (Object element : (Object[])elementsField.get(pathList)) {
+			Field dexFileField = element.getClass().getDeclaredField("dexFile");
+			dexFileField.setAccessible(true);
+			DexFile dexFile = (DexFile)dexFileField.get(element);
+			if (dexFile == null) // resources only, a split without code
+				continue;
+			Method backed = DexFile.class.getDeclaredMethod("isBackedByOatFile");
+			backed.setAccessible(true);
+			boolean oat = (Boolean)backed.invoke(dexFile);
+			System.out.println("compile-only: " + dexFile.getName() + (oat ? ": compiled" : ": no compiled code"));
+			compiled &= oat;
+		}
+		return compiled;
 	}
 
 	public Resources createDefaultResources() {
