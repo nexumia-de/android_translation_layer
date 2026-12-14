@@ -135,7 +135,7 @@ public class Drawable {
 		if (canvas instanceof GskCanvas) {
 			if (mBounds.left != 0 || mBounds.top != 0)
 				canvas.translate(mBounds.left, mBounds.top);
-			native_draw(paintable, ((GskCanvas)canvas).snapshot, mBounds.width(), mBounds.height());
+			native_draw(paintable, ((GskCanvas)canvas).atlSnapshot(), mBounds.width(), mBounds.height());
 			if (mBounds.left != 0 || mBounds.top != 0)
 				canvas.translate(-mBounds.left, -mBounds.top);
 		}

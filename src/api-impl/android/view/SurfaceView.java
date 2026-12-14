@@ -239,7 +239,7 @@ public class SurfaceView extends View {
 		 */
 		@Override
 		public void unlockCanvasAndPost(Canvas canvas) {
-			native_postSnapshot(widget, ((GskCanvas)canvas).snapshot);
+			native_postSnapshot(widget, ((GskCanvas)canvas).atlSnapshot());
 			//		mSurface.unlockCanvasAndPost(canvas);
 			//		mSurfaceLock.unlock();
 		}

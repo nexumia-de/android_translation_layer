@@ -145,10 +145,10 @@ public class Layout {
 			float[] geometry = new float[4];
 			int gradient = shader != null ? shader.getGradient(geometry) : Shader.GRADIENT_NONE;
 			if (gradient != Shader.GRADIENT_NONE)
-				native_draw_gradient(layout, ((GskCanvas)canvas).snapshot, paint.paint, gradient, geometry,
+				native_draw_gradient(layout, ((GskCanvas)canvas).atlSnapshot(), paint.paint, gradient, geometry,
 				                     shader.getGradientColors(), shader.getGradientOffsets(), shader.isGradientRepeating());
 			else
-				native_draw(layout, ((GskCanvas)canvas).snapshot, paint.paint);
+				native_draw(layout, ((GskCanvas)canvas).atlSnapshot(), paint.paint);
 		} else
 			native_draw_custom_canvas(layout, canvas, paint);
 	}

@@ -14,6 +14,20 @@ public class GskCanvas extends RecordingCanvas {
 	public long snapshot;
 	private int[] push_history = null;
 	private Stack<Matrix> state_stack = new Stack<>();
+	/*
+	 * Translations not given to the snapshot (and to the level's matrix) yet, per save level.
+	 * Compose draws each node between translate(x, y) and translate(-x, -y), most of them
+	 * without drawing anything themselves, and each translation was two JNI calls and a
+	 * transform in GTK (Duolingo's home screen: a quarter of a Compose pass). They are given
+	 * to GTK, as one, when something is drawn, clipped or transformed otherwise. A level made
+	 * by save() starts with its parent's pending translation; restore() drops the level's own.
+	 */
+	private float[] pending_dx = new float[8];
+	private float[] pending_dy = new float[8];
+	/* the snapshot the pending translations are for: a translation made before the snapshot
+	 * was exchanged (the view's canvas drawn again, a bitmap's pixels converted) went to the old
+	 * one, as it did before translations were deferred, and stays only in the matrices */
+	private long pending_snapshot;
 
 	private static Paint default_paint = new Paint();
 
@@ -23,10 +37,47 @@ public class GskCanvas extends RecordingCanvas {
 		state_stack.push(new Matrix());
 	}
 
+	private void pendingForSnapshot() {
+		if (snapshot == pending_snapshot)
+			return;
+		for (int i = 0; i < state_stack.size(); i++) {
+			if (pending_dx[i] != 0 || pending_dy[i] != 0)
+				state_stack.get(i).preTranslate(pending_dx[i], pending_dy[i]);
+			pending_dx[i] = pending_dy[i] = 0;
+		}
+		pending_snapshot = snapshot;
+	}
+
+	/* gives the pending translation of the current level to the snapshot and the matrix */
+	private void applyTranslation() {
+		pendingForSnapshot();
+		int level = state_stack.size() - 1;
+		float dx = pending_dx[level], dy = pending_dy[level];
+		if (dx == 0 && dy == 0)
+			return;
+		pending_dx[level] = pending_dy[level] = 0;
+		native_translate(snapshot, dx, dy);
+		state_stack.peek().preTranslate(dx, dy);
+	}
+
+	/** The snapshot to draw into at the canvas' current transform, for native drawing code. */
+	public long atlSnapshot() {
+		applyTranslation();
+		return snapshot;
+	}
+
 	@Override
 	public int save() {
+		pendingForSnapshot();
 		native_save(snapshot);
+		int level = state_stack.size();
 		state_stack.push(new Matrix(state_stack.peek()));
+		if (level >= pending_dx.length) {
+			pending_dx = Arrays.copyOf(pending_dx, level * 2);
+			pending_dy = Arrays.copyOf(pending_dy, level * 2);
+		}
+		pending_dx[level] = pending_dx[level - 1];
+		pending_dy[level] = pending_dy[level - 1];
 		return getSaveCount() - 1;
 	}
 
@@ -39,6 +90,7 @@ public class GskCanvas extends RecordingCanvas {
 			native_pop(snapshot, push_history[save_count]);
 			push_history[save_count] = 0;
 		}
+		pending_dx[save_count - 1] = pending_dy[save_count - 1] = 0;
 		state_stack.pop();
 		native_restore(snapshot);
 	}
@@ -50,18 +102,22 @@ public class GskCanvas extends RecordingCanvas {
 
 	@Override
 	public void translate(float dx, float dy) {
-		native_translate(snapshot, dx, dy);
-		state_stack.peek().preTranslate(dx, dy);
+		pendingForSnapshot();
+		int level = state_stack.size() - 1;
+		pending_dx[level] += dx;
+		pending_dy[level] += dy;
 	}
 
 	@Override
 	public void rotate(float degrees) {
+		applyTranslation();
 		native_rotate(snapshot, degrees);
 		state_stack.peek().preRotate(degrees);
 	}
 
 	@Override
 	public void scale(float sx, float sy) {
+		applyTranslation();
 		native_scale(snapshot, sx, sy);
 		state_stack.peek().preScale(sx, sy);
 	}
@@ -69,6 +125,7 @@ public class GskCanvas extends RecordingCanvas {
 	@Override
 	public void concat(Matrix matrix) {
 		if (matrix != null) {
+			applyTranslation();
 			float[] v = new float[9];
 			matrix.getValues(v);
 			if (v[Matrix.MPERSP_0] != 0 || v[Matrix.MPERSP_1] != 0 || v[Matrix.MPERSP_2] != 1) {
@@ -98,11 +155,16 @@ public class GskCanvas extends RecordingCanvas {
 
 	@Override
 	public void getMatrix(Matrix matrix) {
+		pendingForSnapshot();
 		matrix.set(state_stack.peek());
+		int level = state_stack.size() - 1;
+		if (pending_dx[level] != 0 || pending_dy[level] != 0)
+			matrix.preTranslate(pending_dx[level], pending_dy[level]);
 	}
 
 	@Override
 	public boolean clipRect(float left, float top, float right, float bottom) {
+		applyTranslation();
 		native_clipRect(snapshot, left, top, right, bottom);
 		int save_count = getSaveCount();
 		if (push_history == null)
@@ -115,6 +177,7 @@ public class GskCanvas extends RecordingCanvas {
 
 	@Override
 	public boolean clipPath(Path path) {
+		applyTranslation();
 		native_clipPath(snapshot, path.getGskPath(), path.getFillType().fill_rule);
 		int save_count = getSaveCount();
 		if (push_history == null)
@@ -129,6 +192,7 @@ public class GskCanvas extends RecordingCanvas {
 
 	@Override
 	public void drawBitmap(Bitmap bitmap, Rect src, Rect dst, Paint paint) {
+		applyTranslation();
 		/* transfer modes, such as Glide's circleCrop drawing the picture SRC_IN over a circle */
 		int mode = paint != null ? paint.atlPorterDuffMode() : -1;
 		if (mode >= 0 && mode != PorterDuff.Mode.SRC_OVER.nativeInt) {
@@ -152,6 +216,7 @@ public class GskCanvas extends RecordingCanvas {
 
 	@Override
 	public void drawPath(Path path, Paint paint) {
+		applyTranslation();
 		if (path == null)
 			return;
 		/* no transfer modes yet; drawn plainly, ShapeableImageView's DST_OUT mask (white, to erase
@@ -180,6 +245,7 @@ public class GskCanvas extends RecordingCanvas {
 
 	@Override
 	public void drawRect(float left, float top, float right, float bottom, Paint paint) {
+		applyTranslation();
 		/* SRC_OVER is plain drawing: Compose reuses its paints and sets SRC_OVER back after another
 		 * blend mode, so skipping every paint with a transfer mode lost Claude's top bar background */
 		int mode = paint != null ? paint.atlPorterDuffMode() : -1;
@@ -213,6 +279,7 @@ public class GskCanvas extends RecordingCanvas {
 
 	@Override
 	public void drawText(String text, float x, float y, Paint paint) {
+		applyTranslation();
 		if (text == null) {
 			new Exception("drawText: text is null; stack trace:").printStackTrace();
 			return;
@@ -222,11 +289,13 @@ public class GskCanvas extends RecordingCanvas {
 
 	@Override
 	public void drawLine(float startX, float startY, float stopX, float stopY, Paint paint) {
+		applyTranslation();
 		native_drawLine(snapshot, startX, startY, stopX, stopY, paint != null ? paint.paint : default_paint.paint);
 	}
 
 	@Override
 	public void drawLines(float[] points, int offset, int count, Paint paint) {
+		applyTranslation();
 		if (offset + count < 0 /* overflow */ || offset + count > points.length)
 			throw new ArrayIndexOutOfBoundsException();
 		native_drawLines(snapshot, points, offset, count, paint != null ? paint.paint : default_paint.paint);
@@ -234,6 +303,7 @@ public class GskCanvas extends RecordingCanvas {
 
 	@Override
 	public void drawRoundRect(float left, float top, float right, float bottom, float rx, float ry, Paint paint) {
+		applyTranslation();
 		if (hasGradient(paint)) {
 			Path path = new Path();
 			path.addRoundRect(left, top, right, bottom, rx, ry, Path.Direction.CW);
@@ -255,6 +325,7 @@ public class GskCanvas extends RecordingCanvas {
 
 	@Override
 	public void drawRenderNode(RenderNode node) {
+		applyTranslation();
 		native_drawRenderNode(snapshot, node.getGskNode());
 	}
 

@@ -1246,7 +1246,7 @@ public class View implements Drawable.Callback {
 	@Export
 	public void onDraw(Canvas canvas) {
 		if (canvas instanceof GskCanvas)
-			native_drawContent(widget, ((GskCanvas)canvas).snapshot);
+			native_drawContent(widget, ((GskCanvas)canvas).atlSnapshot());
 	}
 
 	@Export
@@ -1256,10 +1256,10 @@ public class View implements Drawable.Callback {
 		if (this instanceof ViewGroup && ((ViewGroup)this).getClipChildren()) {
 			int count = canvas.save();
 			canvas.clipRect(0, 0, getWidth(), getHeight());
-			native_drawChildren(widget, ((GskCanvas)canvas).snapshot);
+			native_drawChildren(widget, ((GskCanvas)canvas).atlSnapshot());
 			canvas.restoreToCount(count);
 		} else
-			native_drawChildren(widget, ((GskCanvas)canvas).snapshot);
+			native_drawChildren(widget, ((GskCanvas)canvas).atlSnapshot());
 	}
 
 	@Export
@@ -1272,7 +1272,7 @@ public class View implements Drawable.Callback {
 		try {
 			clipped = clipCanvasToOutline(canvas);
 			if (canvas instanceof GskCanvas)
-				native_drawBackground(widget, ((GskCanvas)canvas).snapshot);
+				native_drawBackground(widget, ((GskCanvas)canvas).atlSnapshot());
 			onDraw(canvas);
 			// HACK: catch non critical exceptions happening in some composeUI apps
 			try {

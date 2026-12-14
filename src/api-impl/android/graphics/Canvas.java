@@ -59,7 +59,7 @@ public class Canvas {
 		}
 		synchronized (bitmap) {
 			gsk_canvas.snapshot = bitmap.getSnapshot();
-			return View.nativeDrawToSnapshot(view.widget, gsk_canvas.snapshot, view.getWidth(), view.getHeight());
+			return View.nativeDrawToSnapshot(view.widget, gsk_canvas.atlSnapshot(), view.getWidth(), view.getHeight());
 		}
 	}
 

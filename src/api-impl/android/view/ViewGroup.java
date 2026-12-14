@@ -779,7 +779,7 @@ public class ViewGroup extends View implements ViewParent, ViewManager {
 
 	public boolean drawChild(Canvas canvas, View child, long drawingTime) {
 		if (canvas instanceof GskCanvas)
-			native_drawChild(widget, child.widget, ((GskCanvas)canvas).snapshot);
+			native_drawChild(widget, child.widget, ((GskCanvas)canvas).atlSnapshot());
 		return false;
 	}
 
