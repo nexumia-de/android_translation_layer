@@ -100,7 +100,7 @@ public class Paint {
 	public Typeface setTypeface(Typeface typeface) {
 		this.typeface = typeface;
 		Typeface font = typeface != null ? typeface : Typeface.DEFAULT;
-		System.out.println("FONTDBG paint " + font.family + " " + font.weight);
+		System.out.println("FONTDBG paint@" + System.identityHashCode(font) + " " + font.family + " " + font.weight + " " + new Throwable().getStackTrace()[1]);
 		native_set_typeface(paint, font.family, font.weight, font.italic);
 		return typeface;
 	}

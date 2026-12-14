@@ -63,7 +63,7 @@ public class Typeface {
 	}
 
 	private Typeface(String family, int style, int weight, boolean italic, int baseWeight, boolean baseItalic) {
-		System.out.println("FONTDBG new " + family + " style=" + style + " w=" + weight + " i=" + italic);
+		StackTraceElement[] st = new Throwable().getStackTrace(); System.out.println("FONTDBG new@" + System.identityHashCode(this) + " " + family + " style=" + style + " w=" + weight + " by " + (st.length > 3 ? st[2] + " < " + st[3] + (st.length > 4 ? " < " + st[4] : "") : ""));
 		this.family = family;
 		this.style = style;
 		this.weight = weight;
