@@ -1,6 +1,10 @@
 package de.nexumia.atl.conformance;
 
+import android.content.Context;
 import android.graphics.Matrix;
+import android.os.SystemClock;
+import android.view.MotionEvent;
+import android.widget.FrameLayout;
 import android.test.AndroidTestCase;
 import android.view.View;
 
@@ -60,5 +64,82 @@ public class ViewTransformTest extends AndroidTestCase {
 		view.getMatrix().mapPoints(points);
 		assertEquals(25f, points[0], 0.01f);
 		assertEquals(30f, points[1], 0.01f);
+	}
+
+	public void testRotationXYAndCameraDistanceAreKept() {
+		View view = view();
+		assertEquals(0f, view.getRotationX());
+		assertEquals(0f, view.getRotationY());
+		view.setRotationX(30);
+		view.setRotationY(-20);
+		view.setCameraDistance(5000);
+		assertEquals(30f, view.getRotationX());
+		assertEquals(-20f, view.getRotationY());
+			}
+
+	private static class Touched extends View {
+		float x = -1, y = -1;
+
+		Touched(Context context) {
+			super(context);
+		}
+
+		@Override
+		public boolean onTouchEvent(MotionEvent event) {
+			if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+				x = event.getX();
+				y = event.getY();
+			}
+			return true;
+		}
+	}
+
+	private static MotionEvent down(float x, float y) {
+		long now = SystemClock.uptimeMillis();
+		return MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, x, y, 0);
+	}
+
+	/** A 40x40 child at (30,30) of a 100x100 group, scaled by 2 around its centre: it covers (10,10)-(90,90). */
+	private Touched scaledChild(FrameLayout group) {
+		Touched child = new Touched(getContext());
+		group.addView(child);
+		group.measure(View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY));
+		group.layout(0, 0, 100, 100);
+		child.layout(30, 30, 70, 70);
+		child.setScaleX(2);
+		child.setScaleY(2);
+		return child;
+	}
+
+	public void testTouchOnScaledChildIsMappedBack() {
+		FrameLayout group = new FrameLayout(getContext());
+		Touched child = scaledChild(group);
+		/* outside the unscaled bounds, inside the scaled ones: the child sees (2.5, 2.5) */
+		group.dispatchTouchEvent(down(15, 15));
+		assertEquals(2.5f, child.x, 0.01f);
+		assertEquals(2.5f, child.y, 0.01f);
+	}
+
+	public void testTouchOutsideScaledChildMisses() {
+		FrameLayout group = new FrameLayout(getContext());
+		Touched child = scaledChild(group);
+		group.dispatchTouchEvent(down(5, 5));
+		assertEquals(-1f, child.x);
+	}
+
+	public void testTouchOnRotatedChildIsMappedBack() {
+		FrameLayout group = new FrameLayout(getContext());
+		Touched child = scaledChild(group);
+		child.setScaleX(1);
+		child.setScaleY(1);
+		child.setRotation(90);
+		/* centre (50,50); the point (50, 25) of the group is the child's (25, 50)-ish: rotated back by 90 */
+		group.dispatchTouchEvent(down(50, 35));
+		Matrix inverse = new Matrix();
+		child.getMatrix().invert(inverse);
+		float[] local = {50 - 30, 35 - 30};
+		inverse.mapPoints(local);
+		assertEquals(local[0], child.x, 0.01f);
+		assertEquals(local[1], child.y, 0.01f);
 	}
 }

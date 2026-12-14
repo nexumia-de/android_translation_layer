@@ -825,13 +825,25 @@ JNIEXPORT void JNICALL Java_android_view_View_native_1layout(JNIEnv *env, jobjec
 		float rotation = _GET_FLOAT_FIELD(wrapper->jobj, "atlRotation");
 		float scale_x = _GET_FLOAT_FIELD(wrapper->jobj, "atlScaleX");
 		float scale_y = _GET_FLOAT_FIELD(wrapper->jobj, "atlScaleY");
-		if (rotation != 0 || scale_x != 1 || scale_y != 1) {
+		float rotation_x = _GET_FLOAT_FIELD(wrapper->jobj, "atlRotationX");
+		float rotation_y = _GET_FLOAT_FIELD(wrapper->jobj, "atlRotationY");
+		if (rotation != 0 || rotation_x != 0 || rotation_y != 0 || scale_x != 1 || scale_y != 1) {
 			/* View.getMatrix(): translation, then rotation and scale around the pivot (the
 			 * centre unless the app set one); GTK draws the widget and maps input through it */
 			gboolean pivot_set = _GET_BOOL_FIELD(wrapper->jobj, "atlPivotSet");
 			float pivot_x = pivot_set ? _GET_FLOAT_FIELD(wrapper->jobj, "atlPivotX") : width / 2.f;
 			float pivot_y = pivot_set ? _GET_FLOAT_FIELD(wrapper->jobj, "atlPivotY") : height / 2.f;
 			GskTransform *transform = gsk_transform_translate(NULL, &GRAPHENE_POINT_INIT(l + translation_x + pivot_x, t + translation_y + pivot_y));
+			if (rotation_x != 0 || rotation_y != 0) {
+				/* seen by a camera in front of the view (View.setCameraDistance()) */
+				float camera = _GET_FLOAT_FIELD(wrapper->jobj, "atlCameraDistance");
+				if (camera > 0)
+					transform = gsk_transform_perspective(transform, camera);
+				if (rotation_x != 0)
+					transform = gsk_transform_rotate_3d(transform, -rotation_x, graphene_vec3_x_axis());
+				if (rotation_y != 0)
+					transform = gsk_transform_rotate_3d(transform, rotation_y, graphene_vec3_y_axis());
+			}
 			transform = gsk_transform_rotate(transform, rotation);
 			transform = gsk_transform_scale(transform, scale_x, scale_y);
 			transform = gsk_transform_translate(transform, &GRAPHENE_POINT_INIT(-pivot_x, -pivot_y));
