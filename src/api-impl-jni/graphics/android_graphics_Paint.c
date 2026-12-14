@@ -1,6 +1,7 @@
 #include <glib.h>
 #include <gsk/gsk.h>
 #include <gtk/gtk.h>
+#include <pango/pangocairo.h>
 
 #include "../defines.h"
 #include "../util.h"
@@ -140,6 +141,20 @@ JNIEXPORT void JNICALL Java_android_graphics_Paint_native_1set_1typeface(JNIEnv 
 	}
 	pango_font_description_set_weight(paint->font, weight);
 	pango_font_description_set_style(paint->font, italic ? PANGO_STYLE_ITALIC : PANGO_STYLE_NORMAL);
+	if (weight != 400) {
+		PangoFontMap *fm = pango_cairo_font_map_get_default();
+		PangoContext *ctx = pango_font_map_create_context(fm);
+		PangoFontDescription *d = pango_font_description_copy(paint->font);
+		pango_font_description_set_size(d, 12 * PANGO_SCALE);
+		PangoFont *f = pango_font_map_load_font(fm, ctx, d);
+		char *a = pango_font_description_to_string(paint->font);
+		char *b = f ? pango_font_description_to_string(pango_font_describe(f)) : NULL;
+		g_printerr("FONTDBG pango %s -> %s\n", a, b ? b : "(none)");
+		g_free(a); g_free(b);
+		if (f) g_object_unref(f);
+		pango_font_description_free(d);
+		g_object_unref(ctx);
+	}
 }
 
 JNIEXPORT void JNICALL Java_android_graphics_Paint_native_1set_1text_1size(JNIEnv *env, jclass clazz, jlong paint_ptr, jfloat size)

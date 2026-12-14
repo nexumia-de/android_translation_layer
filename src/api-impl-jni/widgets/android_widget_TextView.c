@@ -64,6 +64,7 @@ JNIEXPORT void JNICALL Java_android_widget_TextView_native_1setFontFamily(JNIEnv
 	if (italic)
 		g_string_append(css, " font-style: italic;");
 	g_string_append(css, " }");
+	g_printerr("FONTDBG css %s\n", css->str);
 	gtk_css_provider_load_from_string(css_provider, css->str);
 	g_string_free(css, TRUE);
 
