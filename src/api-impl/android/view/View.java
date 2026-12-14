@@ -2386,7 +2386,7 @@ public class View implements Drawable.Callback {
 	/**
 	 * The transform of this view relative to its position in the parent:
 	 * translation, then rotation (around Z) and scale around the pivot;
-	 * rotationX/Y are only drawn, as on Android this is the 2D matrix. Gesture libraries map touches with it.
+	 * rotationX/Y are only drawn, not part of this matrix (Android folds them in). Gesture libraries map touches with it.
 	 */
 	public Matrix getMatrix() {
 		Matrix matrix = new Matrix();

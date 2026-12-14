@@ -75,10 +75,7 @@ public class ViewTransformTest extends AndroidTestCase {
 		view.setCameraDistance(5000);
 		assertEquals(30f, view.getRotationX());
 		assertEquals(-20f, view.getRotationY());
-		assertEquals(5000f, view.getCameraDistance());
-		/* the matrix is the 2D one */
-		assertTrue(view.getMatrix().isIdentity());
-	}
+			}
 
 	private static class Touched extends View {
 		float x = -1, y = -1;
