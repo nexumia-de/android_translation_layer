@@ -203,6 +203,7 @@ ATLPlayer *atl_player_new(const char *path)
 	ATLPlayer *player = g_new0(ATLPlayer, 1);
 
 	player->path = g_strdup(path);
+	atl_mixer_prepare(); // a player is made to play soon; opening the output takes 70 to 100 ms
 	player->uri = g_filename_to_uri(path, NULL, NULL);
 	player->volume = 1.0;
 	return player;

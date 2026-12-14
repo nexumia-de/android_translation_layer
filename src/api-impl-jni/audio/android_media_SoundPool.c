@@ -22,6 +22,8 @@ JNIEXPORT jlong JNICALL Java_android_media_SoundPool_nativeDecode(JNIEnv *env, j
 {
 	ATLSound *sound = atl_sound_decode_fd(fd, offset, length, max_bytes, ATL_SOUND_NO_LIMIT);
 	close(fd);
+	if (sound)
+		atl_mixer_prepare(); // a loaded sound is played soon
 	return _INTPTR(sound);
 }
 

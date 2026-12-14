@@ -9,15 +9,18 @@
 /*
  * One mixer per process for decoded sounds (SoundPool, short MediaPlayer
  * clips), like Android's AudioFlinger mixes its tracks: one thread and one
- * ALSA stream (the path AudioTrack uses) while anything plays, closed a few
- * seconds after the last sound ended. No GStreamer, no GL, no thread per
+ * ALSA stream (the path AudioTrack uses) while anything plays, closed 30 s
+ * after the last sound ended. No GStreamer, no GL, no thread per
  * sound. All functions are thread-safe.
  */
 typedef struct _ATLMixerStream ATLMixerStream;
 /* called on the default main context after the stream played to its end (not after stop) */
 typedef void (*ATLMixerEndedFunc)(ATLMixerStream *stream, gpointer user_data);
 
-/* loop: 0 plays once, n plays n + 1 times, -1 forever; rate: 0.5 to 2.0.
+/* opens the output now, so that the first sound starts without the delay of opening it */
+void atl_mixer_prepare(void);
+
+/* loop: 0 plays once, n plays n + 1 times, -1 forever; rate: 0.125 to 8.
  * The caller owns the returned reference. */
 ATLMixerStream *atl_mixer_stream_new(ATLSound *sound, float left, float right, int loop, float rate, gboolean paused);
 void atl_mixer_stream_unref(ATLMixerStream *stream);

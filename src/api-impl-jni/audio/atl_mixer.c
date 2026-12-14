@@ -7,7 +7,9 @@
 #define OUT_RATE 48000
 #define PERIOD_US 10000
 #define BUFFER_US 40000 // play() to sound: at most this plus the sound server's latency
-#define IDLE_CLOSE_US (3 * G_USEC_PER_SEC)
+/* opening the stream costs 70 to 100 ms with PulseAudio's ALSA plugin, so it
+ * stays open (drained, nothing written) for a while after the last sound */
+#define IDLE_CLOSE_US (30 * G_USEC_PER_SEC)
 #define MAX_PERIOD_FRAMES 4096
 
 struct _ATLMixerStream {
@@ -250,6 +252,15 @@ static void wake_locked(void)
 	} else {
 		g_cond_signal(&mixer.cond);
 	}
+}
+
+void atl_mixer_prepare(void)
+{
+	g_mutex_lock(&mixer.lock);
+	if (!mixer.out_rate)
+		mixer.out_rate = OUT_RATE;
+	wake_locked();
+	g_mutex_unlock(&mixer.lock);
 }
 
 ATLMixerStream *atl_mixer_stream_new(ATLSound *sound, float left, float right, int loop, float rate, gboolean paused)
