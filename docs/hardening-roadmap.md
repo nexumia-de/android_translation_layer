@@ -236,7 +236,9 @@ Results (2026-10-29, details in [dev-environment.md](dev-environment.md#app-flat
   for now. An engine update regenerates the apps (no compiling):
   `flatpak/update-apps.sh`, run by a user path unit when the base app
   changes (2026-11-12; until then nothing did, and DB Navigator kept an
-  engine without a fix for days).
+  engine without a fix for days). Their code is then compiled in the
+  background by `flatpak/compile-apps.sh` (2026-12-14, #287), not at the
+  next start.
 
 ## Phase T - Escape test APK (S, then alongside every phase)
 
