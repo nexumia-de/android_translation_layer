@@ -409,13 +409,13 @@ public class TextView extends View {
 			updateTextColor();
 	}
 	public void setTypeface(Typeface tf, int style) {
-		System.out.println("FONTDBG tv2 " + (tf == null ? "null" : tf.getFamily() + " w=" + tf.getWeight() + " st=" + tf.getStyle()) + " style=" + style + " " + getClass().getName());
+		System.out.println("FONTDBG tv2 " + (tf == null ? "null" : tf.getFamily() + " w=" + tf.getWeight() + " st=" + tf.getStyle()) + " style=" + style + " " + getClass().getName() + (tf != null && tf.getWeight() == 700 ? " ST " + java.util.Arrays.asList(new Throwable().getStackTrace()).subList(1, 6) : ""));
 		setTypeface(style > 0 ? Typeface.create(tf, style) : tf);
 	}
 
 	/* family, weight and slant go to the widget's CSS; fontconfig picks the font file */
 	public void setTypeface(Typeface tf) {
-		System.out.println("FONTDBG tv1 " + (tf == null ? "null" : tf.getFamily() + " w=" + tf.getWeight()) + " " + getClass().getName() + " " + new Throwable().getStackTrace()[1]);
+		System.out.println("FONTDBG tv1 " + (tf == null ? "null" : tf.getFamily() + " w=" + tf.getWeight()) + " " + getClass().getName() + " ST " + java.util.Arrays.asList(new Throwable().getStackTrace()).subList(1, 6));
 		typeface = tf;
 		paint.setTypeface(tf);
 		native_setFontFamily(widget, tf != null ? tf.getFamily() : null, tf != null ? tf.getWeight() : 400, tf != null && tf.isItalicFont());
