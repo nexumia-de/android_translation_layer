@@ -1,5 +1,9 @@
 # Directory Update Log
 
+## 2026-12-14 (2)
+* **Views: `rotationX/Y`, camera distance, touches through a transformed child** (Bumble, open items of 2026-12-11): `View.setRotationX/Y()` and `setCameraDistance()` kept nothing; they are now part of the transform the widget is allocated with (perspective at the camera distance, 576 dp by default, then the 3D rotations, then Z rotation and scale around the pivot). `ViewGroup` mapped touches on a rotated or scaled child as if it were not: hit-testing and the child's coordinates now go through the inverse of `getMatrix()` (a copy of the event for the child, as on Android), and `MotionEvent.transform(Matrix)` (an empty stub) maps the pointers. `getMatrix()` stays 2D, so touches on a view with only rotationX/Y are mapped as flat (Android folds the 3D part in). The sign of rotationX/Y is chosen from the maths, not compared with Android. Conformance tests in `ViewTransformTest` (the touch ones run on Android too). Not checked visually.
+* **Not done**: switches without thumb and typed text higher than the hint in Bumble could not be reproduced without Bumble's logged-in screens (empty data only in this session); plain GTK shows the same size and position for hint and typed text with a font size attribute, so the cause is elsewhere (see the report of this session).
+
 ## 2026-12-14
 * **Upstream sync** (8 commits; pull request #310 conflicted): upstream's AOSP-like event propagation for `PopupWindow`, `Button` and `SeekBar`, `ViewGroup.LayoutParams` without `weight`/`gravity` (children always fill), invisible widgets insensitive again, `ContentProvider.PipeDataWriter`, no immediate fragment start. How each overlap with the fork's fixes (#295, #304, #307, #308) was settled is in [fork workflow](fork-workflow.md#updating-from-upstream).
 
