@@ -73,6 +73,11 @@ JNIEXPORT jlong JNICALL Java_android_graphics_Bitmap_native_1create_1texture(JNI
 			gint64 now = g_get_monotonic_time();
 			tot[dbg_gpu] += now - dbg_t0; cnt[dbg_gpu]++; px[dbg_gpu] += (long long)width * height;
 			if (!last) last = now;
+			{
+				static int seen;
+				if (dbg_gpu && seen++ < 40)
+					fprintf(stderr, "DBGBMP one gpu %dx%d %lld us\n", width, height, (long long)(now - dbg_t0));
+			}
 			if (now - last > 5000000) {
 				for (int i = 0; i < 2; i++)
 					if (cnt[i])
