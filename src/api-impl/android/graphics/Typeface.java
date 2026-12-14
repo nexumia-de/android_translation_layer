@@ -46,17 +46,34 @@ public class Typeface {
 
 	final String family; // fontconfig family, null for the default font
 	private final int style;
+	/* What fontconfig is asked for. Font files of one family ("Foo" regular, medium, bold) share
+	 * the family name, so a typeface made from a file has to ask for that file's weight and slant. */
+	final int weight;
+	final boolean italic;
+	/* weight and slant of the font the typeface started from; bold adds 300 to it, as on Android */
+	private final int baseWeight;
+	private final boolean baseItalic;
 
 	public Typeface() {
 		this(null, NORMAL);
 	}
 
 	private Typeface(String family, int style) {
-		this.family = family;
-		this.style = style;
+		this(family, style, (style & BOLD) != 0 ? 700 : 400, (style & ITALIC) != 0, 400, false);
 	}
 
-	private static native String nativeAddFontFile(String path, boolean onMainThread);
+	private Typeface(String family, int style, int weight, boolean italic, int baseWeight, boolean baseItalic) {
+		StackTraceElement[] st = new Throwable().getStackTrace(); System.out.println("FONTDBG new@" + System.identityHashCode(this) + " " + family + " style=" + style + " w=" + weight + " by " + (st.length > 3 ? st[2] + " < " + st[3] + (st.length > 4 ? " < " + st[4] : "") : ""));
+		this.family = family;
+		this.style = style;
+		this.weight = weight;
+		this.italic = italic;
+		this.baseWeight = baseWeight;
+		this.baseItalic = baseItalic;
+	}
+
+	/* fills weightAndItalic with the file's OpenType weight and 1 for an italic or oblique font */
+	private static native String nativeAddFontFile(String path, boolean onMainThread, int[] weightAndItalic);
 
 	/* fontconfig needs a file, and the bytes of an app's font are often not one */
 	static Typeface fromStream(InputStream stream) throws IOException {
@@ -89,8 +106,14 @@ public class Typeface {
 	}
 
 	private static Typeface fromFile(String path) {
-		String family = nativeAddFontFile(path, Looper.myLooper() == Looper.getMainLooper());
-		return family != null ? new Typeface(family, NORMAL) : DEFAULT;
+		int[] weightAndItalic = {400, 0};
+		String family = nativeAddFontFile(path, Looper.myLooper() == Looper.getMainLooper(), weightAndItalic);
+		if (family == null)
+			return DEFAULT;
+		int weight = weightAndItalic[0];
+		boolean italic = weightAndItalic[1] != 0;
+		System.out.println("FONTDBG fromFile " + path + " " + family + " w=" + weight + " i=" + italic);
+		return new Typeface(family, (weight >= 600 ? BOLD : NORMAL) | (italic ? ITALIC : NORMAL), weight, italic, weight, italic);
 	}
 
 	public static Typeface createFromAsset(AssetManager mgr, String path) {
@@ -110,16 +133,25 @@ public class Typeface {
 	public static Typeface create(Typeface typeface, int style) {
 		if (typeface == null)
 			typeface = DEFAULT;
-		return typeface.style == style ? typeface : new Typeface(typeface.family, style);
+		if (typeface.style == style)
+			return typeface;
+		int weight = (style & BOLD) != 0 ? Math.min(typeface.baseWeight + 300, 1000) : typeface.baseWeight;
+		return new Typeface(typeface.family, style, weight, typeface.baseItalic || (style & ITALIC) != 0, typeface.baseWeight, typeface.baseItalic);
 	}
 
-	/* only the bold flag of the weight is kept, like Android's isBold() (weight >= 600) */
+	/* fontconfig picks the family's font closest to the weight */
 	public static Typeface create(Typeface family, int weight, boolean italic) {
-		return create(family, (weight >= 600 ? BOLD : NORMAL) | (italic ? ITALIC : NORMAL));
+		if (family == null)
+			family = DEFAULT;
+		weight = Math.max(1, Math.min(weight, 1000));
+		italic |= family.baseItalic;
+		if (family.weight == weight && family.italic == italic)
+			return family;
+		return new Typeface(family.family, (weight >= 600 ? BOLD : NORMAL) | (italic ? ITALIC : NORMAL), weight, italic, family.baseWeight, family.baseItalic);
 	}
 
 	public int getWeight() {
-		return isBold() ? 700 : 400;
+		return weight;
 	}
 
 	/* fontconfig reads the file later, but AndroidX deletes its temporary font file right after this */
@@ -152,6 +184,11 @@ public class Typeface {
 		return (style & ITALIC) != 0;
 	}
 
+	/** @hide whether an italic font is drawn: the style, or a font file that is italic itself */
+	public boolean isItalicFont() {
+		return italic;
+	}
+
 	public static Typeface defaultFromStyle(int style) {
 		return create((String)null, style);
 	}
@@ -174,12 +211,7 @@ public class Typeface {
 		Typeface typeface = createFromFamiliesWithDefault(families);
 		if (weight == -1 && italic == -1)
 			return typeface;
-		int style = typeface.style;
-		if (weight != -1)
-			style = (style & ~BOLD) | (weight >= 600 ? BOLD : NORMAL);
-		if (italic != -1)
-			style = (style & ~ITALIC) | (italic == 1 ? ITALIC : NORMAL);
-		return create(typeface, style);
+		return create(typeface, weight != -1 ? weight : typeface.weight, italic != -1 ? italic == 1 : typeface.italic);
 	}
 
 	/* API 29: the family's font closest to the style; fallbacks are left to fontconfig */
@@ -270,7 +302,7 @@ public class Typeface {
 		public Typeface build() {
 			if (typeface == null || (weight < 0 && italic < 0))
 				return typeface;
-			return create(typeface, weight < 0 ? 400 : weight, italic == 1);
+			return create(typeface, weight < 0 ? typeface.weight : weight, italic < 0 ? typeface.italic : italic == 1);
 		}
 	}
 }

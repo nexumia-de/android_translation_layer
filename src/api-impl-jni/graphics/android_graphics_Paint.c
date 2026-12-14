@@ -1,6 +1,7 @@
 #include <glib.h>
 #include <gsk/gsk.h>
 #include <gtk/gtk.h>
+#include <pango/pangocairo.h>
 
 #include "../defines.h"
 #include "../util.h"
@@ -128,7 +129,7 @@ JNIEXPORT jint JNICALL Java_android_graphics_Paint_native_1get_1stroke_1join(JNI
 	return gsk_stroke_get_line_join(paint->gsk_stroke);
 }
 
-JNIEXPORT void JNICALL Java_android_graphics_Paint_native_1set_1typeface(JNIEnv *env, jclass clazz, jlong paint_ptr, jstring family_jstr, jboolean bold, jboolean italic)
+JNIEXPORT void JNICALL Java_android_graphics_Paint_native_1set_1typeface(JNIEnv *env, jclass clazz, jlong paint_ptr, jstring family_jstr, jint weight, jboolean italic)
 {
 	struct AndroidPaint *paint = (struct AndroidPaint *)_PTR(paint_ptr);
 	if (family_jstr) {
@@ -138,8 +139,22 @@ JNIEXPORT void JNICALL Java_android_graphics_Paint_native_1set_1typeface(JNIEnv 
 	} else {
 		pango_font_description_unset_fields(paint->font, PANGO_FONT_MASK_FAMILY);
 	}
-	pango_font_description_set_weight(paint->font, bold ? PANGO_WEIGHT_BOLD : PANGO_WEIGHT_NORMAL);
+	pango_font_description_set_weight(paint->font, weight);
 	pango_font_description_set_style(paint->font, italic ? PANGO_STYLE_ITALIC : PANGO_STYLE_NORMAL);
+	if (weight != 400) {
+		PangoFontMap *fm = pango_cairo_font_map_get_default();
+		PangoContext *ctx = pango_font_map_create_context(fm);
+		PangoFontDescription *d = pango_font_description_copy(paint->font);
+		pango_font_description_set_size(d, 12 * PANGO_SCALE);
+		PangoFont *f = pango_font_map_load_font(fm, ctx, d);
+		char *a = pango_font_description_to_string(paint->font);
+		char *b = f ? pango_font_description_to_string(pango_font_describe(f)) : NULL;
+		g_printerr("FONTDBG pango %s -> %s\n", a, b ? b : "(none)");
+		g_free(a); g_free(b);
+		if (f) g_object_unref(f);
+		pango_font_description_free(d);
+		g_object_unref(ctx);
+	}
 }
 
 JNIEXPORT void JNICALL Java_android_graphics_Paint_native_1set_1text_1size(JNIEnv *env, jclass clazz, jlong paint_ptr, jfloat size)

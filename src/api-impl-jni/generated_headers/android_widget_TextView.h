@@ -300,10 +300,10 @@ JNIEXPORT void JNICALL Java_android_widget_TextView_native_1setTextColor
 /*
  * Class:     android_widget_TextView
  * Method:    native_setFontFamily
- * Signature: (JLjava/lang/String;)V
+ * Signature: (JLjava/lang/String;IZ)V
  */
 JNIEXPORT void JNICALL Java_android_widget_TextView_native_1setFontFamily
-  (JNIEnv *, jobject, jlong, jstring);
+  (JNIEnv *, jobject, jlong, jstring, jint, jboolean);
 
 /*
  * Class:     android_widget_TextView

@@ -100,7 +100,8 @@ public class Paint {
 	public Typeface setTypeface(Typeface typeface) {
 		this.typeface = typeface;
 		Typeface font = typeface != null ? typeface : Typeface.DEFAULT;
-		native_set_typeface(paint, font.family, font.isBold(), font.isItalic());
+		System.out.println("FONTDBG paint@" + System.identityHashCode(font) + " " + font.family + " " + font.weight + " " + new Throwable().getStackTrace()[1]);
+		native_set_typeface(paint, font.family, font.weight, font.italic);
 		return typeface;
 	}
 	public void getTextBounds(String text, int start, int end, Rect bounds) {
@@ -504,7 +505,7 @@ public class Paint {
 
 	private static native long native_create();
 	private static native long native_clone(long paint);
-	private static native void native_set_typeface(long paint, String family, boolean bold, boolean italic);
+	private static native void native_set_typeface(long paint, String family, int weight, boolean italic);
 	private static native void native_recycle(long paint);
 	private static native void native_set_color(long paint, int color);
 	private static native int native_get_color(long paint);

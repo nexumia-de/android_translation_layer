@@ -28,6 +28,7 @@ conformance_srcs = files(
 	'src/de/nexumia/atl/conformance/TextViewTest.java',
 	'src/de/nexumia/atl/conformance/TextWatcherTest.java',
 	'src/de/nexumia/atl/conformance/TextureViewTest.java',
+	'src/de/nexumia/atl/conformance/TypefaceTest.java',
 	'src/de/nexumia/atl/conformance/TransitionTest.java',
 	'src/de/nexumia/atl/conformance/UriTest.java',
 	'src/de/nexumia/atl/conformance/UtilTest.java',
