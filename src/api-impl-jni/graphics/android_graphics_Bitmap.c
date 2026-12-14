@@ -66,7 +66,14 @@ JNIEXPORT jlong JNICALL Java_android_graphics_Bitmap_native_1create_1texture(JNI
 	GskRenderNode *node = snapshot ? gtk_snapshot_free_to_node(snapshot) : NULL;
 	GdkTexture *texture = NULL;
 	gint64 dbg_t0 = g_get_monotonic_time(); int dbg_gpu = 0;
+	char dbg_desc[200] = "";
 	if (node) {
+		g_strlcat(dbg_desc, g_type_name_from_instance((GTypeInstance *)node), sizeof dbg_desc);
+		if (gsk_render_node_get_node_type(node) == GSK_CONTAINER_NODE)
+			for (guint i = 0; i < gsk_container_node_get_n_children(node) && i < 5; i++) {
+				g_strlcat(dbg_desc, ",", sizeof dbg_desc);
+				g_strlcat(dbg_desc, g_type_name_from_instance((GTypeInstance *)gsk_container_node_get_child(node, i)), sizeof dbg_desc);
+			}
 		graphene_rect_t bounds = GRAPHENE_RECT_INIT(0, 0, width, height);
 		GskRenderer *renderer = NULL;
 		/*
@@ -96,8 +103,8 @@ JNIEXPORT jlong JNICALL Java_android_graphics_Bitmap_native_1create_1texture(JNI
 			if (!last) last = now;
 			{
 				static int seen;
-				if (dbg_gpu && seen++ < 40)
-					fprintf(stderr, "DBGBMP one gpu %dx%d %lld us\n", width, height, (long long)(now - dbg_t0));
+				if ((dbg_gpu || width * height > SMALL_BITMAP_PIXELS) && seen++ < 60)
+					fprintf(stderr, "DBGBMP one %s %dx%d %lld us node %s\n", dbg_gpu ? "gpu" : "cairo", width, height, (long long)(now - dbg_t0), dbg_desc);
 			}
 			if (now - last > 5000000) {
 				for (int i = 0; i < 2; i++)
