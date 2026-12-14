@@ -366,7 +366,7 @@ libtranslationlayer_so = shared_library('translation_layer_main', [
 
 # SoundPool and MediaPlayer in their own library: SoundPool.java and
 # MediaPlayer.java load it on first use, so apps without sound do not load
-# GStreamer and libavformat. Short sounds are decoded with libavformat and
+# libavformat or initialise GStreamer and its plugins. Short sounds are decoded with libavformat and
 # mixed into one ALSA stream (atl_mixer), long media play through GStreamer.
 media_deps = [
 	dependency('glib-2.0'), dependency('gtk4', version: '>=4.14'), dependency('jni'),
