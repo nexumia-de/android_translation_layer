@@ -4,11 +4,14 @@
 #include <glib.h>
 
 /*
- * Plays the audio of a media file with GStreamer's playbin3. Used instead of
- * GtkMediaFile, which aborts in decodebin3 for mp3 files since GTK 4.22
- * ("mq_slot_handle_stream_start: assertion failed: (collection)").
- * The pipeline exists from the first call that needs it until a few seconds
- * after playback has ended. All functions are for the main thread.
+ * Plays the audio of a media file. A clip of up to 10 s is decoded to memory
+ * and played by the process' mixer (atl_mixer.h), as SoundPool's sounds;
+ * longer media play through GStreamer's playbin3 (not GtkMediaFile, which
+ * aborts in decodebin3 for mp3 files since GTK 4.22,
+ * "mq_slot_handle_stream_start: assertion failed: (collection)").
+ * The decoded clip or the pipeline exists from the first call that needs it
+ * until a few seconds after playback has ended. All functions are for the
+ * main thread; the ended function is called on it.
  */
 typedef struct _ATLPlayer ATLPlayer;
 typedef void (*ATLPlayerEndedFunc)(ATLPlayer *player, gpointer user_data);
