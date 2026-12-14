@@ -2342,7 +2342,10 @@ public class PackageManager {
 		} else {
 			for (PackageParser.Activity activity : ATLLoadedApp.getPrimaryApplication().pkg.activities) {
 				for (PackageParser.IntentInfo intentInfo : activity.intents) {
-					if (intentInfo.matchAction(intent.getAction())) {
+					/* like Android: every category of the intent must be in the filter, and
+					 * MATCH_DEFAULT_ONLY (which startActivity adds implicitly) needs CATEGORY_DEFAULT */
+					if (intentInfo.matchAction(intent.getAction()) && intentInfo.matchCategories(intent.getCategories()) == null
+					    && ((flags & MATCH_DEFAULT_ONLY) == 0 || intentInfo.hasCategory(Intent.CATEGORY_DEFAULT))) {
 						activity_info = activity.info;
 						break;
 					}

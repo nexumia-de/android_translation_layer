@@ -1,5 +1,8 @@
 # Directory Update Log
 
+## 2026-12-14 (Intent categories)
+* **`Intent` keeps its categories** (#260): `addCategory`/`removeCategory`/`hasCategory` work, `getCategories()` returns null when there are none (as on Android), and the copy constructor, `filterEquals`, `toString` and `toUri` (`category=`) include them. `IntentFilter.match()` now rejects an intent whose categories are not all in the filter (`NO_MATCH_CATEGORY`, as AOSP; it ignored them before) and `PackageManager.resolveActivity` checks categories too and, with `MATCH_DEFAULT_ONLY` (what `Intent.resolveActivity` and Android's `startActivity` use), needs `CATEGORY_DEFAULT` in the filter. `BundleParcelTest#testIntentCategories` passes and left the known failures.
+
 ## 2026-12-14
 * **Upstream sync** (8 commits; pull request #310 conflicted): upstream's AOSP-like event propagation for `PopupWindow`, `Button` and `SeekBar`, `ViewGroup.LayoutParams` without `weight`/`gravity` (children always fill), invisible widgets insensitive again, `ContentProvider.PipeDataWriter`, no immediate fragment start. How each overlap with the fork's fixes (#295, #304, #307, #308) was settled is in [fork workflow](fork-workflow.md#updating-from-upstream).
 
