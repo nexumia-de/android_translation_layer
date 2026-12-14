@@ -1,4 +1,5 @@
 #include <string.h>
+#include <stdio.h>
 #include <gtk/gtk.h>
 
 #include "../defines.h"
@@ -32,6 +33,7 @@ JNIEXPORT jlong JNICALL Java_android_graphics_Bitmap_native_1create_1texture(JNI
 	GtkSnapshot *snapshot = _PTR(snapshot_ptr);
 	GskRenderNode *node = snapshot ? gtk_snapshot_free_to_node(snapshot) : NULL;
 	GdkTexture *texture = NULL;
+	gint64 dbg_t0 = g_get_monotonic_time(); int dbg_gpu = 0;
 	if (node) {
 		graphene_rect_t bounds = GRAPHENE_RECT_INIT(0, 0, width, height);
 		GskRenderer *renderer;
@@ -57,7 +59,7 @@ JNIEXPORT jlong JNICALL Java_android_graphics_Bitmap_native_1create_1texture(JNI
 				off_screen_renderer = g_object_new(renderer_type, NULL);
 				gsk_renderer_realize_for_display(off_screen_renderer, off_screen_display, NULL);
 			}
-			texture = gsk_renderer_render_texture(off_screen_renderer, node, &bounds);
+			texture = gsk_renderer_render_texture(off_screen_renderer, node, &bounds); dbg_gpu = 1;
 		} else {
 			renderer = gsk_cairo_renderer_new();
 			gsk_renderer_realize(renderer, NULL, NULL);
@@ -66,6 +68,18 @@ JNIEXPORT jlong JNICALL Java_android_graphics_Bitmap_native_1create_1texture(JNI
 			g_object_unref(renderer);
 		}
 		gsk_render_node_unref(node);
+		{
+			static gint64 tot[2], last; static int cnt[2]; static long long px[2];
+			gint64 now = g_get_monotonic_time();
+			tot[dbg_gpu] += now - dbg_t0; cnt[dbg_gpu]++; px[dbg_gpu] += (long long)width * height;
+			if (!last) last = now;
+			if (now - last > 5000000) {
+				for (int i = 0; i < 2; i++)
+					if (cnt[i])
+						fprintf(stderr, "DBGBMP %s: %d textures, avg %lld us, avg %lld px\n", i ? "gpu" : "cairo", cnt[i], (long long)(tot[i] / cnt[i]), px[i] / cnt[i]);
+				tot[0] = tot[1] = 0; cnt[0] = cnt[1] = 0; px[0] = px[1] = 0; last = now;
+			}
+		}
 	} else {
 		if (format == -1) {
 			format = GDK_MEMORY_R8G8B8A8;
