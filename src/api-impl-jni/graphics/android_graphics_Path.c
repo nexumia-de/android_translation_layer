@@ -1,4 +1,5 @@
 #include <math.h>
+#include <string.h>
 
 #include <gsk/gsk.h>
 
@@ -54,6 +55,8 @@ extern GThread *main_thread_id;
  */
 static GHashTable *gtk_paths, *gtk_paths_old;
 static GHashTable *gtk_content, *gtk_content_old;
+/* hashes of (copy for GTK, stroke) pairs already drawn, see atl_stroke_drawn_before() */
+static GHashTable *gtk_strokes, *gtk_strokes_old;
 
 static gboolean hash_path_op(GskPathOperation op, const graphene_point_t *pts, gsize n_pts, float weight, gpointer data);
 
@@ -158,6 +161,53 @@ GskPath *atl_path_for_gtk(GskPath *path, gboolean always)
 			generations_insert(&gtk_content, &gtk_content_old, gtk_content_new, gsk_path_ref(copy), GUINT_TO_POINTER(1));
 	}
 	return seen || always ? gsk_path_ref(copy) : NULL;
+}
+
+static GHashTable *gtk_strokes_new(void)
+{
+	return g_hash_table_new_full(g_int64_hash, g_int64_equal, g_free, NULL);
+}
+
+static guint64 hash_mix(guint64 hash, guint64 value)
+{
+	return (hash ^ value) * 0x100000001b3;
+}
+
+static guint64 hash_float(float f)
+{
+	guint32 bits;
+	memcpy(&bits, &f, sizeof bits);
+	return bits;
+}
+
+/*
+ * GTK's stroke cache key holds the stroke too (width, caps, dashes, dash offset), so a
+ * path that stays the same and is stroked with a paint that changes in every frame (a
+ * dash offset or width animation, a progress ring) fills the cache as well. Tells whether
+ * this copy for GTK (from atl_path_for_gtk()) was stroked with these parameters before,
+ * and notes it: when it is FALSE, draw the stroke without GTK's cache. Main thread only.
+ */
+gboolean atl_stroke_drawn_before(GskPath *gtk_path, const GskStroke *stroke)
+{
+	guint64 hash = hash_mix(0xcbf29ce484222325, (guint64)GPOINTER_TO_SIZE(gtk_path));
+	hash = hash_mix(hash, hash_float(gsk_stroke_get_line_width(stroke)));
+	hash = hash_mix(hash, gsk_stroke_get_line_cap(stroke));
+	hash = hash_mix(hash, gsk_stroke_get_line_join(stroke));
+	hash = hash_mix(hash, hash_float(gsk_stroke_get_miter_limit(stroke)));
+	hash = hash_mix(hash, hash_float(gsk_stroke_get_dash_offset(stroke)));
+	gsize n_dash;
+	const float *dash = gsk_stroke_get_dash(stroke, &n_dash);
+	for (gsize i = 0; i < n_dash; i++)
+		hash = hash_mix(hash, hash_float(dash[i]));
+	hash = hash_mix(hash, n_dash);
+
+	gpointer value;
+	if (generations_lookup(&gtk_strokes, &gtk_strokes_old, gtk_strokes_new, &hash, &value))
+		return TRUE;
+	guint64 *key = g_new(guint64, 1);
+	*key = hash;
+	generations_insert(&gtk_strokes, &gtk_strokes_old, gtk_strokes_new, key, GINT_TO_POINTER(1));
+	return FALSE;
 }
 
 JNIEXPORT jlong JNICALL Java_android_graphics_Path_native_1create_1builder(JNIEnv *env, jclass this, jlong path_ptr, jlong builder_ptr)
@@ -542,4 +592,102 @@ enum atl_path_shape atl_path_get_shape(GskPath *path, GskRoundedRect *rect)
 			rounded = TRUE;
 	}
 	return rounded ? ATL_PATH_ROUNDED_RECT : ATL_PATH_RECT;
+}
+
+/*
+ * Path.op() without rasterizing, for what apps mostly do with it (Compose: a border is
+ * the outer shape minus the inner one, clips and hit tests are an intersection with a
+ * rectangle). Both paths must be rectangles or rounded rectangles (atl_path_get_shape())
+ * or, for an intersection with a rectangle, any path. Returns a new builder, or NULL if
+ * the result is none of the cases; *even_odd tells the result needs the even-odd fill rule.
+ */
+static void add_shape(GskPathBuilder *builder, const GskRoundedRect *rect, enum atl_path_shape shape)
+{
+	if (shape == ATL_PATH_ROUNDED_RECT)
+		gsk_path_builder_add_rounded_rect(builder, rect);
+	else
+		gsk_path_builder_add_rect(builder, &rect->bounds);
+}
+
+/* is the shape inside the rounded rectangle? The corner arcs are tested at 9 points each. */
+static gboolean shape_inside(const GskRoundedRect *outer, const GskRoundedRect *inner)
+{
+	if (gsk_rounded_rect_contains_rect(outer, &inner->bounds))
+		return TRUE;
+	for (int c = 0; c < 4; c++) {
+		float rx = inner->corner[c].width, ry = inner->corner[c].height;
+		float cx = (c == GSK_CORNER_TOP_LEFT || c == GSK_CORNER_BOTTOM_LEFT) ? inner->bounds.origin.x + rx : inner->bounds.origin.x + inner->bounds.size.width - rx;
+		float cy = (c == GSK_CORNER_TOP_LEFT || c == GSK_CORNER_TOP_RIGHT) ? inner->bounds.origin.y + ry : inner->bounds.origin.y + inner->bounds.size.height - ry;
+		float sx = (c == GSK_CORNER_TOP_LEFT || c == GSK_CORNER_BOTTOM_LEFT) ? -1 : 1;
+		float sy = (c == GSK_CORNER_TOP_LEFT || c == GSK_CORNER_TOP_RIGHT) ? -1 : 1;
+		for (int i = 0; i <= 8; i++) {
+			float angle = i * (float)M_PI_2 / 8;
+			graphene_point_t p = GRAPHENE_POINT_INIT(cx + sx * rx * cosf(angle), cy + sy * ry * sinf(angle));
+			if (!gsk_rounded_rect_contains_point(outer, &p))
+				return FALSE;
+		}
+	}
+	return TRUE;
+}
+
+/* op: 0 difference, 1 intersect (as android.graphics.Path.Op's ordinals) */
+JNIEXPORT jlong JNICALL Java_android_graphics_Path_native_1op_1exact(JNIEnv *env, jclass this, jlong path1_ptr, jlong path2_ptr, jint op, jintArray even_odd)
+{
+	GskPath *path1 = _PTR(path1_ptr), *path2 = _PTR(path2_ptr);
+	GskRoundedRect r1, r2;
+	enum atl_path_shape s1 = atl_path_get_shape(path1, &r1);
+	enum atl_path_shape s2 = atl_path_get_shape(path2, &r2);
+	graphene_rect_t b1, b2, inter;
+	if (!gsk_path_get_bounds(path1, &b1) || !gsk_path_get_bounds(path2, &b2))
+		return 0;
+	gboolean overlap = graphene_rect_intersection(&b1, &b2, &inter);
+	GskPathBuilder *builder = gsk_path_builder_new();
+	jint eo = 0;
+
+	if (op == 0) { /* DIFFERENCE */
+		if (!overlap) {
+			gsk_path_builder_add_path(builder, path1);
+		} else if (s1 != ATL_PATH_OTHER && s2 != ATL_PATH_OTHER && shape_inside(&r1, &r2)) {
+			add_shape(builder, &r1, s1);
+			add_shape(builder, &r2, s2);
+			eo = 1;
+		} else if (s2 == ATL_PATH_RECT && graphene_rect_contains_rect(&r2.bounds, &b1)) {
+			/* nothing is left */
+		} else {
+			gsk_path_builder_unref(builder);
+			return 0;
+		}
+	} else { /* INTERSECT */
+		if (!overlap) {
+			/* nothing is left */
+		} else if (s2 == ATL_PATH_RECT && graphene_rect_contains_rect(&r2.bounds, &b1)) {
+			gsk_path_builder_add_path(builder, path1);
+		} else if (s1 == ATL_PATH_RECT && graphene_rect_contains_rect(&r1.bounds, &b2)) {
+			gsk_path_builder_add_path(builder, path2);
+		} else if (s1 == ATL_PATH_RECT && s2 == ATL_PATH_RECT) {
+			gsk_path_builder_add_rect(builder, &inter);
+		} else if ((s1 == ATL_PATH_RECT && s2 == ATL_PATH_ROUNDED_RECT) || (s1 == ATL_PATH_ROUNDED_RECT && s2 == ATL_PATH_RECT)) {
+			/* the rectangle cuts no corner of the rounded one: what is left is a rectangle */
+			const GskRoundedRect *round = s1 == ATL_PATH_ROUNDED_RECT ? &r1 : &r2;
+			gboolean cuts = FALSE;
+			for (int c = 0; c < 4; c++) {
+				float w = round->corner[c].width, h = round->corner[c].height;
+				float x = (c == GSK_CORNER_TOP_LEFT || c == GSK_CORNER_BOTTOM_LEFT) ? round->bounds.origin.x : round->bounds.origin.x + round->bounds.size.width - w;
+				float y = (c == GSK_CORNER_TOP_LEFT || c == GSK_CORNER_TOP_RIGHT) ? round->bounds.origin.y : round->bounds.origin.y + round->bounds.size.height - h;
+				graphene_rect_t box = GRAPHENE_RECT_INIT(x, y, w, h), unused;
+				if (w > 0 && h > 0 && graphene_rect_intersection(&box, &inter, &unused))
+					cuts = TRUE;
+			}
+			if (cuts) {
+				gsk_path_builder_unref(builder);
+				return 0;
+			}
+			gsk_path_builder_add_rect(builder, &inter);
+		} else {
+			gsk_path_builder_unref(builder);
+			return 0;
+		}
+	}
+	(*env)->SetIntArrayRegion(env, even_odd, 0, 1, &eo);
+	return _INTPTR(builder);
 }

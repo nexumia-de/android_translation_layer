@@ -236,6 +236,14 @@ android-translation-layer --install-flatpak [-w 360 -h 720] [--sdk-int N] [-l AC
   launcher (with `MimeType` and `--uri %u` for URL schemes) and icon,
   exports into the local repository and installs or updates the app
   with `flatpak --user`. No root.
+- The app's code is then compiled in the background, not at its first
+  start: `make-app.sh` queues it for `atl-compile-apps.service`
+  (`flatpak/compile-apps.sh`), which runs `atl-app --compile-only` in
+  the app's sandbox at low priority, on mains power or above 30 %
+  battery. The same happens to every app after an engine update
+  (`update-apps.sh`). Started before the compile is done, the app runs
+  without compiled code (slower, no second dex2oat) and uses it from its
+  next start ([performance](performance.md#compiling-in-the-background-287)).
 - Permissions: every app gets Wayland, the GPU, IPC, audio playback and
   feedbackd. Internet is asked, never granted by default
   ([decision](hardening-roadmap.md#decision-record-where-permissions-are-shown-and-changed)):

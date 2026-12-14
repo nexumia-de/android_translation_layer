@@ -9,6 +9,7 @@ import android.content.Context;
 import android.content.res.Configuration;
 import android.content.res.TypedArray;
 import android.graphics.Canvas;
+import android.graphics.Matrix;
 import android.graphics.Rect;
 import android.os.Parcelable;
 import android.util.AttributeSet;
@@ -192,8 +193,20 @@ public class ViewGroup extends View implements ViewParent, ViewManager {
 	private boolean isTouchPointInView(float x, float y, View child) {
 		if (child.getVisibility() != View.VISIBLE)
 			return false;
-		float localX = x + getScrollX() - child.getLeft() - child.getTranslationX();
-		float localY = y + getScrollY() - child.getTop() - child.getTranslationY();
+		float localX = x + getScrollX() - child.getLeft();
+		float localY = y + getScrollY() - child.getTop();
+		if (child.atlHasLinearTransform()) {
+			Matrix inverse = new Matrix();
+			if (!child.getMatrix().invert(inverse))
+				return false;
+			float[] point = {localX, localY};
+			inverse.mapPoints(point);
+			localX = point[0];
+			localY = point[1];
+		} else {
+			localX -= child.getTranslationX();
+			localY -= child.getTranslationY();
+		}
 		return localX >= 0 && localX <= child.getWidth() && localY >= 0 && localY <= child.getHeight();
 	}
 
@@ -202,11 +215,27 @@ public class ViewGroup extends View implements ViewParent, ViewManager {
 		if (cancel)
 			event.setAction(MotionEvent.ACTION_CANCEL);
 
-		float offsetX = getScrollX() - child.getLeft() - child.getTranslationX();
-		float offsetY = getScrollY() - child.getTop() - child.getTranslationY();
-		event.offsetLocation(offsetX, offsetY);
-		boolean handled = child.dispatchTouchEvent(event);
-		event.offsetLocation(-offsetX, -offsetY);
+		boolean handled;
+		Matrix inverse = null;
+		if (child.atlHasLinearTransform()) {
+			inverse = new Matrix();
+			if (!child.getMatrix().invert(inverse))
+				inverse = null;
+		}
+		if (inverse != null) {
+			/* like Android: the child gets a copy with its own coordinates */
+			MotionEvent copy = MotionEvent.obtain(event);
+			copy.offsetLocation(getScrollX() - child.getLeft(), getScrollY() - child.getTop());
+			copy.transform(inverse);
+			handled = child.dispatchTouchEvent(copy);
+			copy.recycle();
+		} else {
+			float offsetX = getScrollX() - child.getLeft() - child.getTranslationX();
+			float offsetY = getScrollY() - child.getTop() - child.getTranslationY();
+			event.offsetLocation(offsetX, offsetY);
+			handled = child.dispatchTouchEvent(event);
+			event.offsetLocation(-offsetX, -offsetY);
+		}
 
 		if (cancel)
 			event.setAction(oldAction);

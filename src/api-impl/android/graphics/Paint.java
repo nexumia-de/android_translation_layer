@@ -294,8 +294,13 @@ public class Paint {
 	private int shadowLayerColor;
 
 	public void setShadowLayer(float radius, float dx, float dy, int color) {
-		shadowLayerColor = color;
+		shadowLayerColor = radius > 0 ? color : 0;
+		shadow_layer = radius > 0;
+		native_set_shadow_layer(paint, radius, dx, dy, color);
 	}
+
+	private boolean shadow_layer;
+	private static native void native_set_shadow_layer(long paint, float radius, float dx, float dy, int color);
 
 	public int getShadowLayerColor() { return shadowLayerColor; }
 
@@ -412,10 +417,12 @@ public class Paint {
 	public int breakText(String text, boolean measureForwards, float maxWidth, float[] measuredWidth) { return 10; }
 	public int breakText(CharSequence text, int start, int end, boolean measureForwards, float maxWidth, float[] measuredWidth) { return 10; }
 
-	public void clearShadowLayer() {}
+	public void clearShadowLayer() {
+		setShadowLayer(0, 0, 0, 0);
+	}
 
 	public boolean hasShadowLayer() {
-		return false;
+		return shadow_layer;
 	}
 
 	public FontMetrics getFontMetrics() {

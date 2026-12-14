@@ -48,6 +48,8 @@ Off by default, per app, on the owner's decision
 
 | Variable | Effect | Default | Details |
 |---|---|---|---|
+| `ATL_DEBUG_EGL=1` | Print the attributes of every EGL config a window surface is made with and the position of every SurfaceView widget (about 30 lines per surface) | off | `src/libandroid/egl.c`, `native_window.c` |
+| `ATL_DEBUG_MEDIA=1` | Print `MediaCodec`, `AudioTrack` and ALSA setup and per-frame details (several lines per sound or frame) | off | `src/api-impl-jni/media`, `audio`, `src/api-impl/android/media` |
 | `ATL_STUB_LOG=1` | Print every framework stub the app reaches, with a stack, and the number of calls at exit | off | [Stub log](stub-log.md) |
 | `ATL_ABORT_ON_CALLBACK_EXCEPTION=1` | Abort when a Java exception escapes a callback ATL called from native code, instead of printing and clearing it | off (`0` or empty also mean off) | `src/api-impl-jni/util.c` |
 | `ATL_FRAMEWORK_ON_CLASSPATH=1` | Load the framework from `java.class.path` instead of the boot class path and its boot image | off | [Base cost](performance.md) |

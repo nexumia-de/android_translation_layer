@@ -322,7 +322,7 @@ JNIEXPORT void JNICALL Java_android_text_Layout_native_1draw(JNIEnv *env, jobjec
 	GtkSnapshot *snapshot = GTK_SNAPSHOT(_PTR(snapshot_ptr));
 	struct AndroidPaint *android_paint = _PTR(paint_ptr);
 
-	gtk_snapshot_append_layout(snapshot, pango_layout, &android_paint->color);
+	atl_snapshot_append_text(snapshot, pango_layout, android_paint);
 }
 
 /* gradient types as in android.graphics.Shader */

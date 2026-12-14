@@ -2386,7 +2386,7 @@ public class View implements Drawable.Callback {
 	/**
 	 * The transform of this view relative to its position in the parent:
 	 * translation, then rotation (around Z) and scale around the pivot;
-	 * rotationX/Y are not implemented. Gesture libraries map touches with it.
+	 * rotationX/Y are only drawn, not part of this matrix (Android folds them in). Gesture libraries map touches with it.
 	 */
 	public Matrix getMatrix() {
 		Matrix matrix = new Matrix();
@@ -2939,11 +2939,50 @@ public class View implements Drawable.Callback {
 		this.atlRotation = atlRotation;
 		transformChanged();
 	}
-	public void setRotationX(float deg) {}
-	public void setRotationY(float deg) {}
+	/* rotation around the X and Y axes, seen through a camera at atlCameraDistance (the C side reads it) */
+	private float atlRotationX, atlRotationY, atlCameraDistance;
 
-	public float getRotationX() { return 0.f; }
-	public float getRotationY() { return 0.f; }
+	public void setRotationX(float deg) {
+		if (atlRotationX == deg)
+			return;
+		atlRotationX = deg;
+		defaultCameraDistance();
+		transformChanged();
+	}
+	public void setRotationY(float deg) {
+		if (atlRotationY == deg)
+			return;
+		atlRotationY = deg;
+		defaultCameraDistance();
+		transformChanged();
+	}
+
+	public float getRotationX() { return atlRotationX; }
+	public float getRotationY() { return atlRotationY; }
+
+	/** The camera's distance from the view's plane in pixels, as set by the app; 576 dp by default. */
+	public void setCameraDistance(float distance) {
+		if (atlCameraDistance == distance)
+			return;
+		atlCameraDistance = distance;
+		if (atlRotationX != 0 || atlRotationY != 0)
+			transformChanged();
+	}
+
+	public float getCameraDistance() {
+		defaultCameraDistance();
+		return atlCameraDistance;
+	}
+
+	private void defaultCameraDistance() {
+		if (atlCameraDistance == 0)
+			atlCameraDistance = 576 * getResources().getDisplayMetrics().density;
+	}
+
+	/* whether touches have to be mapped through getMatrix() (rotation and scale) and not only moved by the offset */
+	boolean atlHasLinearTransform() {
+		return atlRotation != 0 || atlScaleX != 1 || atlScaleY != 1;
+	}
 
 	public void setScaleX(float atlScaleX) {
 		if (this.atlScaleX == atlScaleX)
@@ -3303,8 +3342,6 @@ public class View implements Drawable.Callback {
 	public void setBottom(int bottom) {
 		layout(left, top, right, bottom);
 	}
-
-	public void setCameraDistance(float distance) {}
 
 	public boolean requestRectangleOnScreen(Rect rectangle, boolean immediate) { return false; }
 
@@ -3713,8 +3750,6 @@ public class View implements Drawable.Callback {
 	public int getLayerType() { return 0; /* LAYER_TYPE_NONE */ }
 
 	public boolean isAccessibilityFocused() { return false; }
-
-	public float getCameraDistance() { return 0; }
 
 	public OnFocusChangeListener getOnFocusChangeListener() { return null; }
 

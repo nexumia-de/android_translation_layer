@@ -156,6 +156,12 @@ install_data('flatpak/update-apps.sh', rename: 'update-app-flatpaks',
              install_mode: 'rwxr-xr-x')
 install_data('flatpak/update-apps/atl-update-apps.service', 'flatpak/update-apps/atl-update-apps.path',
              install_dir: join_paths(get_option('datadir'), 'android-translation-layer', 'update-apps'))
+# compiles those Flatpaks in the background after an engine update or an install, see flatpak/compile-apps.sh
+install_data('flatpak/compile-apps.sh', rename: 'compile-app-flatpaks',
+             install_dir: join_paths(get_option('prefix'), get_option('libexecdir'), 'android-translation-layer'),
+             install_mode: 'rwxr-xr-x')
+install_data('flatpak/compile-apps/atl-compile-apps.service', 'flatpak/compile-apps/atl-compile-apps.timer',
+             install_dir: join_paths(get_option('datadir'), 'android-translation-layer', 'compile-apps'))
 
 # the user's push server for the host's UnifiedPush distributor, see docs/push.md
 install_data('src/push/atl-push-server.sh', rename: 'atl-push-server',
@@ -282,6 +288,7 @@ libtranslationlayer_so = shared_library('translation_layer_main', [
                                                                   	'src/api-impl-jni/graphics/android_graphics_BitmapFactory.c',
                                                                   	'src/api-impl-jni/graphics/android_graphics_Matrix.c',
                                                                   	'src/api-impl-jni/graphics/android_graphics_Paint.c',
+																		  	'src/api-impl-jni/graphics/text_paint.c',
                                                                   	'src/api-impl-jni/graphics/android_graphics_Typeface.c',
                                                                   	'src/api-impl-jni/graphics/android_graphics_Path.c',
                                                                   	'src/api-impl-jni/graphics/android_graphics_PathMeasure.c',
@@ -350,7 +357,7 @@ libtranslationlayer_so = shared_library('translation_layer_main', [
                                                                         extra_deps,
                                                                   	dependency('gtk4', version: '>=4.14'), dependency('gl'), dependency('egl'), dependency('wayland-client'), dependency('jni'),
                                                                   	dependency('libportal'), dependency('sqlite3'), dependency('libavcodec', version: '>=59'), dependency('libdrm'),
-                                                                  	dependency('gudev-1.0'), dependency('xkbcommon'), dependency('libswscale'), dependency('fontconfig'), dependency('pangoft2'), dependency('libsecret-1'), dependency('gstreamer-1.0'),
+                                                                  	dependency('gudev-1.0'), dependency('xkbcommon'), dependency('libswscale'), dependency('fontconfig'), dependency('pangoft2'), dependency('pangocairo'), dependency('libsecret-1'), dependency('gstreamer-1.0'),
                                                                         libart_dep, wayland_protos_dep, upcalls_header
                                                                   ],
                                                                   link_with: [ libandroid_so ],

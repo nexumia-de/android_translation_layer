@@ -29,6 +29,21 @@
 #include "jni.h"
 #include "atl_widevine.h"
 
+/* chatty per-stream logging, off unless ATL_DEBUG_MEDIA is set */
+static int atl_debug_media(void)
+{
+	static int enabled = -1;
+	if (enabled < 0)
+		enabled = getenv("ATL_DEBUG_MEDIA") != NULL;
+	return enabled;
+}
+#define DEBUG_PRINTF(...) \
+	do { \
+		if (atl_debug_media()) \
+			printf(__VA_ARGS__); \
+	} while (0)
+
+
 struct ATL_codec_context {
 	AVCodecContext *codec;
 	union {
@@ -74,7 +89,7 @@ JNIEXPORT void JNICALL Java_android_media_MediaCodec_native_1configure_1audio(JN
 	jbyte *array;
 	void *data;
 
-	printf("Java_android_media_MediaCodec_native_1configure_1audio(%s, %d, %d)\n", codec_ctx->codec->name, sample_rate, nb_channels);
+	DEBUG_PRINTF("Java_android_media_MediaCodec_native_1configure_1audio(%s, %d, %d)\n", codec_ctx->codec->name, sample_rate, nb_channels);
 
 	ctx->audio.sample_rate = sample_rate;
 	codec_ctx->sample_rate = sample_rate;
@@ -96,7 +111,7 @@ JNIEXPORT void JNICALL Java_android_media_MediaCodec_native_1configure_1audio(JN
 	}
 
 	for (int i = 0; i < codec_ctx->extradata_size; i++) {
-		printf("params->extradata[%d] = %x\n", i, codec_ctx->extradata[i]);
+		DEBUG_PRINTF("params->extradata[%d] = %x\n", i, codec_ctx->extradata[i]);
 	}
 }
 
@@ -238,7 +253,7 @@ JNIEXPORT void JNICALL Java_android_media_MediaCodec_native_1configure_1video(JN
 	int sps_size = 0;
 	int pps_size = 0;
 
-	printf("Java_android_media_MediaCodec_native_1configure_video(%s)\n", codec_ctx->codec->name);
+	DEBUG_PRINTF("Java_android_media_MediaCodec_native_1configure_video(%s)\n", codec_ctx->codec->name);
 
 	if (csd0)
 		sps_size = get_nio_buffer_size(env, csd0);
@@ -257,7 +272,7 @@ JNIEXPORT void JNICALL Java_android_media_MediaCodec_native_1configure_1video(JN
 	}
 
 	for (int i = 0; i < extradata_size; i++) {
-		printf("extradata[%d] = %x\n", i, extradata[i]);
+		DEBUG_PRINTF("extradata[%d] = %x\n", i, extradata[i]);
 	}
 
 	/* For some reason, using AVCodecContext.extradata doesn't work with livestreams.
@@ -392,8 +407,8 @@ JNIEXPORT jint JNICALL Java_android_media_MediaCodec_native_1dequeueOutputBuffer
 			return 0;
 		}
 		if (ret != AVERROR(EAGAIN)) {
-			printf("avcodec_receive_frame returned %d\n", ret);
-			printf("frame->data = %p frame->nb_samples = %d\n", frame->data[0], frame->nb_samples);
+			DEBUG_PRINTF("avcodec_receive_frame returned %d\n", ret);
+			DEBUG_PRINTF("frame->data = %p frame->nb_samples = %d\n", frame->data[0], frame->nb_samples);
 		}
 		av_frame_free(&frame);
 		return INFO_TRY_AGAIN_LATER;
@@ -403,9 +418,9 @@ JNIEXPORT jint JNICALL Java_android_media_MediaCodec_native_1dequeueOutputBuffer
 
 	if (codec_ctx->codec_type == AVMEDIA_TYPE_AUDIO) {
 		if (!ctx->audio.swr) {
-			printf("ctx->sample_rate = %d\n", codec_ctx->sample_rate);
-			printf("ctx->ch_layout.nb_channels = %d\n", codec_ctx->ch_layout.nb_channels);
-			printf("ctx->sample_fmt = %d\n", codec_ctx->sample_fmt);
+			DEBUG_PRINTF("ctx->sample_rate = %d\n", codec_ctx->sample_rate);
+			DEBUG_PRINTF("ctx->ch_layout.nb_channels = %d\n", codec_ctx->ch_layout.nb_channels);
+			DEBUG_PRINTF("ctx->sample_fmt = %d\n", codec_ctx->sample_fmt);
 
 			int ret = swr_alloc_set_opts2(&ctx->audio.swr,
 			                              &codec_ctx->ch_layout,
