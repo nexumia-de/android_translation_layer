@@ -1818,6 +1818,52 @@ full-window render" is reached only where offload works and nothing
 else changes; on Duolingo's home screen the views cannot be offloaded
 and Compose redraws in every frame anyway (section 13).
 
+## 15. Strokes with a changing paint, log lines, Path.op (issue #292, 2026-12-14)
+
+**Stroke cache.** GTK's stroke cache key holds the stroke (width, caps,
+dashes, dash offset) as well as the path, so a static path stroked with an
+animated dash offset or width (trim-path animations, progress rings) made a
+cache entry per frame although the path was "drawn before".
+`atl_stroke_drawn_before()` (`android_graphics_Path.c`) now also keeps a
+hash of the stroke parameters next to the path copy, in two generations like
+the path tables; `Canvas.drawPath()` gives a stroke to GTK only when that
+pair was seen before and draws it through a cairo node otherwise.
+`native_drawPathGradient` (a gradient has no cairo equivalent) and the
+outline mask in `RenderNode.c` take static shapes and keep using
+`atl_path_for_gtk(path, TRUE)`.
+
+**Log lines.** The EGL config dump and the SurfaceView position lines are
+behind `ATL_DEBUG_EGL`, the `MediaCodec`, `AudioTrack`, ALSA and ffmpeg
+setup lines behind `ATL_DEBUG_MEDIA`, and `hasSystemFeature` names an
+unknown feature once. Not done: `STRAWTOGRASP` (printed by ART's
+`jni_internal.cc` in art_standalone, which needs a pin bump and an engine
+rebuild) and `QTagParser` (an app library's own `Log.e`).
+
+**Path.op.** Difference and intersection of rectangles and rounded
+rectangles are computed exactly (`native_op_exact`), as one path: a border is
+the outer shape and the inner one with the even-odd rule, an intersection with
+a rectangle that cuts no corner is a rectangle. Other cases still use regions.
+`PathOpTest` checks the pixels and passes on Android 14 too.
+
+**Measured** (Duolingo, owner's data, home screen, hidden cage 1116x2484 at
+scale 3, 330 s each, `GSK_DEBUG=cache`; baseline engine = the #308 CI build
+as far as the swap state allowed (a leftover swap directory made the first
+`apply` fail, so the baseline may be the BaseApp engine), after = CI run
+49400237739):
+
+| | before | after |
+|---|---|---|
+| GPU memory at 60 s / 220 s / 330 s | 270 / 266 / 269 MB | 237 / 214 / 208 MB |
+| `main` | 49 to 50 % | 45 to 48 % |
+| Rive render thread | 43 % | 41 to 43 % |
+| `gdrv0` | 11 % | 11 % |
+
+The home screen has no stroke with a changing paint, so the cache counts did
+not reveal the 1800 `Stroke` entries of the welcome screen (that screen needs
+a logged-out profile); the periodic GC lines of both runs show no `Stroke` or
+`Fill` entries. The changes of parts 2 and 3 do not touch the home screen's
+CPU. **Not measured:** the welcome screen and an app with a progress ring.
+
 ## Can ATL apps share memory, and what it means for the Flatpak plan
 
 Android shares between apps by **forking**: the zygote has the runtime,
