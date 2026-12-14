@@ -7,6 +7,7 @@ import android.graphics.Paint;
 import android.graphics.Rect;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 public class RenderNode {
@@ -349,25 +350,31 @@ public class RenderNode {
 			render_node = nativeCreateEmpyNode();
 		long old_render_node = render_node;
 		/* all changed children in one pass over the node: with one pass per child, a frame in
-		 * which one view deep in a Compose tree changed walked the tree at every level above it */
-		long[] new_children_nodes = null;
+		 * which one view deep in a Compose tree changed walked the tree at every level above it.
+		 * Only the changed ones are passed: the native side indexed every child for each pass */
+		long[] old_nodes = null;
+		long[] new_nodes = null;
+		int n_changed = 0;
 		for (int i = 0; i < children.size(); i++) {
 			long new_child_node = children.get(i).getGskNode();
-			if (new_children_nodes == null && new_child_node != children_nodes.get(i)) {
-				new_children_nodes = new long[children.size()];
-				for (int j = 0; j < i; j++)
-					new_children_nodes[j] = children_nodes.get(j);
+			long old_child_node = children_nodes.get(i);
+			if (new_child_node == old_child_node)
+				continue;
+			if (old_nodes == null) {
+				old_nodes = new long[children.size() - i];
+				new_nodes = new long[children.size() - i];
 			}
-			if (new_children_nodes != null)
-				new_children_nodes[i] = new_child_node;
+			old_nodes[n_changed] = old_child_node;
+			new_nodes[n_changed] = new_child_node;
+			n_changed++;
+			children_nodes.set(i, new_child_node);
 		}
-		if (new_children_nodes != null) {
-			long[] old_children_nodes = new long[new_children_nodes.length];
-			for (int i = 0; i < old_children_nodes.length; i++) {
-				old_children_nodes[i] = children_nodes.get(i);
-				children_nodes.set(i, new_children_nodes[i]);
+		if (n_changed > 0) {
+			if (n_changed < old_nodes.length) {
+				old_nodes = Arrays.copyOf(old_nodes, n_changed);
+				new_nodes = Arrays.copyOf(new_nodes, n_changed);
 			}
-			render_node = nativePatchNode(render_node, old_children_nodes, new_children_nodes);
+			render_node = nativePatchNode(render_node, old_nodes, new_nodes);
 		}
 		if (transformed_node == 0 || old_render_node != render_node) {
 			nativeUnref(transformed_node);
