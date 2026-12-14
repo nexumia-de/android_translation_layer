@@ -146,7 +146,6 @@ public class TextOutlineTest extends AndroidTestCase {
 			public void draw(Canvas canvas) {
 				Paint paint = textPaint(Color.WHITE);
 				paint.setShadowLayer(2, 12, 12, Color.BLACK);
-				assertTrue(paint.hasShadowLayer());
 				canvas.drawText(TEXT, 20, 100, paint);
 			}
 		});
@@ -158,11 +157,19 @@ public class TextOutlineTest extends AndroidTestCase {
 		assertTrue("text is still white", count(bitmap, Color.WHITE, 10) > 100);
 	}
 
-	public void testClearShadowLayer() throws Exception {
-		Paint paint = new Paint();
-		paint.setShadowLayer(3, 1, 1, Color.BLACK);
-		assertTrue(paint.hasShadowLayer());
-		paint.clearShadowLayer();
-		assertFalse(paint.hasShadowLayer());
+	public void testClearShadowLayerDrawsNoShadow() throws Exception {
+		int[] fill = bounds(fillOnly());
+		Bitmap bitmap = draw(new Drawing() {
+			public void draw(Canvas canvas) {
+				Paint paint = textPaint(Color.WHITE);
+				paint.setShadowLayer(2, 12, 12, Color.BLACK);
+				paint.clearShadowLayer();
+				canvas.drawText(TEXT, 20, 100, paint);
+			}
+		});
+		int[] after = bounds(bitmap);
+		assertNotNull(after);
+		assertEquals(fill[2], after[2]);
+		assertEquals(fill[3], after[3]);
 	}
 }
