@@ -488,7 +488,17 @@ root):
   `atl-update-apps.path` watches the base app's deployment directory
   (Flatpak replaces its `active` link on every update, however the
   update was started) and `atl-update-apps.service` runs the script then
-  and at login.
+  and at login. The apps it moved, and every app `make-app.sh` installs,
+  are queued for `flatpak/compile-apps.sh` (units
+  `atl-compile-apps.service` and `.timer`, written by `compile-apps.sh
+  -i` or on the first `-q`), which compiles them in the background with
+  `atl-app --compile-only`
+  ([performance](performance.md#compiling-in-the-background-287)).
+  Testing it without the installed engine: `flatpak run
+  --app-path=<copy of a CI engine plus the app's share/atl and bin/atl-app>
+  --command=env <id> XDG_CACHE_HOME=<dir> /app/bin/atl-app
+  --compile-only`; Flatpak overrides `--env=XDG_CACHE_HOME`, so set it
+  inside.
 - `flatpak/make-app.sh -p <package> -n <name> <apk>` generates
   `de.nexumia.atl.<package>` from an APK, exports it into
   `~/.local/share/android_translation_layer/flatpak-repo` (user remote
