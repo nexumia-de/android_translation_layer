@@ -12,7 +12,7 @@ import android.util.AttributeSet;
 import com.android.internal.R;
 import java.io.Serializable;
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.Objects;
 import java.util.Set;
 import org.xmlpull.v1.XmlPullParser;
@@ -493,6 +493,7 @@ public class Intent implements Parcelable, Cloneable {
 	private String type;
 	private String packageName;
 	private Intent selector;
+	private Set<String> categories;
 
 	@Export
 	public Intent() {}
@@ -506,6 +507,8 @@ public class Intent implements Parcelable, Cloneable {
 		this.data = o.data;
 		this.extras = o.extras;
 		this.component = o.component;
+		if (o.categories != null)
+			this.categories = new LinkedHashSet<String>(o.categories);
 	}
 	public Intent(String action) {
 		this.action = action;
@@ -785,7 +788,7 @@ public class Intent implements Parcelable, Cloneable {
 	public static final int URI_ANDROID_APP_SCHEME = 1 << 1;
 	public static final int URI_ALLOW_UNSAFE = 1 << 2;
 
-	/* like AOSP: data URI plus a "#Intent;...;end" fragment; categories are not kept by ATL */
+	/* like AOSP: data URI plus a "#Intent;...;end" fragment*/
 	public String toUri(int flags) {
 		StringBuilder uri = new StringBuilder(128);
 		String scheme = null;
@@ -817,6 +820,10 @@ public class Intent implements Parcelable, Cloneable {
 			frag.append("scheme=").append(scheme).append(';');
 		if (action != null)
 			frag.append("action=").append(Uri.encode(action)).append(';');
+		if (categories != null) {
+			for (String category : categories)
+				frag.append("category=").append(Uri.encode(category)).append(';');
+		}
 		if (type != null)
 			frag.append("type=").append(Uri.encode(type, "/")).append(';');
 		if (this.flags != 0)
@@ -850,6 +857,11 @@ public class Intent implements Parcelable, Cloneable {
 	}
 
 	public void removeCategory(String category) {
+		if (categories != null) {
+			categories.remove(category);
+			if (categories.isEmpty())
+				categories = null;
+		}
 	}
 
 	public Intent putIntegerArrayListExtra(String name, ArrayList<Integer> value) {
@@ -871,13 +883,16 @@ public class Intent implements Parcelable, Cloneable {
 		return (ArrayList<T>)(ArrayList<?>)getParcelableArrayListExtra(name);
 	}
 
-	public Intent addCategory(String action) {
+	public Intent addCategory(String category) {
+		if (categories == null)
+			categories = new LinkedHashSet<String>();
+		categories.add(category);
 		return this;
 	}
 
 	@Override
 	public String toString() {
-		return "Intent [component=" + component + ", extras=" + extras + ", action=" + action + ", type=" + type + ", uri=" + data + "]";
+		return "Intent [component=" + component + ", extras=" + extras + ", action=" + action + (categories != null ? ", categories=" + categories : "") + ", type=" + type + ", uri=" + data + "]";
 	}
 
 	public static Intent createChooser(Intent target, CharSequence title) {
@@ -959,8 +974,9 @@ public class Intent implements Parcelable, Cloneable {
 		return type;
 	}
 
+	/* like Android: null when there are none */
 	public Set<String> getCategories() {
-		return Collections.emptySet();
+		return categories;
 	}
 
 	public byte[] getByteArrayExtra(String name) {
@@ -1038,7 +1054,8 @@ public class Intent implements Parcelable, Cloneable {
 		return Objects.equals(this.action, other.action)
 		    && Objects.equals(this.component, other.component)
 		    && Objects.equals(this.data, other.data)
-		    && Objects.equals(this.type, other.type);
+		    && Objects.equals(this.type, other.type)
+		    && Objects.equals(this.categories, other.categories);
 	}
 
 	public long[] getLongArrayExtra(String name) {
@@ -1062,7 +1079,7 @@ public class Intent implements Parcelable, Cloneable {
 	}
 
 	public boolean hasCategory(String category) {
-		return getCategories().contains(category);
+		return categories != null && categories.contains(category);
 	}
 
 	public static String normalizeMimeType(String mimeType) {
