@@ -1,5 +1,8 @@
 # Directory Update Log
 
+## 2026-12-14
+* **Upstream sync** (8 commits; pull request #310 conflicted): upstream's AOSP-like event propagation for `PopupWindow`, `Button` and `SeekBar`, `ViewGroup.LayoutParams` without `weight`/`gravity` (children always fill), invisible widgets insensitive again, `ContentProvider.PipeDataWriter`, no immediate fragment start. How each overlap with the fork's fixes (#295, #304, #307, #308) was settled is in [fork workflow](fork-workflow.md#updating-from-upstream).
+
 ## 2026-12-12
 * **Duolingo chess: a move showed only after another tap** (owner, on the phone, #308): `gtk_widget_queue_draw()` from inside a snapshot could leave a marked widget below unmarked ancestors, so GTK painted nothing. `atl_widget_queue_draw()` marks every ancestor and repeats that after a running snapshot. A frame that finds no free buffer also asks for a redraw (at most every 100 ms).
 * **Animations stopped part way, elements missing** (owner; counters of the debug PR #309 on the real screen): with every buffer of a TextureView held by GTK (front frame, frames waiting for their fence, a texture held by recorded nodes for seconds), the frame went to the never-shown scratch buffer; when that was the last one of an animation, the view kept a picture from the middle. A view GTK draws (drawn in the last 500 ms, or GTK drew the last frame it got) now gets another buffer instead, up to six, and with all six held waits up to 33 ms for one, as an Android producer waits in `dequeueBuffer`. Hidden views drop as before. Coach view: ~50 % dropped before, 1 of 4672 after.

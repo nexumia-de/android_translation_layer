@@ -74,6 +74,36 @@ Overlaps settled in the 2026-12-01 sync:
   `resources.arsc` (round icon mask). Without `aapt` on the phone,
   swap that entry and fix its CRC in both zip headers.
 
+Overlaps settled in the 2026-12-14 sync:
+
+- Invisible widgets: upstream's rule (a view that is `INVISIBLE` or
+  has alpha 0 is insensitive in GTK, Java views included) is taken on
+  top of the fork's (opacity 1/255 for alpha 0 so it is still drawn,
+  `can_target` off so touches reach the views below). A stopped
+  activity's decor view (#308) is therefore insensitive while hidden;
+  that loses no focus the activity stack did not already lose, since
+  `GtkStack` hides the decor of a stopped activity anyway.
+- `ViewGroup.LayoutParams` has no `weight` and `gravity` any more and
+  every child is aligned with `GTK_ALIGN_FILL` (upstream). This
+  replaces the fork's rule that ignored `layout_gravity` under parents
+  with the Android layout manager, and the fork's
+  `ViewGroup.setGravity` override and copy of both fields in the copy
+  constructor are gone. `LinearLayout`, `FrameLayout` and the others
+  keep their own fields.
+- `Button.onTouchEvent`: upstream's "not clickable, not consumed"
+  first, then the fork's Java click when another view covers the
+  button for GTK (#295).
+- `FragmentTransaction`: the fork's `atlMoveToState` (the fragment
+  goes only as far as its activity) already covers upstream's removal
+  of the immediate `onStart`/`onResume`.
+- `ContentProvider.PipeDataWriter`: the fork's generic interface with
+  `openPipeHelper` stays; upstream's empty one was dropped.
+- `ViewGroup`: the fork's child drawing order (#304) stays; upstream
+  still has an empty `setChildrenDrawingOrderEnabled`.
+- Taken unchanged: PopupWindow content views dispatch touches in Java
+  like the decor view, `SeekBar` leaves its touches to GTK, and the
+  synthetic-event paths of `onTouchEventInternal` are gone.
+
 # Sending a fix upstream
 
 Upstream code follows upstream's `doc/CodeStyle.md` and clang-format
