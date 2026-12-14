@@ -76,7 +76,8 @@ JNIEXPORT jlong JNICALL Java_android_graphics_Bitmap_native_1create_1texture(JNI
 		 * small bitmaps does not need the GL context GTK sets up for the first
 		 * dmabuf texture of a display (12 MB of GPU memory).
 		 */
-		if (g_thread_self() == main_thread_id && width * height > SMALL_BITMAP_PIXELS)
+		const char *dbg_mode = getenv("DBG_BMP");
+		if (g_thread_self() == main_thread_id && (width * height > SMALL_BITMAP_PIXELS || (dbg_mode && dbg_mode[0] == 'g')) && !(dbg_mode && dbg_mode[0] == 'c'))
 			renderer = bitmap_gpu_renderer();
 		if (renderer) {
 			texture = gsk_renderer_render_texture(renderer, node, &bounds); dbg_gpu = 1;
