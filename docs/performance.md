@@ -642,26 +642,26 @@ seconds after the end. Now, as in Android's `SoundPool`:
 
 **Duolingo** (copy of the owner's data, chess course, the same exercise
 played the same way on both engines, hidden cage 1116x2484 at scale 3,
-sound to a null sink, 2026-12-15; engine before: the installed BaseApp,
-after: the PR's CI build without the 30 s open stream):
+sound to a null sink, 2026-12-15; engine before: the installed BaseApp;
+after 1: the PR's first CI build, output closed 3 s after a sound;
+after 2: the merged build, output open from the load and for 30 s):
 
-| | before | after |
-|---|---|---|
-| threads for sound while lesson sounds play | 5 to 9 (`typefind*`, `multiqueue*:src`, `aqueue:src`), 5 left between sounds | 2 (`atl-mixer`, PulseAudio's `threaded-ml`), 0 once idle |
-| GStreamer plugin libraries loaded | 11 (playback, mpg123, pulseaudio, audioconvert, audioresample, ...) | 0 (libavformat and `libtranslation_layer_media` instead) |
-| wrong move: tap to first sound | 1608 ms | 1090 ms |
-| correct move: tap to sound | 573 ms | 547 ms |
-| GOT IT: tap to sound | 513 ms | 836 ms |
-| GPU memory, PSS | 160 to 350 MB, 675 to 702 MB | 188 to 248 MB, 683 to 708 MB |
+| | before | after 1 | after 2 |
+|---|---|---|---|
+| threads for sound while lesson sounds play | 5 to 9 (`typefind*`, `multiqueue*:src`, `aqueue:src`), 5 left between sounds | 2 (`atl-mixer`, PulseAudio's `threaded-ml`), 0 once idle | the same, 0 after 30 s idle |
+| GStreamer plugin libraries loaded | 11 (playback, mpg123, pulseaudio, audioconvert, audioresample, ...) | 0 (libavformat and `libtranslation_layer_media` instead) | 0 |
+| wrong move: tap to first sound | 1608 ms | 1090 ms | 919 ms |
+| correct move: tap to sound | 573 ms | 547 ms | 465 ms |
+| GOT IT: tap to sound | 513 ms | 836 ms | 674 ms |
+| GPU memory, PSS | 160 to 350 MB, 675 to 702 MB | 188 to 248 MB, 683 to 708 MB | 144 to 329 MB, 685 to 703 MB |
 
 Tap to sound includes the app's own animation and one sample each, so
-only the 0.5 s of the first case is clearly the pipeline's start (the
-GOT IT sound came after a pause of 9 s, when the stream of that build
-was closed; the 30 s open stream was added after this run). GPU memory
+only the 0.5 to 0.7 s of the first case is clearly the pipeline's
+start; GOT IT stays within the spread of the animation. GPU memory
 and PSS differ by less than their noise in this app (Rive animations):
 the pipelines had no GL since 2026-11-17, so the 12 MB GPU and 39
-threads of item 3 were already gone. The same app ran 5 minutes on the
-CI build without errors.
+threads of item 3 were already gone. Both CI builds ran 5 minutes in
+Duolingo without errors.
 
 **Chooser 1.5.0** (F-Droid; empty data, F-Droid's deployment, the same
 cage; `tools/perf-start.py`, values at 25 s): its three sounds load
