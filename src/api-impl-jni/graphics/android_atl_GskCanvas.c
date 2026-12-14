@@ -316,7 +316,7 @@ static void text_entry_init(struct text_entry *entry, const char *text, struct A
 	entry->width = rect.width;
 	entry->baseline = (float)pango_layout_get_baseline(layout) / PANGO_SCALE;
 	GtkSnapshot *snapshot = gtk_snapshot_new();
-	gtk_snapshot_append_layout(snapshot, layout, &paint->color);
+	atl_snapshot_append_text(snapshot, layout, paint);
 	entry->node = gtk_snapshot_free_to_node(snapshot);
 	g_object_unref(layout);
 }
@@ -328,7 +328,7 @@ JNIEXPORT void JNICALL Java_android_atl_GskCanvas_native_1drawText(JNIEnv *env, 
 	const char *str = (*env)->GetStringUTFChars(env, text, NULL);
 	struct text_entry local = {0};
 	struct text_entry *entry = &local;
-	if (g_thread_self() == main_thread_id && paint->font) {
+	if (g_thread_self() == main_thread_id && paint->font && !paint->is_stroke && !paint->has_shadow) {
 		struct text_key lookup = {.text = (char *)str, .font = paint->font, .color = paint->color};
 		if (!text_nodes)
 			text_nodes = g_hash_table_new_full(text_key_hash, text_key_equal, text_key_free, text_entry_free);
