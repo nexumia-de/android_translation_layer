@@ -28,6 +28,11 @@ id>` or `flatpak run --env=NAME=value <app id>`.
 | `ATL_NAVIGATION=buttons\|gesture\|both` | How Android's back is offered: header button, edge swipe or both | `both` | [Back navigation](navigation.md) |
 | `ATL_APP_LANGUAGE=<language>` | The app's language instead of the session's (`de`, `sr-Latn`); set on the app's App info page | the session's (`LC_MESSAGES`, `LANGUAGE`) | [Installing apps](installing-apps.md#installing-an-apk-as-its-own-flatpak) |
 | `ATL_APP_REGION=<region>` | The app's region instead of the session's (`AT`, `419`): formats and the country apps take as the user's | the session's (`LC_TIME`) | [Installing apps](installing-apps.md#installing-an-apk-as-its-own-flatpak) |
+| `ATL_DOMAIN_FILTER=off` | Turns the domain filter off: no server log, nothing blocked (also `0`, `no`, `false`); for all apps from the "Android apps" page (global override) | on | [Domain filter](domain-filter.md) |
+| `ATL_DOMAIN_RULES=<rules>` | This app's server rules, comma-separated: `-name` block, `+name` allow, `!list` tracker list off; names include their subdomains, IPs match exactly; set on App info's Servers page | none | [Domain filter](domain-filter.md#rules) |
+| `ATL_DOMAIN_RULES_ALL=<rules>` | The same for all apps (global override, "Android apps" page); an app's own rules come first | none | [Domain filter](domain-filter.md#rules) |
+| `ATL_DOMAIN_LIST=<file>` | Tracker block list to use (sorted, one name per line) | `/app/share/atl/blocked-domains` of the engine | [Domain filter](domain-filter.md#block-list) |
+| `ATL_DOMAIN_LOG=<file>` | Where the server log is written (tests) | `~/.var/app/<id>/config/atl/domains`; none outside a per-app Flatpak | [Domain filter](domain-filter.md#log) |
 | `ATL_ENABLE_NOTIFICATION_LISTENER=1` | Give the app's `NotificationListenerService` the phone's notifications (Gadgetbridge) | off | [App audit](app-audit.md) |
 | `ATL_UNIFIEDPUSH_DISTRIBUTOR=<name>` | UnifiedPush distributor to use when several are installed | the first found | [Push messages](push.md) |
 | `ATL_WIDEVINE_CDM=<file>` | Path of `libwidevinecdm.so` | `~/.local/share/widevine/libwidevinecdm.so` | [Widevine](widevine.md) |

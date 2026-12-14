@@ -1,14 +1,16 @@
 /* --app-info PACKAGE: Android's "App info" for an app in its own Flatpak (docs/hardening-roadmap.md,
  * phase 4, place 3). Runs on the host, never in the app's sandbox, so the app cannot draw over it or
  * change it. Shows what GNOME Settings does not: internet (a Flatpak user override), the answers of
- * the permissions without a portal (permission store table de.nexumia.atl), the app's language and
- * region, clear data and uninstall; "More permissions" opens the app's page in GNOME Settings. App stores get "Update apps
+ * the permissions without a portal (permission store table de.nexumia.atl), the servers the app
+ * contacted with their block rules (servers_page.c), the app's language and region, clear data and
+ * uninstall; "More permissions" opens the app's page in GNOME Settings. App stores get "Update apps
  * without asking" (docs/installing-apps.md, "Updates without asking"). */
 
 #include <adwaita.h>
 #include <string.h>
 
 #include "app_info.h"
+#include "servers_page.h"
 
 #define APP_PREFIX  "de.nexumia.atl."
 #define STORE_NAME  "org.freedesktop.impl.portal.PermissionStore"
@@ -184,6 +186,18 @@ static void internet_toggled(AdwSwitchRow *row, GParamSpec *pspec, struct app_in
 		changed_static_permission(info);
 	else
 		adw_toast_overlay_add_toast(info->toasts, adw_toast_new("Could not change internet access"));
+}
+
+/* -------- servers (docs/domain-filter.md) -------- */
+
+static void servers_changed(gpointer data)
+{
+	changed_static_permission(data);
+}
+
+static void servers_activated(AdwActionRow *row, struct app_info *info)
+{
+	servers_page_show(GTK_WIDGET(info->window), info->id, info->package, GTK_WIDGET(row), servers_changed, info);
 }
 
 /* -------- language and region -------- */
@@ -982,6 +996,17 @@ void app_info_show(GtkApplication *app, const char *package, const char *prgname
 		adw_action_row_set_subtitle(ADW_ACTION_ROW(row), "Connect to any server");
 		adw_switch_row_set_active(ADW_SWITCH_ROW(row), network == 1);
 		g_signal_connect(row, "notify::active", G_CALLBACK(internet_toggled), info);
+		adw_preferences_group_add(ADW_PREFERENCES_GROUP(permissions), row);
+	}
+	if (app_requests(info, "android.permission.INTERNET") != 0 || network == 1) {
+		GtkWidget *row = adw_action_row_new();
+		adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row), "Servers");
+		char *summary = servers_summary(info->id);
+		adw_action_row_set_subtitle(ADW_ACTION_ROW(row), summary);
+		g_free(summary);
+		adw_action_row_add_suffix(ADW_ACTION_ROW(row), gtk_image_new_from_icon_name("go-next-symbolic"));
+		gtk_list_box_row_set_activatable(GTK_LIST_BOX_ROW(row), TRUE);
+		g_signal_connect(row, "activated", G_CALLBACK(servers_activated), info);
 		adw_preferences_group_add(ADW_PREFERENCES_GROUP(permissions), row);
 	}
 	for (gsize i = 0; i < G_N_ELEMENTS(permission_rows); i++) {

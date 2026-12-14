@@ -1,6 +1,8 @@
 #include <gio/gunixinputstream.h>
 #include <gtk/gtk.h>
 #include <webkit/webkit.h>
+#include <dlfcn.h>
+#include <stdlib.h>
 #include <string.h>
 
 /* built as libtranslation_layer_webkit.so, which WebView.java loads before
@@ -204,6 +206,43 @@ static gboolean decide_policy(WebKitWebView *web_view, WebKitPolicyDecision *dec
 	return FALSE;
 }
 
+/* initialization data of ATL's web process extension (src/webkit-extension): the user agent the
+ * app set where WebKit refuses it, and the domain filter's settings (docs/domain-filter.md), so web
+ * processes check WebView requests like the app's own lookups */
+static GVariant *extension_data(const char *user_agent)
+{
+	GVariantBuilder builder;
+	g_variant_builder_init(&builder, G_VARIANT_TYPE_VARDICT);
+	g_variant_builder_add(&builder, "{sv}", "user-agent", g_variant_new_string(user_agent ? user_agent : ""));
+	const char *const settings[][2] = {
+		{"domain-filter", "ATL_DOMAIN_FILTER"},
+		{"domain-rules", "ATL_DOMAIN_RULES"},
+		{"domain-rules-all", "ATL_DOMAIN_RULES_ALL"},
+		{"domain-list", "ATL_DOMAIN_LIST"},
+	};
+	for (size_t i = 0; i < G_N_ELEMENTS(settings); i++) {
+		const char *value = getenv(settings[i][1]);
+		if (value)
+			g_variant_builder_add(&builder, "{sv}", settings[i][0], g_variant_new_string(value));
+	}
+	return g_variant_builder_end(&builder);
+}
+
+/* a host a page requested, sent once per web process by the extension: written to the app's
+ * server log by the main executable (src/main-executable/domain_hooks.c) */
+static gboolean web_view_user_message(WebKitWebView *webview, WebKitUserMessage *message, gpointer data)
+{
+	if (g_strcmp0(webkit_user_message_get_name(message), "atl-domain"))
+		return FALSE;
+	static int (*note)(const char *host);
+	if (!note)
+		note = dlsym(RTLD_DEFAULT, "atl_domain_filter_note");
+	GVariant *parameters = webkit_user_message_get_parameters(message);
+	if (note && parameters && g_variant_is_of_type(parameters, G_VARIANT_TYPE_STRING))
+		note(g_variant_get_string(parameters, NULL));
+	return TRUE;
+}
+
 /* many apps use webview just for fingerprinting or displaying ads, which seems like a waste of
  * resources even if we deal with fingerprinting and ads in some other way in the future. So the
  * widget of a WebView is an empty box, and the web view goes into it when the first page is loaded.
@@ -228,6 +267,7 @@ static WebKitWebView *get_web_view(GtkWidget *box, gboolean javascript_enabled)
 			webkit_security_manager_register_uri_scheme_as_cors_enabled(security_manager, "atl-bridge");
 			webkit_security_manager_register_uri_scheme_as_secure(security_manager, "atl-bridge");
 			webkit_web_context_set_web_process_extensions_directory(webkit_web_view_get_context(WEBKIT_WEB_VIEW(webview)), ATL_WEBKIT_EXTENSION_DIR);
+			webkit_web_context_set_web_process_extensions_initialization_user_data(webkit_web_view_get_context(WEBKIT_WEB_VIEW(webview)), extension_data(NULL));
 			uri_scheme_registered = TRUE;
 		}
 		/* debugging: the page's console.log and errors on stdout */
@@ -237,6 +277,7 @@ static WebKitWebView *get_web_view(GtkWidget *box, gboolean javascript_enabled)
 		g_signal_connect(manager, "script-message-received::atlBridge", G_CALLBACK(bridge_message_cb), wrapper);
 		webkit_user_content_manager_register_script_message_handler(manager, "atlBridge", NULL);
 		g_signal_connect(webview, "load-changed", G_CALLBACK(web_view_load_changed), wrapper);
+		g_signal_connect(webview, "user-message-received", G_CALLBACK(web_view_user_message), NULL);
 		g_signal_connect(webview, "decide-policy", G_CALLBACK(decide_policy), wrapper);
 		g_signal_connect(webview, "notify::uri", G_CALLBACK(web_view_uri_changed), wrapper);
 	}
@@ -368,7 +409,7 @@ static void set_user_agent(WebKitWebView *webview, const char *user_agent)
 	if (valid)
 		webkit_settings_set_user_agent(webkit_web_view_get_settings(webview), user_agent);
 	const char *for_extension = valid ? "" : user_agent;
-	webkit_web_context_set_web_process_extensions_initialization_user_data(webkit_web_view_get_context(webview), g_variant_new_string(for_extension));
+	webkit_web_context_set_web_process_extensions_initialization_user_data(webkit_web_view_get_context(webview), extension_data(for_extension));
 	webkit_web_view_send_message_to_page(webview, webkit_user_message_new("atl-user-agent", g_variant_new_string(for_extension)), NULL, NULL, NULL);
 }
 
