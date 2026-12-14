@@ -19,8 +19,9 @@ import java.util.Map;
 
 public class MediaPlayer {
 	/* the native player (atl_player, in libtranslation_layer_media, loaded on
-	 * first use); created on the first call that needs it, so a player that
-	 * is only prepared (sound effects) costs no GStreamer pipeline */
+	 * first use); created on the first call that needs it. Clips up to 10 s are
+	 * decoded to memory and mixed like SoundPool's sounds, longer media play
+	 * through a GStreamer pipeline. */
 	private long gtk_media_stream;
 	private String path;
 
