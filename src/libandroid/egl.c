@@ -857,6 +857,31 @@ static void redraw_later(SurfaceViewWidget *surface_view_widget)
 
 static gboolean queue_texture(gpointer data);
 
+/* DEBUG (never merge): swap statistics every 5 s, for #285/#286 measurements */
+static gint dbg_swaps, dbg_spare;
+static gint dbg_shown, dbg_skipped;
+static gint64 dbg_start, dbg_last_show, dbg_gap_max, dbg_frame0;
+static void dbg_tick(GtkWidget *widget)
+{
+	gint64 now = g_get_monotonic_time();
+	GdkFrameClock *clock = widget ? gtk_widget_get_frame_clock(widget) : NULL;
+	gint64 frame = clock ? gdk_frame_clock_get_frame_counter(clock) : 0;
+	if (!dbg_start) {
+		dbg_start = now;
+		dbg_frame0 = frame;
+	}
+	if (now - dbg_start >= 5000000) {
+		fprintf(stderr, "DBGSWAP %.1f s: swaps %d spare %d shown %d skipped %d gap_max %.1f ms gtk_frames %ld\n",
+		        (now - dbg_start) / 1e6, g_atomic_int_get(&dbg_swaps), g_atomic_int_get(&dbg_spare), dbg_shown, dbg_skipped, dbg_gap_max / 1e3, (long)(frame - dbg_frame0));
+		g_atomic_int_set(&dbg_swaps, 0);
+		g_atomic_int_set(&dbg_spare, 0);
+		dbg_shown = dbg_skipped = 0;
+		dbg_gap_max = 0;
+		dbg_start = now;
+		dbg_frame0 = frame;
+	}
+}
+
 static gboolean frame_rendered(int fd, GIOCondition condition, gpointer data)
 {
 	struct atl_surface_buffer *buffer = data;
@@ -892,6 +917,8 @@ static gboolean queue_texture(gpointer data)
 	}
 	if (buffer != atl_surface->front_buffer) {
 		/* the app has swapped again since: this frame is not shown */
+		dbg_skipped++;
+		dbg_tick(atl_surface->surface_view_widget ? GTK_WIDGET(atl_surface->surface_view_widget) : NULL);
 		release_buffer(buffer);
 		return G_SOURCE_REMOVE;
 	}
@@ -914,6 +941,14 @@ static gboolean queue_texture(gpointer data)
 	surface_view_widget_set_texture(surface_view_widget, g_object_ref(texture), TRUE, redraw && atl_surface->blocks);
 	if (redraw && !atl_surface->blocks)
 		redraw_later(surface_view_widget);
+	{
+		gint64 t = g_get_monotonic_time();
+		if (dbg_last_show && t - dbg_last_show > dbg_gap_max)
+			dbg_gap_max = t - dbg_last_show;
+		dbg_last_show = t;
+		dbg_shown++;
+		dbg_tick(GTK_WIDGET(surface_view_widget));
+	}
 	return G_SOURCE_REMOVE;
 }
 
@@ -987,7 +1022,9 @@ EGLBoolean bionic_eglSwapBuffers(EGLDisplay display, EGLSurface surface)
 		buffer_fence(atl_surface->back_buffer, display); // flushes
 	else
 		glFlush();
+	g_atomic_int_inc(&dbg_swaps);
 	if (atl_surface->back_buffer == &atl_surface->buffers[MAX_BUFFERS]) {
+		g_atomic_int_inc(&dbg_spare);
 		/* a dropped frame: continue with a buffer GTK gave back meanwhile, if any */
 		acquire_back_buffer(atl_surface, native_window, 0);
 		gint64 now = g_get_monotonic_time();
