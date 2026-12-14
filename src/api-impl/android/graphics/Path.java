@@ -252,7 +252,24 @@ public class Path {
 			return true;
 		}
 		/*
-		 * The result is computed with regions: both paths are rasterized. Apps do this
+		 * Rectangles and rounded rectangles, the cases apps use, are computed exactly:
+		 * no staircase, no rasterizing, and the result keeps its curves.
+		 */
+		if ((op == Op.DIFFERENCE || op == Op.INTERSECT) && !path1.fillType.inverse && !path2.fillType.inverse) {
+			int[] evenOdd = new int[1];
+			long exact = native_op_exact(path1.getGskPath(), path2.getGskPath(), op == Op.DIFFERENCE ? 0 : 1, evenOdd);
+			if (exact != 0) {
+				synchronized (this) {
+					native_reset(path, builder);
+					path = 0;
+					builder = exact;
+					fillType = evenOdd[0] != 0 ? FillType.EVEN_ODD : FillType.WINDING;
+				}
+				return true;
+			}
+		}
+		/*
+		 * Otherwise the result is computed with regions: both paths are rasterized. Apps do this
 		 * in every frame with the same shapes (Compose: a border is the outer shape
 		 * minus the inner one; 8 % of the main thread's time on Duolingo's home screen),
 		 * so the last results are kept, by the content of the two paths.
@@ -349,5 +366,6 @@ public class Path {
 	private static native void native_get_bounds(long path, RectF rect);
 	private static native long native_transform(long path, long matrix);
 	private static native long native_content_hash(long path);
+	private static native long native_op_exact(long path1, long path2, int op, int[] evenOdd);
 	private static native boolean native_contains(long path, int fill_rule, boolean inverse, float x, float y);
 }

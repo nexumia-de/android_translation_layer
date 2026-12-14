@@ -59,6 +59,7 @@ class IPackageMoveObserver {}
 public class PackageManager {
 
 	private final static String TAG = "PackageManager";
+	private final static java.util.Set<String> unknownFeaturesLogged = java.util.Collections.synchronizedSet(new java.util.HashSet<String>());
 
 	/**
 	 * This exception is thrown when a given package, application, or component
@@ -2285,7 +2286,8 @@ public class PackageManager {
 				/* NFC through pcscd: the phone's reader, or any PC/SC reader */
 				return android.nfc.NfcAdapter.getDefaultAdapter(null) != null;
 			default:
-				Slog.e(TAG, "!!!!!!! hasSystemFeature: case >" + name + "< is not implemented yet");
+				if (unknownFeaturesLogged.add(name))
+					Slog.e(TAG, "!!!!!!! hasSystemFeature: case >" + name + "< is not implemented yet");
 				return false;
 		}
 	}
