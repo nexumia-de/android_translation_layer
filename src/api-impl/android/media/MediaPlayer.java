@@ -18,8 +18,9 @@ import java.io.IOException;
 import java.util.Map;
 
 public class MediaPlayer {
-	/* the native player; created on the first call that needs it, so a player
-	 * that is only prepared (sound effects) costs no GStreamer pipeline */
+	/* the native player (atl_player, in libtranslation_layer_media, loaded on
+	 * first use); created on the first call that needs it, so a player that
+	 * is only prepared (sound effects) costs no GStreamer pipeline */
 	private long gtk_media_stream;
 	private String path;
 
@@ -42,6 +43,8 @@ public class MediaPlayer {
 	}
 	public interface MediaPlayerControl {
 	}
+
+	private static boolean nativeLoaded;
 
 	private OnCompletionListener completionListener;
 	private OnPreparedListener preparedListener;
@@ -111,6 +114,12 @@ public class MediaPlayer {
 			if (path == null) {
 				Slog.w("MediaPlayer", "no data source set");
 				return 0;
+			}
+			synchronized (MediaPlayer.class) {
+				if (!nativeLoaded) {
+					System.loadLibrary("translation_layer_media");
+					nativeLoaded = true;
+				}
 			}
 			gtk_media_stream = native_create(path);
 			native_setLooping(gtk_media_stream, looping);
