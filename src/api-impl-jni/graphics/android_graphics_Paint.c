@@ -227,3 +227,17 @@ JNIEXPORT jint JNICALL Java_android_graphics_Paint_native_1get_1font_1metrics_1i
 	pango_font_metrics_unref(font_metrics);
 	return height;
 }
+
+JNIEXPORT void JNICALL Java_android_graphics_Paint_native_1set_1shadow_1layer(JNIEnv *env, jclass clazz, jlong paint_ptr, jfloat radius, jfloat dx, jfloat dy, jint color)
+{
+	struct AndroidPaint *paint = _PTR(paint_ptr);
+	/* Android: a radius of 0 (or less) removes the shadow layer */
+	paint->has_shadow = radius > 0 && ((color >> 24) & 0xFF) != 0;
+	paint->shadow_radius = radius;
+	paint->shadow_dx = dx;
+	paint->shadow_dy = dy;
+	paint->shadow_color.red = ((color >> 16) & 0xFF) / 255.f;
+	paint->shadow_color.green = ((color >> 8) & 0xFF) / 255.f;
+	paint->shadow_color.blue = (color & 0xFF) / 255.f;
+	paint->shadow_color.alpha = ((color >> 24) & 0xFF) / 255.f;
+}
