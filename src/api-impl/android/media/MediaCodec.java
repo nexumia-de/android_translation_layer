@@ -10,6 +10,7 @@ import java.util.ArrayDeque;
 import java.util.Queue;
 
 public class MediaCodec {
+	private static final boolean DEBUG = System.getenv("ATL_DEBUG_MEDIA") != null;
 
 	public static final int BUFFER_FLAG_END_OF_STREAM = 0x4;
 
@@ -40,7 +41,7 @@ public class MediaCodec {
 	}
 
 	public void configure(MediaFormat format, Surface surface, MediaCrypto crypto, int flags) {
-		System.out.println("MediaCodec.configure(" + format + ", " + surface + ", " + crypto + ", " + flags + "): codecName=" + codecName);
+		if (DEBUG) System.out.println("MediaCodec.configure(" + format + ", " + surface + ", " + crypto + ", " + flags + "): codecName=" + codecName);
 		this.mediaFormat = format;
 		this.crypto = crypto;
 
@@ -75,7 +76,7 @@ public class MediaCodec {
 	}
 
 	public void start() {
-		System.out.println("MediaCodec.start(): codecName=" + codecName);
+		if (DEBUG) System.out.println("MediaCodec.start(): codecName=" + codecName);
 		native_start(native_codec);
 	}
 
@@ -241,13 +242,13 @@ public class MediaCodec {
 	}
 
 	public void setVideoScalingMode(int mode) {
-		System.out.println("MediaCodec.setVideoScalingMode(" + mode + "): codecName=" + codecName);
+		if (DEBUG) System.out.println("MediaCodec.setVideoScalingMode(" + mode + "): codecName=" + codecName);
 	}
 
 	public void stop() {}
 
 	public void release() {
-		System.out.println("MediaCodec.release(): codecName=" + codecName);
+		if (DEBUG) System.out.println("MediaCodec.release(): codecName=" + codecName);
 		if (native_codec != 0) {
 			if (outputBuffers != null) {
 				for (int i = 0; i < outputBuffers.length; i++) {
@@ -292,7 +293,7 @@ public class MediaCodec {
 	}
 
 	public static MediaCodec createEncoderByType(String type) throws IOException {
-		System.out.println("MediaCodec.createEncoderByType(" + type + ")");
+		if (DEBUG) System.out.println("MediaCodec.createEncoderByType(" + type + ")");
 		throw new IOException("encoder not yet implemented");
 	}
 

@@ -296,9 +296,14 @@ ANativeWindow *ANativeWindow_fromSurface(JNIEnv *env, jobject surface)
 	pos.x += off_x;
 	pos.y += off_y;
 
-	printf("XXXXX: SurfaceView widget: %p (%s), width: %d, height: %d\n", surface_view_widget, gtk_widget_get_name(surface_view_widget), width, height);
-	printf("XXXXX: SurfaceView widget: x: %lf, y: %lf\n", pos.x, pos.y);
-	printf("XXXXX: native offset: x: %lf, y: %lf\n", off_x, off_y);
+	static int debug = -1;
+	if (debug < 0)
+		debug = getenv("ATL_DEBUG_EGL") != NULL;
+	if (debug) {
+		printf("XXXXX: SurfaceView widget: %p (%s), width: %d, height: %d\n", surface_view_widget, gtk_widget_get_name(surface_view_widget), width, height);
+		printf("XXXXX: SurfaceView widget: x: %lf, y: %lf\n", pos.x, pos.y);
+		printf("XXXXX: native offset: x: %lf, y: %lf\n", off_x, off_y);
+	}
 
 	struct ANativeWindow *native_window = calloc(1, sizeof(struct ANativeWindow));
 	native_window->refcount = 1; // probably, 0 doesn't work

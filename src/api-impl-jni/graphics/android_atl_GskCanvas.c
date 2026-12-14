@@ -110,7 +110,8 @@ JNIEXPORT void JNICALL Java_android_atl_GskCanvas_native_1drawPath(JNIEnv *env, 
 	}
 	GskPath *gtk_path = atl_path_for_gtk(path, FALSE);
 	if (paint->is_stroke) {
-		if (gtk_path)
+		/* the same path with another stroke (dash offset, width) is another entry of GTK's cache */
+		if (gtk_path && atl_stroke_drawn_before(gtk_path, paint->gsk_stroke))
 			gtk_snapshot_append_stroke(snapshot, gtk_path, paint->gsk_stroke, &paint->color);
 		else
 			append_path_uncached(snapshot, path, paint->gsk_stroke, GSK_FILL_RULE_WINDING, &paint->color);
