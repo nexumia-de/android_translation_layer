@@ -179,6 +179,14 @@ JNIEXPORT jlong JNICALL Java_android_graphics_Path_native_1content_1hash
 
 /*
  * Class:     android_graphics_Path
+ * Method:    native_op_exact
+ * Signature: (JJI[I)J
+ */
+JNIEXPORT jlong JNICALL Java_android_graphics_Path_native_1op_1exact
+  (JNIEnv *, jclass, jlong, jlong, jint, jintArray);
+
+/*
+ * Class:     android_graphics_Path
  * Method:    native_contains
  * Signature: (JIZFF)Z
  */

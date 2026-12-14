@@ -9,6 +9,24 @@
 
 #include "../generated_headers/android_atl_GskCanvas.h"
 
+/*
+ * An ALPHA_8 bitmap is only a coverage mask: Android draws it in the paint's colour. This is how
+ * libass based subtitles (Crunchyroll) draw their fill, outline and shadow layers, each as one
+ * mask with the colour of its layer.
+ */
+static void append_bitmap_texture(GtkSnapshot *snapshot, GdkTexture *texture, const graphene_rect_t *rect, const struct AndroidPaint *paint)
+{
+	if (gdk_texture_get_format(texture) != GDK_MEMORY_A8) {
+		gtk_snapshot_append_texture(snapshot, texture, rect);
+		return;
+	}
+	gtk_snapshot_push_mask(snapshot, GSK_MASK_MODE_ALPHA);
+	gtk_snapshot_append_texture(snapshot, texture, rect);
+	gtk_snapshot_pop(snapshot);
+	gtk_snapshot_append_color(snapshot, &paint->color, rect);
+	gtk_snapshot_pop(snapshot);
+}
+
 JNIEXPORT void JNICALL Java_android_atl_GskCanvas_native_1drawBitmap__JJIIIIJ(JNIEnv *env, jclass this_class, jlong snapshot_ptr, jlong texture_ptr, jint x, jint y, jint width, jint height, jlong paint_ptr)
 {
 	GdkSnapshot *snapshot = (GdkSnapshot *)_PTR(snapshot_ptr);
@@ -17,7 +35,7 @@ JNIEXPORT void JNICALL Java_android_atl_GskCanvas_native_1drawBitmap__JJIIIIJ(JN
 	if (paint->use_color_filter) {
 		gtk_snapshot_push_color_matrix(snapshot, &paint->color_matrix, &paint->color_offset);
 	}
-	gtk_snapshot_append_texture(snapshot, texture, &GRAPHENE_RECT_INIT(x, y, width, height));
+	append_bitmap_texture(snapshot, texture, &GRAPHENE_RECT_INIT(x, y, width, height), paint);
 	if (paint->use_color_filter)
 		gtk_snapshot_pop(snapshot);
 }
@@ -35,7 +53,7 @@ JNIEXPORT void JNICALL Java_android_atl_GskCanvas_native_1drawBitmap__JJIIIIIIII
 	float yscale = height / (float)src_height;
 	float scaled_width = gdk_texture_get_width(texture) * xscale;
 	float scaled_height = gdk_texture_get_height(texture) * yscale;
-	gtk_snapshot_append_texture(snapshot, texture, &GRAPHENE_RECT_INIT(x - src_x * xscale, y - src_y * yscale, scaled_width, scaled_height));
+	append_bitmap_texture(snapshot, texture, &GRAPHENE_RECT_INIT(x - src_x * xscale, y - src_y * yscale, scaled_width, scaled_height), paint);
 	gtk_snapshot_pop(snapshot);
 	if (paint->use_color_filter)
 		gtk_snapshot_pop(snapshot);
@@ -110,7 +128,8 @@ JNIEXPORT void JNICALL Java_android_atl_GskCanvas_native_1drawPath(JNIEnv *env, 
 	}
 	GskPath *gtk_path = atl_path_for_gtk(path, FALSE);
 	if (paint->is_stroke) {
-		if (gtk_path)
+		/* the same path with another stroke (dash offset, width) is another entry of GTK's cache */
+		if (gtk_path && atl_stroke_drawn_before(gtk_path, paint->gsk_stroke))
 			gtk_snapshot_append_stroke(snapshot, gtk_path, paint->gsk_stroke, &paint->color);
 		else
 			append_path_uncached(snapshot, path, paint->gsk_stroke, GSK_FILL_RULE_WINDING, &paint->color);
@@ -316,7 +335,7 @@ static void text_entry_init(struct text_entry *entry, const char *text, struct A
 	entry->width = rect.width;
 	entry->baseline = (float)pango_layout_get_baseline(layout) / PANGO_SCALE;
 	GtkSnapshot *snapshot = gtk_snapshot_new();
-	gtk_snapshot_append_layout(snapshot, layout, &paint->color);
+	atl_snapshot_append_text(snapshot, layout, paint);
 	entry->node = gtk_snapshot_free_to_node(snapshot);
 	g_object_unref(layout);
 }
@@ -328,7 +347,7 @@ JNIEXPORT void JNICALL Java_android_atl_GskCanvas_native_1drawText(JNIEnv *env, 
 	const char *str = (*env)->GetStringUTFChars(env, text, NULL);
 	struct text_entry local = {0};
 	struct text_entry *entry = &local;
-	if (g_thread_self() == main_thread_id && paint->font) {
+	if (g_thread_self() == main_thread_id && paint->font && !paint->is_stroke && !paint->has_shadow) {
 		struct text_key lookup = {.text = (char *)str, .font = paint->font, .color = paint->color};
 		if (!text_nodes)
 			text_nodes = g_hash_table_new_full(text_key_hash, text_key_equal, text_key_free, text_entry_free);

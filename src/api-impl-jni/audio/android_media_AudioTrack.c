@@ -9,6 +9,22 @@
 #include "audio.h"
 
 #include "../generated_headers/android_media_AudioTrack.h"
+#include <stdlib.h>
+
+/* chatty per-stream logging, off unless ATL_DEBUG_MEDIA is set */
+static int atl_debug_media(void)
+{
+	static int enabled = -1;
+	if (enabled < 0)
+		enabled = getenv("ATL_DEBUG_MEDIA") != NULL;
+	return enabled;
+}
+#define DEBUG_PRINTF(...) \
+	do { \
+		if (atl_debug_media()) \
+			printf(__VA_ARGS__); \
+	} while (0)
+
 
 JNIEXPORT void JNICALL Java_android_media_AudioTrack_native_1constructor(JNIEnv *env, jobject this, jint streamType, jint rate, jint channel_config, jint audioFormat, jint buffer_size, jint mode)
 {
@@ -75,21 +91,21 @@ JNIEXPORT void JNICALL Java_android_media_AudioTrack_native_1constructor(JNIEnv 
 	/*--↑*/
 
 	/* Resume information */
-	printf("PCM name: '%s'\n", snd_pcm_name(pcm_handle));
+	DEBUG_PRINTF("PCM name: '%s'\n", snd_pcm_name(pcm_handle));
 
-	printf("PCM state: %s\n", snd_pcm_state_name(snd_pcm_state(pcm_handle)));
+	DEBUG_PRINTF("PCM state: %s\n", snd_pcm_state_name(snd_pcm_state(pcm_handle)));
 
 	snd_pcm_hw_params_get_channels(params, &channels_out);
-	printf("channels: %i ", channels_out);
+	DEBUG_PRINTF("channels: %i ", channels_out);
 
 	if (channels_out == 1)
-		printf("(mono)\n");
+		DEBUG_PRINTF("(mono)\n");
 	else if (channels_out == 2)
-		printf("(stereo)\n");
+		DEBUG_PRINTF("(stereo)\n");
 
 	unsigned int tmp;
 	snd_pcm_hw_params_get_rate(params, &tmp, 0);
-	printf("rate: %d bps\n", tmp);
+	DEBUG_PRINTF("rate: %d bps\n", tmp);
 
 	snd_pcm_hw_params_get_period_time(params, &period_time, NULL);
 
@@ -131,7 +147,7 @@ JNIEXPORT jint JNICALL Java_android_media_AudioTrack_getMinBufferSize(JNIEnv *en
 	if ((*env)->ExceptionCheck(env))
 		(*env)->ExceptionDescribe(env);
 
-	printf("\n\nJava_android_media_AudioTrack_getMinBufferSize is returning: %ld\n\n\n", frames * num_channels * 2);
+	DEBUG_PRINTF("\n\nJava_android_media_AudioTrack_getMinBufferSize is returning: %ld\n\n\n", frames * num_channels * 2);
 	return frames * num_channels * 2; // FIXME: 2 bytes = 16 bits (s16)
 }
 
@@ -155,7 +171,7 @@ void periodic_update_callback(snd_async_handler_t *pcm_callback)
 
 	//printf("!!!! GetEnv: %p getenv_ret: %d\n",env, getenv_ret);
 	if (getenv_ret == JNI_EDETACHED) {
-		printf("!!!! JNI_EDETACHED\n");
+		DEBUG_PRINTF("!!!! JNI_EDETACHED\n");
 		attach_ret = (*d->jvm)->AttachCurrentThread(d->jvm, (void **)&env, NULL);
 		// TODO error checking
 	}

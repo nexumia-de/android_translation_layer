@@ -3,6 +3,7 @@
 #include <gtk/gtk.h>
 
 #include <glib-unix.h>
+#include <stdlib.h>
 #include <unistd.h>
 
 #include <wayland-egl.h>
@@ -29,9 +30,14 @@ static struct ANativeWindow *native_window_of_surface(EGLSurface surface)
 	return egl_surface_hashtable ? g_hash_table_lookup(egl_surface_hashtable, surface) : NULL;
 }
 
-// temporary for debugging
+// debugging: ATL_DEBUG_EGL=1
 static void PrintConfigAttributes(EGLDisplay display, EGLConfig config)
 {
+	static int enabled = -1;
+	if (enabled < 0)
+		enabled = getenv("ATL_DEBUG_EGL") != NULL;
+	if (!enabled)
+		return;
 	EGLint value;
 	printf("-------------------------------------------------------------------------------\n");
 	eglGetConfigAttrib(display, config, EGL_CONFIG_ID, &value);

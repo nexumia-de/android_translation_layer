@@ -8,6 +8,7 @@ import java.nio.ByteBuffer;
 import java.util.concurrent.Executor;
 
 public class AudioTrack implements AudioRouting {
+	private static final boolean DEBUG = System.getenv("ATL_DEBUG_MEDIA") != null;
 	public static abstract class StreamEventCallback {
 		public void onTearDown(AudioTrack track) {}
 		public void onPresentationEnded(AudioTrack track) {}
@@ -56,7 +57,7 @@ public class AudioTrack implements AudioRouting {
 		this.bufferSizeInBytes = bufferSizeInBytes;
 		this.mode = mode;
 
-		System.out.println("\n\n\nAudioTrack(" + streamType + ", " + sampleRateInHz + ", " + channelConfig + ", " + audioFormat + ", " + bufferSizeInBytes + ", " + mode + "); called\n\n\n\n");
+		if (DEBUG) System.out.println("\n\n\nAudioTrack(" + streamType + ", " + sampleRateInHz + ", " + channelConfig + ", " + audioFormat + ", " + bufferSizeInBytes + ", " + mode + "); called\n\n\n\n");
 		native_constructor(streamType, sampleRateInHz, channelConfig, audioFormat, bufferSizeInBytes, mode);
 	}
 
@@ -76,7 +77,7 @@ public class AudioTrack implements AudioRouting {
 	}
 
 	public int setPositionNotificationPeriod(int periodInFrames) {
-		System.out.println("\n\nAudioTrack.nsetPositionNotificationPeriod(" + periodInFrames + "); called\n\n\n\n");
+		if (DEBUG) System.out.println("\n\nAudioTrack.nsetPositionNotificationPeriod(" + periodInFrames + "); called\n\n\n\n");
 		return 0; // SUCCESS
 	}
 
@@ -85,7 +86,7 @@ public class AudioTrack implements AudioRouting {
 	}
 
 	public void play() {
-		System.out.println("calling AudioTrack.play()\n");
+		if (DEBUG) System.out.println("calling AudioTrack.play()\n");
 		playbackState = PLAYSTATE_PLAYING;
 		native_play();
 	}
@@ -100,7 +101,7 @@ public class AudioTrack implements AudioRouting {
 	}
 
 	public void release() {
-		System.out.println("calling AudioTrack.release()\n");
+		if (DEBUG) System.out.println("calling AudioTrack.release()\n");
 		native_release();
 	}
 
@@ -179,7 +180,7 @@ public class AudioTrack implements AudioRouting {
 	}
 
 	public void pause() {
-		System.out.println("calling AudioTrack.pause()\n");
+		if (DEBUG) System.out.println("calling AudioTrack.pause()\n");
 		playbackState = PLAYSTATE_PAUSED;
 		native_pause();
 	}
