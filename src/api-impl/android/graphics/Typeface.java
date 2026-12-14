@@ -63,6 +63,7 @@ public class Typeface {
 	}
 
 	private Typeface(String family, int style, int weight, boolean italic, int baseWeight, boolean baseItalic) {
+		System.out.println("FONTDBG new " + family + " style=" + style + " w=" + weight + " i=" + italic);
 		this.family = family;
 		this.style = style;
 		this.weight = weight;
@@ -111,6 +112,7 @@ public class Typeface {
 			return DEFAULT;
 		int weight = weightAndItalic[0];
 		boolean italic = weightAndItalic[1] != 0;
+		System.out.println("FONTDBG fromFile " + path + " " + family + " w=" + weight + " i=" + italic);
 		return new Typeface(family, (weight >= 600 ? BOLD : NORMAL) | (italic ? ITALIC : NORMAL), weight, italic, weight, italic);
 	}
 
