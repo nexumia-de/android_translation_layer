@@ -580,8 +580,8 @@ oat file, compiled again at start and ran. Killing the whole scope
 (`cgroup.kill`, like a power-off): the next `--compile-only` compiled
 from scratch with status 0. Duolingo ran 5 minutes after its
 precompiled start (empty data); its own `files/classes.dex`, which the
-app extracts at run time, is still compiled at start (1.7 s, the known
-dex2oat crash on it).
+app extracts at run time, is still compiled at start (1.7 s, then the
+dex2oat crash on it, fixed in art_standalone PR #14, #291).
 
 `tools/perf-start.py` did not recognise the Wayland log of the Flatpak
 runtime's libwayland (`[1234567.890] {queue}  -> wl_surface#28…`, the
