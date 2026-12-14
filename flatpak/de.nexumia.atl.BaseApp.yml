@@ -219,6 +219,25 @@ modules:
       - type: dir
         path: gms-maps/out
 
+  # the domain filter's tracker block list (docs/domain-filter.md): HaGeZi's Multi LIGHT, wildcard
+  # domains (a name also blocks its subdomains), GPL-3.0. Pinned to a commit; update with
+  # flatpak/update-blocked-domains.sh. Sorted bytewise, the engine searches it in place.
+  - name: blocked-domains
+    buildsystem: simple
+    build-commands:
+      - grep -v -e '^#' -e '^$' light-onlydomains.txt | tr 'A-Z' 'a-z' | LC_ALL=C sort -u > blocked-domains
+      - test $(wc -l < blocked-domains) -gt 10000
+      - install -Dm644 -t /app/share/atl blocked-domains
+      - sed -n 's/^# Version: //p' light-onlydomains.txt > /app/share/atl/blocked-domains.version
+      - install -Dm644 LICENSE /app/share/licenses/atl-blocked-domains/LICENSE
+    sources:
+      - type: file
+        url: https://raw.githubusercontent.com/hagezi/dns-blocklists/6ff80ce8ab48351d9d716f1c81b6603e295f71c9/wildcard/light-onlydomains.txt
+        sha256: f044ca6cf7c7b8ca256ea34dcfa310a32afe8088120b7d1c63cff7644475bafa
+      - type: file
+        url: https://raw.githubusercontent.com/hagezi/dns-blocklists/6ff80ce8ab48351d9d716f1c81b6603e295f71c9/LICENSE
+        sha256: 3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986
+
   - name: cacerts
     buildsystem: simple
     build-commands:

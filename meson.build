@@ -187,6 +187,11 @@ test('app-defaults', find_program('tests/app-defaults/run.sh'), args: [meson.cur
 test('host-locale', executable('host-locale-test', ['tests/host-locale/test.c', 'src/main-executable/host_locale.c'],
                                dependencies: dependency('glib-2.0'), build_by_default: false), suite: 'tools')
 
+# the domain filter: block list, rules, lookups, connections and the log (docs/domain-filter.md)
+test('domain-filter', executable('domain-filter-test', ['tests/domain-filter/test.c', 'src/main-executable/domain_hooks.c', 'src/domain-filter/domain_filter.c'],
+                                 dependencies: [dependency('glib-2.0'), dependency('dl')], build_by_default: false),
+     args: [meson.current_source_dir() / 'tests/domain-filter'], suite: 'tools')
+
 # every ATL_* environment variable is documented (docs/environment-variables.md)
 test('env-docs', find_program('tools/check-env-docs.sh'), suite: 'tools')
 
@@ -392,10 +397,14 @@ shared_library('translation_layer_webkit', [
 
 # loaded by WebKit's web processes: the user agent an app sets where WebKit's own setting
 # refuses it (src/webkit-extension/atl-webkit-extension.c)
-shared_module('atl-webkit-extension', 'src/webkit-extension/atl-webkit-extension.c',
+shared_module('atl-webkit-extension', ['src/webkit-extension/atl-webkit-extension.c', 'src/domain-filter/domain_filter.c'],
               dependencies: [ dependency('webkitgtk-web-process-extension-6.0') ],
+              c_args: ['-DINSTALL_DATADIR="' + get_option('prefix') / get_option('datadir') + '"'],
               install: true,
               install_dir: atl_webkit_extension_dir)
+
+# base domains on App info's Servers page (src/main-executable/servers_page.c); without it the last two labels
+libpsl_dep = dependency('libpsl', required: false)
 
 # atl.gresources.xml
 resources = gnome.compile_resources('com.gitlab.android_translation_layer.android_translation_layer', files('src/main-executable/atl.gresource.xml'))
@@ -412,12 +421,15 @@ executable('android-translation-layer', [
                                         	'src/main-executable/bionic_compat.c',
                                         	'src/main-executable/host_locale.c',
                                         	'src/main-executable/libc_bio_path_overrides.c',
+                                        	'src/main-executable/domain_hooks.c',
+                                        	'src/main-executable/servers_page.c',
+                                        	'src/domain-filter/domain_filter.c',
                                         	resources
                                         ],
                                         include_directories: shared_includes_dir,
                                         install: true,
                                         dependencies: [
-                                        	dependency('gtk4'), dependency('jni'), declare_dependency(link_with: libtranslationlayer_so), libart_dep, dependency('dl'), libdl_bio_dep, libc_bio_dep, dependency('libportal'), dependency('fontconfig'), dependency('libadwaita-1'), upcalls_header
+                                        	dependency('gtk4'), dependency('jni'), declare_dependency(link_with: libtranslationlayer_so), libart_dep, dependency('dl'), libdl_bio_dep, libc_bio_dep, dependency('libportal'), dependency('fontconfig'), dependency('libadwaita-1'), upcalls_header, libpsl_dep
                                         ],
                                         link_args: [
                                         	'-rdynamic'
@@ -426,5 +438,6 @@ executable('android-translation-layer', [
                                                        get_option('prefix') / get_option('libdir') / 'java/dex/android_translation_layer/natives',
                                         c_args: [
 						'-DINSTALL_DATADIR="'+join_paths(get_option('prefix'), get_option('datadir'))+'"',
-						'-DINSTALL_LIBEXECDIR="'+join_paths(get_option('prefix'), get_option('libexecdir'))+'"'
+						'-DINSTALL_LIBEXECDIR="'+join_paths(get_option('prefix'), get_option('libexecdir'))+'"',
+						libpsl_dep.found() ? '-DHAVE_LIBPSL' : '-DNO_LIBPSL',
                                         ])
