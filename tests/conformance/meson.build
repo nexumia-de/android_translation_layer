@@ -22,6 +22,7 @@ conformance_srcs = files(
 	'src/de/nexumia/atl/conformance/PathThreadsTest.java',
 	'src/de/nexumia/atl/conformance/ScrollViewTest.java',
 	'src/de/nexumia/atl/conformance/SettingsTest.java',
+	'src/de/nexumia/atl/conformance/SoundPoolTest.java',
 	'src/de/nexumia/atl/conformance/TextLayoutTest.java',
 	'src/de/nexumia/atl/conformance/TextViewTest.java',
 	'src/de/nexumia/atl/conformance/TextWatcherTest.java',
