@@ -1,0 +1,17 @@
+# ~/.config/systemd/user/atl-compile-apps.service: compiles the queued app
+# Flatpaks in the background (compile-apps.sh -i writes it); started by
+# compile-apps.sh -q after an engine update or an install, and by its timer
+[Unit]
+Description=Compile Android apps (ATL) in the background
+
+[Service]
+Type=oneshot
+ExecStart=@SCRIPT@
+# background work: not in app.slice with the apps, where systemd-oomd acts on memory pressure.
+# flatpak run moves the compile itself into the app's scope; the script gives that scope the
+# same limits, and nice and the I/O class are inherited.
+Slice=background.slice
+Nice=19
+IOSchedulingClass=idle
+CPUWeight=@CPU_WEIGHT@
+MemoryHigh=@MEMORY_HIGH@

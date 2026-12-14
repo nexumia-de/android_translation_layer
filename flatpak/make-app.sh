@@ -273,4 +273,14 @@ if [ -n "$update_apps" ]; then
 else
 	echo "warning: update-apps.sh not found; engine updates will not reach the app" >&2
 fi
+# compiled in the background, not at its first start
+compile_apps=
+for script in "$(dirname "$0")/compile-apps.sh" "$(dirname "$0")/compile-app-flatpaks"; do
+	[ -x "$script" ] && { compile_apps=$script; break; }
+done
+if [ -n "$compile_apps" ]; then
+	"$compile_apps" -q "$id"
+else
+	echo "warning: compile-apps.sh not found; the app compiles at its first start" >&2
+fi
 echo "installed $id"

@@ -14,7 +14,8 @@ and ATL starting up). The app's
 output, without the Wayland debug lines, goes on to stdout.
 
 libwayland 1.24 prints its timestamps as UTC time of day with microseconds
-(older versions: milliseconds of the realtime clock modulo 2^32), so the
+(older versions: the realtime clock in microseconds modulo 2^32, printed
+as milliseconds with three decimals, so it wraps every 71.6 minutes), so the
 start time is taken from the same clock right before the exec and compared
 within the day. The wrapper forwards SIGTERM and SIGINT to the app, so a
 harness can stop it through this pid.
@@ -27,9 +28,10 @@ import sys
 import time
 
 # libwayland >= 1.24: "[HH:MM:SS.uuuuuu] {queue}  -> wl_surface#28.commit()" (UTC);
-# older: "[1234567.890]  -> wl_surface@28.commit()" (ms of CLOCK_REALTIME mod 2^32).
+# older: "[1234567.890]  -> wl_surface@28.commit()" (CLOCK_REALTIME in us mod 2^32, as ms);
+# 1.23 (the Flatpak runtime's): "[1234567.890] {queue}  -> wl_surface#28.commit()".
 TS_NEW = re.compile(r"^\[(\d{2}):(\d{2}):(\d{2})\.(\d{6})\]\s+(?:\{[^}]*\}\s+)?(->\s+)?(\S+?)#(\d+)\.(\w+)\((.*)\)")
-TS_OLD = re.compile(r"^\[\s*(\d+)\.(\d{3})\]\s+(->\s+)?(\S+?)@(\d+)\.(\w+)\((.*)\)")
+TS_OLD = re.compile(r"^\[\s*(\d+)\.(\d{3})\]\s+(?:\{[^}]*\}\s+)?(->\s+)?(\S+?)[@#](\d+)\.(\w+)\((.*)\)")
 DAY_MS = 24 * 3600 * 1000
 
 
@@ -40,7 +42,7 @@ def main():
     result_file, cmd = sys.argv[1], sys.argv[2:]
     env = dict(os.environ, WAYLAND_DEBUG="client")
     t0 = time.time()
-    t0_ms = int(t0 * 1000) % (1 << 32)
+    t0_us = int(t0 * 1000000) % (1 << 32)
     t0_day_ms = int(t0 * 1000) % DAY_MS   # UTC milliseconds since midnight
     proc = subprocess.Popen(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     # Harnesses that only know this wrapper's pid find the app's pid here.
@@ -58,9 +60,9 @@ def main():
     first_wayland = None      # first Wayland message at all: GTK is up
     written = False
 
-    def ms_since_start(sec, ms):
-        t = (int(sec) * 1000 + int(ms)) % (1 << 32)
-        return (t - t0_ms) % (1 << 32)
+    def ms_since_start(ms, us):
+        t = (int(ms) * 1000 + int(us)) % (1 << 32)
+        return ((t - t0_us) % (1 << 32)) // 1000
 
     def ms_since_start_day(h, mi, s, us):
         t = ((int(h) * 60 + int(mi)) * 60 + int(s)) * 1000 + int(us) // 1000
@@ -73,8 +75,8 @@ def main():
             return ms_since_start_day(h, mi, s, us), outgoing, iface, oid, event, args
         m = TS_OLD.match(line)
         if m:
-            sec, ms, outgoing, iface, oid, event, args = m.groups()
-            return ms_since_start(sec, ms), outgoing, iface, oid, event, args
+            ms, us, outgoing, iface, oid, event, args = m.groups()
+            return ms_since_start(ms, us), outgoing, iface, oid, event, args
         return None
 
     def write():

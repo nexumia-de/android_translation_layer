@@ -5,7 +5,8 @@
 # regenerates the apps"). The app keeps its own files (APKs, launcher, icon,
 # D-Bus service, permission list) and its Flatpak metadata, so its
 # permissions and the user's overrides stay as they are; only the runtime
-# follows the base app's. Nothing is compiled.
+# follows the base app's. The apps it moved are queued for compiling in the
+# background (compile-apps.sh), so their next start does not run dex2oat.
 #
 # Usage: flatpak/update-apps.sh [options] [APP_ID...]
 #
@@ -68,6 +69,13 @@ settle_base() {
 
 read_base
 
+# compiles the moved apps in the background
+compile_apps=
+for script in "$(dirname "$0")/compile-apps.sh" "$(dirname "$0")/compile-app-flatpaks"; do
+	[ -x "$script" ] && { compile_apps=$script; break; }
+done
+updated=
+
 # The path unit watches the directory of the base app's deployments: Flatpak
 # replaces its "active" link there on every update.
 if [ -n "$install_units" ]; then
@@ -95,6 +103,7 @@ if [ -n "$install_units" ]; then
 	systemctl --user enable atl-update-apps.service >/dev/null 2>&1 &&
 		systemctl --user enable --now atl-update-apps.path >/dev/null 2>&1 ||
 		echo "warning: the units for updating apps with the engine are not enabled" >&2
+	[ -z "$compile_apps" ] || "$compile_apps" -i || true
 	exit 0
 fi
 
@@ -167,6 +176,7 @@ for id in "$@"; do
 		flatpak build-update-repo "$repo" >/dev/null &&
 		flatpak update --user -y --noninteractive "$id" >/dev/null; then
 		echo "updated $id to engine ${base_commit%"${base_commit#????????????}"}"
+		updated="$updated $id"
 	else
 		echo "$id: update failed" >&2
 		status=1
@@ -187,4 +197,10 @@ while :; do
 	[ $rounds -lt 3 ] || { echo "$base: engine keeps changing, giving up" >&2; exit 1; }
 	echo "engine changed to ${base_commit%"${base_commit#????????????}"} during the update, again"
 done
+# shellcheck disable=SC2086 # a list of app ids
+if [ -n "$updated" ] && [ -n "$compile_apps" ]; then
+	"$compile_apps" -q $updated
+elif [ -n "$updated" ]; then
+	echo "warning: compile-apps.sh not found; the apps compile at their next start" >&2
+fi
 exit $status
