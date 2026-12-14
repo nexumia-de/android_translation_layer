@@ -57,7 +57,8 @@ public class PathOpTest extends AndroidTestCase {
 		assertColor("on the border", Color.RED, bitmap.getPixel(20, 1));
 		assertColor("on the border, left", Color.RED, bitmap.getPixel(1, 20));
 		assertColor("inside", Color.BLUE, bitmap.getPixel(20, 20));
-		assertColor("inside near the inner corner", Color.BLUE, bitmap.getPixel(7, 7));
+		assertColor("border at the corner", Color.RED, bitmap.getPixel(5, 5));
+		assertColor("inside near the inner corner", Color.BLUE, bitmap.getPixel(10, 10));
 	}
 
 	public void testIntersectRects() throws Exception {
