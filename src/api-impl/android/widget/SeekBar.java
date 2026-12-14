@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.res.ColorStateList;
 import android.content.res.TypedArray;
 import android.util.AttributeSet;
+import android.view.MotionEvent;
 
 public class SeekBar extends AbsSeekBar {
 
@@ -98,6 +99,11 @@ public class SeekBar extends AbsSeekBar {
 	protected native void native_setMax(long widget, int max);
 	@Override
 	public void native_setIndeterminate(boolean indeterminate) {}
+
+	@Override
+	public boolean onTouchEvent(MotionEvent event) {
+		return native_gtkEventPropagation();
+	}
 
 	@Override
 	public void setMax(int max) {

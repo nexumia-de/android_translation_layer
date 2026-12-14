@@ -492,6 +492,112 @@ huge pages and writes one byte every 2 MiB holds 130 MiB RSS
 or run there. Merged in #174 on the owner's decision to test it in use; the A/B in
 [owner-checks.md](owner-checks.md) is still open.
 
+### Compiling in the background (#287)
+
+ART compiles an app's dex files (dex2oat, filter `speed`) the first time
+its class loader opens them without an up-to-date oat file in
+`~/.var/app/<id>/cache/art/arm64/`. That happened at the first start
+after every install and after every engine update, while the user
+waited: WhatsApp 60 to 70 s and about 1 GB, Duolingo about a minute
+(Phosh gives up after 25 s), all in `app.slice` next to the app.
+
+Now the apps are compiled in the background, one at a time:
+
+- **The compile step is the engine's own**: `android-translation-layer
+  --compile-only` (the app's `atl-app --compile-only` in its sandbox)
+  starts ART as the app start does and creates the app's class loader
+  (`ATLLoadedApp.compilePrimaryApplication`, the same class path with
+  `ghax.jar` as `loadFromPath`), so ART runs the same dex2oat with the
+  same boot image and class loader context into the same files; no
+  argument list is repeated anywhere. Nothing of the app runs, its data
+  directory is not touched, and it needs no display (a plain
+  `GApplication`). Exit status 0 when every dex file is backed by an oat
+  file, 75 when not.
+- **Queue and service**: `update-apps.sh` (after moving the apps to a
+  new engine) and `make-app.sh` (after an install or update) call
+  `compile-apps.sh -q <app ids>` (`libexec/.../compile-app-flatpaks`).
+  The queue is a directory of files under
+  `~/.local/state/android_translation_layer/compile-queue/`; the user
+  service `atl-compile-apps.service` compiles the queued apps one by one,
+  the most recently used first (newest change in the app's
+  `shared_prefs`, `databases`, `files`), and removes an app from the
+  queue when it is compiled, or after three attempts without compiled
+  code. `atl-compile-apps.timer` runs it 10 minutes after boot and every
+  30 minutes after the last run, for postponed or interrupted apps.
+  `compile-apps.sh -l` lists the queue, `-f` ignores the conditions.
+- **Priority**: the service runs in `background.slice` (not `app.slice`,
+  where `systemd-oomd` kills at 50 % memory pressure) with `Nice=19`,
+  `IOSchedulingClass=idle`, `CPUWeight=20`, `MemoryHigh=700M`, and
+  dex2oat gets `-j2` (`-X -Xcompiler-option -X -j2`; art_standalone now
+  passes `-Xcompiler-option`s on to dex2oat like AOSP). `flatpak run`
+  moves the app's processes into its own scope under `app.slice`, so the
+  script gives that scope `MemoryHigh`, `CPUWeight` and `IOWeight` with
+  `systemctl --user set-property --runtime` as soon as it exists; nice
+  and the I/O class are inherited anyway. Not detected: whether an ATL
+  app is in the foreground (the weights keep the compile behind it).
+- **Conditions**: nothing is compiled on battery below 30 % (mains, USB,
+  wireless charging or a charging battery count as power) or with less
+  than 1500 MiB `MemAvailable`; the timer tries again.
+- **A start during the compile** does not compile a second time:
+  art_standalone takes a lock per oat file (`<oat>.lock`, `flock`
+  without waiting) before it looks at the oat file. If another process
+  holds it, the app runs its dex files without compiled code
+  (interpreter and JIT) and logs `Not compiling …: another process
+  compiles it`; the next start uses the oat file. The `--compile-only`
+  of an app that started first and compiles itself gets 75 and tries
+  again later.
+- **Reboot or stop during the compile**: the lock is a file lock, so it
+  ends with the processes; dex2oat inherits it, so it is held as long as
+  dex2oat runs. dex2oat ended by SIGKILL, SIGTERM, SIGINT or SIGHUP is not
+  remembered as a failure (`<oat>.failed`), and the half-written oat
+  file is not opened; the queue entry stays, and the next run or the
+  app's start compiles again.
+
+Measured on the phone with the CI engine of the pull request, the app's
+APKs in a test `/app` (`flatpak run --app-path`), empty data and an own
+`XDG_CACHE_HOME` for every series (set inside the sandbox: Flatpak
+replaces a `--env=XDG_CACHE_HOME`), first frame from
+`tools/perf-start.py` in a hidden cage at 1116x2484 scale 3:
+
+| | F-Droid | Duolingo |
+|---|---|---|
+| first start, dex2oat at start (before) | 12.5 s | 51.3 s |
+| first start after `--compile-only` | 1.46, 1.68, 1.50, 2.59 s | 2.20 s, 6.98 s |
+| later start (same oat files) | 1.50, 1.83, 2.51, 1.62 s | 2.13, 2.53, 2.81 s |
+| start while `--compile-only` runs | 3.03 s, no second dex2oat | - |
+| `--compile-only`, dex2oat `-j2` | 14 s (23 s CPU) | 74 s (121 s CPU) |
+| dex2oat at start, 8 threads | 10.6 s (40 s CPU) | - |
+
+WhatsApp through `compile-apps.sh` in a transient unit with the
+service's settings: 123 s, dex2oat 121 s and 186 s CPU (2 threads); the
+scope's memory stayed at `MemoryHigh` (peak 702 MiB, 480 MiB of it moved
+to swap, 3500 `high` events); `app.slice` memory pressure avg60 4.3 %
+right after, no `systemd-oomd` action, with other ATL apps running. An
+app that is up to date takes about 1 s (ART starts, nothing compiled).
+Killing dex2oat (SIGKILL) during a compile: `dex2oat was stopped by
+signal 9`, exit 75, no `.failed`; the next start found the half-written
+oat file, compiled again at start and ran. Killing the whole scope
+(`cgroup.kill`, like a power-off): the next `--compile-only` compiled
+from scratch with status 0. Duolingo ran 5 minutes after its
+precompiled start (empty data); its own `files/classes.dex`, which the
+app extracts at run time, is still compiled at start (1.7 s, the known
+dex2oat crash on it).
+
+`tools/perf-start.py` did not recognise the Wayland log of the Flatpak
+runtime's libwayland (`[1234567.890] {queue}  -> wl_surface#28…`, the
+realtime clock in microseconds modulo 2^32); it does now.
+
+Why the oat files are stale after nearly every engine update (item 4 of
+#287): an oat file compiled with `speed` depends on the boot image
+(`CompilerFilter::DependsOnImageChecksum`) and records the boot class
+path checksums. Since the framework moved onto the boot class path,
+`api-impl.jar` is in the boot image, and nearly every engine update
+changes it. Neither ostree's mtime 0 nor the `/app` paths matter (dex
+checksums are content checksums). Avoiding it would mean taking
+`api-impl.jar` out of the boot image again (item 4's gain lost) or
+compiling with `verify` (no compiled code); neither is done, the
+background compile takes the cost out of the start instead.
+
 ## Measurements of the evaluation (2026-11-09, second session on the phone)
 
 Run one after the other with `systemd-run --user`, on ATL `069812e0`
@@ -1990,7 +2096,7 @@ effort; the numbers are measured unless marked as expected:
 | 3 | **`SoundPool` without `GtkMediaFile`**: step 1, create the stream at the first `play` and drop it after it ended (what item 11 did for `MediaPlayer`); step 2, decode at `load` with libavcodec to PCM and play through the ALSA path of `AudioTrack`, which is what Android's `SoundPool` does and needs no pipeline and no GL | Chooser: first frame 2.4 → at most 1.3 s, -12 MB GPU, -39 threads, -10 MB `native-anon`, -18 MB PSS (F, which removed only the GL part; the three pipelines go on top) | apps with UI sounds, games | step 1 S, step 2 M | open; measure the latency of the first sound in step 1, it decides whether step 2 is needed |
 | 4 | **Bitmap path without a second display and without dmabuf**: (a) render with the cairo renderer as the non-main threads already do: no device, no GL context; or (b) render with the window's renderer on the default display: saves the 5.5 to 7 MB device, the 12 MB GL context stays | (a) -17.6 to -19.1 MB GPU memory in every app, EGL and LLVM not initialised in apps without WebView, video or `SurfaceView`; (b) -5.5 to -7 MB | every app | S to write, M to verify | open; (a) needs the screenshots of the 16 apps compared and the time of bitmap draws measured (CPU raster of a full-screen bitmap), because item 7's branch showed that the per-call cost was not the problem, the display was |
 | 5 | **Per-app `GDK_DISABLE=gl` list** (F) | nothing left once 3 and 4 are in: the GL contexts it removed are those two | - | - | dropped; `GDK_DISABLE=dmabuf` is ruled out by G |
-| 6 | **First start**: 14.5 to 14.8 s (boot image 7 s, app dex2oat) | first impression after install | every app | M | open: compile at install time (ATL's installer page), ship the boot image in the package (item 9) |
+| 6 | **First start**: 14.5 to 14.8 s (boot image 7 s, app dex2oat) | first impression after install | every app | M | app dex2oat: done, compiled in the background after an install or engine update ([#287](#compiling-in-the-background-287)); the boot image ships in the engine Flatpak |
 | 7 | D (app image), E (`native-anon` split), G (12-hour run), H (start breakdown), I (stacks) from the table above | D only makes sense after 1 and 2, when app oat files are actually loaded | | | open |
 
 Expected after 1 to 4, at start: Chooser 52 → about 23 MB GPU memory,

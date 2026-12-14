@@ -1,0 +1,13 @@
+# ~/.config/systemd/user/atl-compile-apps.timer: runs atl-compile-apps.service
+# again for apps that were postponed (on battery, little memory, the app
+# compiled itself at the same time) or interrupted by a shutdown; a run with
+# an empty queue ends at once
+[Unit]
+Description=Compile postponed Android apps (ATL)
+
+[Timer]
+OnBootSec=10min
+OnUnitInactiveSec=30min
+
+[Install]
+WantedBy=timers.target
