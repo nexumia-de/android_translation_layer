@@ -5,6 +5,7 @@ import android.graphics.Path;
 import android.graphics.Outline;
 
 import android.R;
+import android.animation.Animator;
 import android.animation.AnimatorInflater;
 import android.animation.StateListAnimator;
 import android.annotation.NonNull;
@@ -2727,8 +2728,20 @@ public class View implements Drawable.Callback {
 
 	public void setStateListAnimator(StateListAnimator stateListAnimator) {
 		if (stateListAnimator != null && stateListAnimator.enabledAnimator != null) {
-			stateListAnimator.enabledAnimator.setTarget(this);
-			stateListAnimator.enabledAnimator.start();
+			final Animator animator = stateListAnimator.enabledAnimator;
+			animator.setTarget(this);
+			/* apps inflate layouts on worker threads (Discord: AsyncLayoutInflater-style
+			 * MaterialButton), where Android starts nothing; animators need a Looper thread */
+			if (Looper.myLooper() != null) {
+				animator.start();
+			} else {
+				new Handler(Looper.getMainLooper()).post(new Runnable() {
+					@Override
+					public void run() {
+						animator.start();
+					}
+				});
+			}
 		}
 	}
 
