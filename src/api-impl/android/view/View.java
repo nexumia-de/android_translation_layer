@@ -2963,6 +2963,14 @@ public class View implements Drawable.Callback {
 			transformChangedInLayout = true;
 			return;
 		}
+		if (parent instanceof View && ((View)parent).in_layout) {
+			/* during the parent's layout: a child it laid out already is set again here (the
+			 * parent is being allocated, so this is where GTK allocates its children); one it
+			 * has yet to lay out reads the fields then */
+			if (layouted)
+				native_layout(widget, left, top, right, bottom);
+			return;
+		}
 		if (parent instanceof View)
 			((View)parent).native_queueAllocate(((View)parent).widget);
 	}
