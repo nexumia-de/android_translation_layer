@@ -86,7 +86,24 @@ static void surface_view_widget_dispose(GObject *object)
 		g_object_unref(surface_view_widget->texture);
 		surface_view_widget->texture = NULL;
 	}
+	surface_view_widget->frame_callback = NULL;
+	g_clear_pointer(&surface_view_widget->frame_callback_data, g_async_queue_unref);
 	G_OBJECT_CLASS(surface_view_widget_parent_class)->dispose(object);
+}
+
+/*
+ * The widget left the window (after the app was told its surface is gone, see on_unrealize):
+ * Android drops a TextureView's layer and a SurfaceView's surface then, and so does this. The
+ * texture of the last frame kept the surface's buffers (dmabufs) alive for as long as the widget
+ * lived, and a frame queued later is not taken (queue_texture); Duolingo's lessons left a few
+ * hundred dmabuf files open this way.
+ */
+static void surface_view_widget_unrealize(GtkWidget *widget)
+{
+	SurfaceViewWidget *surface_view_widget = SURFACE_VIEW_WIDGET(widget);
+	g_clear_object(&surface_view_widget->texture);
+	surface_view_widget->frame_callback = NULL;
+	GTK_WIDGET_CLASS(surface_view_widget_parent_class)->unrealize(widget);
 }
 
 static void surface_view_widget_class_init(SurfaceViewWidgetClass *class)
@@ -96,6 +113,7 @@ static void surface_view_widget_class_init(SurfaceViewWidgetClass *class)
 	// resize signal copied from GtkDrawingArea
 	widget_class->size_allocate = surface_view_widget_size_allocate;
 	widget_class->snapshot = surface_view_widget_snapshot;
+	widget_class->unrealize = surface_view_widget_unrealize;
 	G_OBJECT_CLASS(class)->dispose = surface_view_widget_dispose;
 
 	signals[RESIZE] =
@@ -136,22 +154,87 @@ void surface_view_widget_redraw(SurfaceViewWidget *surface_view_widget)
 
 // ---
 
+/*
+ * The view is held weakly: a global reference kept the SurfaceView or TextureView (and with its
+ * context the whole activity) from ever being collected, so its widget, the widget's last frame
+ * and the buffers behind it were never freed. The data lives as long as the widget and the idle
+ * callbacks it queued.
+ */
 struct jni_callback_data {
+	gint refs;
 	JavaVM *jvm;
-	jobject this;
-	GtkWidget *widget;
+	jweak this;
+	GtkWidget *widget; // NULL once the widget is gone
 	gint resize_width;
 	gint resize_height;
 };
 
+static struct jni_callback_data *callback_data_ref(struct jni_callback_data *d)
+{
+	g_atomic_int_inc(&d->refs);
+	return d;
+}
+
+static void callback_data_unref(gpointer data)
+{
+	struct jni_callback_data *d = data;
+	if (!g_atomic_int_dec_and_test(&d->refs))
+		return;
+	JNIEnv *env;
+	if ((*d->jvm)->GetEnv(d->jvm, (void **)&env, JNI_VERSION_1_6) == JNI_OK)
+		_WEAK_UNREF(d->this);
+	free(d);
+}
+
+/* the widget is finalized */
+static void callback_data_widget_gone(gpointer data)
+{
+	struct jni_callback_data *d = data;
+	d->widget = NULL;
+	callback_data_unref(d);
+}
+
+static struct jni_callback_data *callback_data_new(JNIEnv *env, jobject this, GtkWidget *widget)
+{
+	struct jni_callback_data *d = calloc(1, sizeof(struct jni_callback_data));
+	d->refs = 1;
+	(*env)->GetJavaVM(env, &d->jvm);
+	d->this = _WEAK_REF(this);
+	d->widget = widget;
+	g_object_set_data_full(G_OBJECT(widget), "atl-jni-callback-data", d, callback_data_widget_gone);
+	return d;
+}
+
+/* a local reference to the view, NULL if it was collected; the main loop never returns to Java,
+ * so the caller deletes it */
+static jobject callback_data_view(JNIEnv **env, struct jni_callback_data *d)
+{
+	if (!d->widget)
+		return NULL;
+	(*d->jvm)->GetEnv(d->jvm, (void **)env, JNI_VERSION_1_6);
+	return (**env)->NewLocalRef(*env, d->this);
+}
+
+static void callback_done(JNIEnv *env, jobject view)
+{
+	if ((*env)->ExceptionCheck(env)) {
+		(*env)->ExceptionDescribe(env);
+		(*env)->ExceptionClear(env);
+	}
+	(*env)->DeleteLocalRef(env, view);
+}
+
 static gboolean on_resize_delayed(struct jni_callback_data *d)
 {
 	JNIEnv *env;
-	(*d->jvm)->GetEnv(d->jvm, (void **)&env, JNI_VERSION_1_6);
+	jobject view = callback_data_view(&env, d);
+	if (!view)
+		return G_SOURCE_REMOVE;
 
 	// TODO: are there cases where returning RGBA_8888 is a bad idea?
 	// NOTE: we want to call the private method of android.view.SurfaceView, not the related method with this name in the API
-	J__SurfaceView__surfaceChanged(env, d->this, 1 /*RGBA_8888*/, d->resize_width, d->resize_height);
+	J__SurfaceView__surfaceChanged(env, view, 1 /*RGBA_8888*/, d->resize_width, d->resize_height);
+	callback_done(env, view);
 
 	return G_SOURCE_REMOVE;
 }
@@ -161,31 +244,30 @@ static void on_resize(GtkWidget *self, gint width, gint height, struct jni_callb
 	d->resize_width = width;
 	d->resize_height = height;
 
-	g_idle_add_full(G_PRIORITY_HIGH_IDLE + 20, G_SOURCE_FUNC(on_resize_delayed), d, NULL);
+	g_idle_add_full(G_PRIORITY_HIGH_IDLE + 20, G_SOURCE_FUNC(on_resize_delayed), callback_data_ref(d), callback_data_unref);
 }
 
 static gboolean on_realize_delayed(struct jni_callback_data *d)
 {
 	/* unrealized again before this ran: no surface to announce */
-	if (!gtk_widget_get_realized(d->widget))
+	if (!d->widget || !gtk_widget_get_realized(d->widget))
 		return G_SOURCE_REMOVE;
 
 	JNIEnv *env;
-	(*d->jvm)->GetEnv(d->jvm, (void **)&env, JNI_VERSION_1_6);
+	jobject view = callback_data_view(&env, d);
+	if (!view)
+		return G_SOURCE_REMOVE;
 
 	// NOTE: we want to call the private method of android.view.SurfaceView, not the related method with this name in the API
-	J__SurfaceView__surfaceCreated(env, d->this);
-	if ((*env)->ExceptionCheck(env)) {
-		(*env)->ExceptionDescribe(env);
-		(*env)->ExceptionClear(env);
-	}
+	J__SurfaceView__surfaceCreated(env, view);
+	callback_done(env, view);
 
 	return G_SOURCE_REMOVE;
 }
 
 static void on_realize(GtkWidget *self, struct jni_callback_data *d)
 {
-	g_idle_add_full(G_PRIORITY_HIGH_IDLE + 20, G_SOURCE_FUNC(on_realize_delayed), d, NULL);
+	g_idle_add_full(G_PRIORITY_HIGH_IDLE + 20, G_SOURCE_FUNC(on_realize_delayed), callback_data_ref(d), callback_data_unref);
 }
 
 /*
@@ -197,14 +279,13 @@ static void on_realize(GtkWidget *self, struct jni_callback_data *d)
 static void on_unrealize(GtkWidget *self, struct jni_callback_data *d)
 {
 	JNIEnv *env;
-	(*d->jvm)->GetEnv(d->jvm, (void **)&env, JNI_VERSION_1_6);
+	jobject view = callback_data_view(&env, d);
+	if (!view)
+		return;
 
 	/* not delayed: the app must stop rendering before the widget is gone */
-	J__SurfaceView__surfaceDestroyed(env, d->this);
-	if ((*env)->ExceptionCheck(env)) {
-		(*env)->ExceptionDescribe(env);
-		(*env)->ExceptionClear(env);
-	}
+	J__SurfaceView__surfaceDestroyed(env, view);
+	callback_done(env, view);
 }
 
 JNIEXPORT jlong JNICALL Java_android_view_SurfaceView_native_1constructor(JNIEnv *env, jobject this, jobject context, jobject attrs)
@@ -219,13 +300,7 @@ JNIEXPORT jlong JNICALL Java_android_view_SurfaceView_native_1constructor(JNIEnv
 	gtk_widget_set_hexpand(wrapper, true);
 	gtk_widget_set_vexpand(wrapper, true);
 
-	JavaVM *jvm;
-	(*env)->GetJavaVM(env, &jvm);
-
-	struct jni_callback_data *callback_data = malloc(sizeof(struct jni_callback_data));
-	callback_data->jvm = jvm;
-	callback_data->this = _REF(this);
-	callback_data->widget = dummy;
+	struct jni_callback_data *callback_data = callback_data_new(env, this, dummy);
 
 	g_signal_connect(dummy, "resize", G_CALLBACK(on_resize), callback_data);
 	g_signal_connect(dummy, "realize", G_CALLBACK(on_realize), callback_data);
@@ -301,13 +376,12 @@ JNIEXPORT void JNICALL Java_android_view_SurfaceView_native_1setZOrderOnTop(JNIE
 static gboolean texture_view_on_resize_delayed(struct jni_callback_data *d)
 {
 	JNIEnv *env;
-	(*d->jvm)->GetEnv(d->jvm, (void **)&env, JNI_VERSION_1_6);
+	jobject view = callback_data_view(&env, d);
+	if (!view)
+		return G_SOURCE_REMOVE;
 
-	J__TextureView__surfaceChanged(env, d->this, d->resize_width, d->resize_height);
-	if ((*env)->ExceptionCheck(env)) {
-		(*env)->ExceptionDescribe(env);
-		(*env)->ExceptionClear(env);
-	}
+	J__TextureView__surfaceChanged(env, view, d->resize_width, d->resize_height);
+	callback_done(env, view);
 
 	return G_SOURCE_REMOVE;
 }
@@ -317,7 +391,7 @@ static void texture_view_on_resize(GtkWidget *self, gint width, gint height, str
 	d->resize_width = width;
 	d->resize_height = height;
 
-	g_idle_add_full(G_PRIORITY_HIGH_IDLE + 20, G_SOURCE_FUNC(texture_view_on_resize_delayed), d, NULL);
+	g_idle_add_full(G_PRIORITY_HIGH_IDLE + 20, G_SOURCE_FUNC(texture_view_on_resize_delayed), callback_data_ref(d), callback_data_unref);
 }
 
 /* a new frame: Compose draws the widget into its own layer, which only a Java invalidation redraws */
@@ -325,26 +399,24 @@ static void texture_view_on_texture(SurfaceViewWidget *surface_view_widget, gpoi
 {
 	struct jni_callback_data *d = data;
 	JNIEnv *env;
-	(*d->jvm)->GetEnv(d->jvm, (void **)&env, JNI_VERSION_1_6);
+	jobject view = callback_data_view(&env, d);
+	if (!view)
+		return;
 
-	J__TextureView__frameUpdated(env, d->this);
-	if ((*env)->ExceptionCheck(env)) {
-		(*env)->ExceptionDescribe(env);
-		(*env)->ExceptionClear(env);
-	}
+	J__TextureView__frameUpdated(env, view);
+	callback_done(env, view);
 }
 
 static void texture_view_on_unrealize(GtkWidget *self, struct jni_callback_data *d)
 {
 	JNIEnv *env;
-	(*d->jvm)->GetEnv(d->jvm, (void **)&env, JNI_VERSION_1_6);
+	jobject view = callback_data_view(&env, d);
+	if (!view)
+		return;
 
 	/* not delayed: the app must stop rendering before the widget is gone */
-	J__TextureView__surfaceDestroyed(env, d->this);
-	if ((*env)->ExceptionCheck(env)) {
-		(*env)->ExceptionDescribe(env);
-		(*env)->ExceptionClear(env);
-	}
+	J__TextureView__surfaceDestroyed(env, view);
+	callback_done(env, view);
 }
 
 JNIEXPORT jlong JNICALL Java_android_view_TextureView_native_1constructor(JNIEnv *env, jobject this, jobject context, jobject attrs)
@@ -356,12 +428,7 @@ JNIEXPORT jlong JNICALL Java_android_view_TextureView_native_1constructor(JNIEnv
 	wrapper_widget_set_child(WRAPPER_WIDGET(wrapper), graphics_offload);
 	wrapper_widget_set_jobject(WRAPPER_WIDGET(wrapper), env, this);
 
-	JavaVM *jvm;
-	(*env)->GetJavaVM(env, &jvm);
-
-	struct jni_callback_data *callback_data = malloc(sizeof(struct jni_callback_data));
-	callback_data->jvm = jvm;
-	callback_data->this = _REF(this);
+	struct jni_callback_data *callback_data = callback_data_new(env, this, dummy);
 
 	g_signal_connect(dummy, "resize", G_CALLBACK(texture_view_on_resize), callback_data);
 	g_signal_connect(dummy, "unrealize", G_CALLBACK(texture_view_on_unrealize), callback_data);

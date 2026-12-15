@@ -896,6 +896,12 @@ static gboolean queue_texture(gpointer data)
 		return G_SOURCE_REMOVE;
 	}
 	SurfaceViewWidget *surface_view_widget = atl_surface->surface_view_widget;
+	if (!gtk_widget_get_realized(GTK_WIDGET(surface_view_widget))) {
+		/* the widget left the window and dropped its frame (surface_view_widget_unrealize): one
+		 * rendered meanwhile is not shown, and holding it would keep the surface's buffers */
+		release_buffer(buffer);
+		return G_SOURCE_REMOVE;
+	}
 	GdkTexture *texture = buffer_texture(buffer, surface_view_widget);
 	/*
 	 * GTK has not drawn the previous frame: the widget is hidden or covered, or the
@@ -907,7 +913,12 @@ static gboolean queue_texture(gpointer data)
 	gboolean redraw = !surface_view_widget->frame_callback || now - surface_view_widget->last_redraw > 250000; // 250ms
 	if (redraw)
 		surface_view_widget->last_redraw = now;
-	surface_view_widget->frame_callback_data = atl_surface->vsync;
+	/* the widget's own reference: it can outlive the surface */
+	if (surface_view_widget->frame_callback_data != atl_surface->vsync) {
+		if (surface_view_widget->frame_callback_data)
+			g_async_queue_unref(surface_view_widget->frame_callback_data);
+		surface_view_widget->frame_callback_data = g_async_queue_ref(atl_surface->vsync);
+	}
 	surface_view_widget->frame_callback = frame_callback;
 	/* the reference to atl_surface taken with the swap is dropped in buffer_texture_toggled */
 	buffer->in_gtk = TRUE;

@@ -9,6 +9,7 @@ struct _SurfaceViewWidget {
 	/* the content has no alpha: a SurfaceView with an opaque format, a TextureView unless setOpaque(false) */
 	gboolean opaque;
 	void (*frame_callback)(SurfaceViewWidget *surface_view_widget);
+	/* a GAsyncQueue the widget holds a reference to */
 	gpointer frame_callback_data;
 	/* called on the main thread for every new texture (a TextureView tells its Java side) */
 	void (*texture_callback)(SurfaceViewWidget *surface_view_widget, gpointer data);
