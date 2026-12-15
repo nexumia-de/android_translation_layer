@@ -10,7 +10,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Which views draw again after an invalidation: the invalidated one, and no other
- * (a view's drawing is recorded and kept until that view is invalidated).
+ * (a view's drawing is recorded and kept until that view is invalidated). Also checks,
+ * in the same activity, that a translation set during layout moves the view at once.
  */
 public class ViewRedrawTest extends ActivityInstrumentationTestCase2<DrawActivity> {
 	public ViewRedrawTest() {
@@ -106,6 +107,7 @@ public class ViewRedrawTest extends ActivityInstrumentationTestCase2<DrawActivit
 		invalidateParent();
 		alphaAndTranslationDoNotDraw();
 		addedChildIsDrawn();
+		translationSetDuringLayout();
 		scrollDrawsTheScrolledView();
 	}
 
@@ -169,6 +171,73 @@ public class ViewRedrawTest extends ActivityInstrumentationTestCase2<DrawActivit
 		assertEquals("parent", parent_draws + 1, parent.draws.get());
 		assertEquals("child", child_draws, child.draws.get());
 		/* its parent draws again on Android too (scrollTo() invalidates the parent's recording) */
+	}
+
+	/* moves its first child in onLayout(), after laying it out */
+	static class MovingLayout extends FrameLayout {
+		MovingLayout(Context context) {
+			super(context);
+		}
+
+		@Override
+		protected void onLayout(boolean changed, int l, int t, int r, int b) {
+			super.onLayout(changed, l, t, r, b);
+			getChildAt(0).setTranslationY(30);
+		}
+	}
+
+	/* a translation set from a layout change listener (Duolingo's answer feedback animation)
+	 * or from the parent's onLayout moves the view at once: translation is drawn on Android,
+	 * it needs no further layout */
+	private void translationSetDuringLayout() throws Exception {
+		final FrameLayout[] moved = new FrameLayout[1];
+		final MovingLayout[] moving = new MovingLayout[1];
+		final View[] moving_child = new View[1];
+		getInstrumentation().runOnMainSync(new Runnable() {
+			@Override
+			public void run() {
+				moved[0] = new FrameLayout(getActivity());
+				moved[0].addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+					@Override
+					public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+						v.setTranslationY(b - t);
+						v.setTranslationX(10);
+					}
+				});
+				FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(60, 40);
+				params.topMargin = 160;
+				grandparent.addView(moved[0], params);
+				moving[0] = new MovingLayout(getActivity());
+				moving_child[0] = new View(getActivity());
+				moving[0].addView(moving_child[0], new FrameLayout.LayoutParams(20, 20));
+				params = new FrameLayout.LayoutParams(60, 60);
+				params.topMargin = 220;
+				grandparent.addView(moving[0], params);
+			}
+		});
+		for (int i = 0; i < 500 && (moved[0].getHeight() == 0 || moving_child[0].getHeight() == 0); i++)
+			Thread.sleep(10);
+		frame();
+		final int[] result = new int[4];
+		getInstrumentation().runOnMainSync(new Runnable() {
+			@Override
+			public void run() {
+				int[] outer = new int[2];
+				int[] inner = new int[2];
+				grandparent.getLocationInWindow(outer);
+				moved[0].getLocationInWindow(inner);
+				result[0] = inner[0] - outer[0];
+				result[1] = inner[1] - outer[1];
+				moving[0].getLocationInWindow(outer);
+				moving_child[0].getLocationInWindow(inner);
+				result[2] = inner[1] - outer[1];
+				result[3] = moved[0].getTop();
+			}
+		});
+		assertEquals("top", 160, result[3]);
+		assertEquals("moved in the parent's onLayout", 30, result[2]);
+		assertEquals("x in the window", 10, result[0]);
+		assertEquals("y in the window", 160 + 40, result[1]);
 	}
 
 	private void addedChildIsDrawn() throws Exception {

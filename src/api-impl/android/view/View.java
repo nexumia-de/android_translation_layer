@@ -2020,6 +2020,8 @@ public class View implements Drawable.Callback {
 	private boolean layouted = false;
 	private boolean layoutRequired = false;
 	private boolean in_layout = false;
+	private boolean in_java_layout = false;
+	private boolean transformChangedInLayout = false;
 
 	public void layout(int l, int t, int r, int b) {
 		/* measured again: like Android, run onLayout even if the size stays the
@@ -2030,15 +2032,25 @@ public class View implements Drawable.Callback {
 		this.top = t;
 		this.right = r;
 		this.bottom = b;
-		if (this.in_layout)                   // check re-entrancy
+		if (this.in_layout) {                 // check re-entrancy
 			native_queueAllocate(widget); // GTK is not re-entrant-safe. Queue allocation
-		else
+		} else {
+			in_java_layout = true;
 			native_layout(widget, l, t, r, b);
+		}
 		if (!hasAndroidLayout(getClass())) {
 			layoutRequired = false;
 			layoutNativeWidget(r - l, b - t);
 		} else if (relayout) {
 			layoutInternal(r - l, b - t);
+		}
+		if (!this.in_layout) {
+			in_java_layout = false;
+			/* the transform changed in onLayout: GTK only moves the widget, its size is the same */
+			if (transformChangedInLayout) {
+				transformChangedInLayout = false;
+				native_layout(widget, l, t, r, b);
+			}
 		}
 	}
 
@@ -2115,6 +2127,16 @@ public class View implements Drawable.Callback {
 		oldWidth = width;
 		oldHeight = height;
 		in_layout = false;
+		/* allocated by GTK, not from layout(): allocate again once GTK is done */
+		if (transformChangedInLayout && !in_java_layout) {
+			transformChangedInLayout = false;
+			new Handler(Looper.getMainLooper()).post(new Runnable() {
+				@Override
+				public void run() {
+					transformChanged();
+				}
+			});
+		}
 	}
 
 	/** The measureSpec AndroidLayout uses from native code if the GTK measure spec is incomplete.
@@ -2348,15 +2370,17 @@ public class View implements Drawable.Callback {
 	}
 
 	public void setTranslationX(float translationX) {
+		if (this.translationX == translationX)
+			return;
 		this.translationX = translationX;
-		if (parent instanceof View)
-			((View)parent).native_queueAllocate(((View)parent).widget);
+		transformChanged();
 	}
 
 	public void setTranslationY(float translationY) {
+		if (this.translationY == translationY)
+			return;
 		this.translationY = translationY;
-		if (parent instanceof View)
-			((View)parent).native_queueAllocate(((View)parent).widget);
+		transformChanged();
 	}
 
 	public void setX(float x) {
@@ -2928,7 +2952,25 @@ public class View implements Drawable.Callback {
 	private float atlPivotX, atlPivotY;
 	private boolean atlPivotSet;
 
+	/* translation, rotation and scale are drawn from the widget's transform, which native_layout
+	 * sets from the fields; a change asks the parent to allocate the view again */
 	private void transformChanged() {
+		if (in_layout) {
+			/* during the view's own layout (onSizeChanged, onLayout, a layout change listener):
+			 * native_layout read the fields before, and an allocation queued while GTK allocates is
+			 * lost. On Android these properties are drawn, so they apply at once (Duolingo moves the
+			 * Rive animation of its answer feedback from a layout change listener) */
+			transformChangedInLayout = true;
+			return;
+		}
+		if (parent instanceof View && ((View)parent).in_layout) {
+			/* during the parent's layout: a child it laid out already is set again here (the
+			 * parent is being allocated, so this is where GTK allocates its children); one it
+			 * has yet to lay out reads the fields then */
+			if (layouted)
+				native_layout(widget, left, top, right, bottom);
+			return;
+		}
 		if (parent instanceof View)
 			((View)parent).native_queueAllocate(((View)parent).widget);
 	}
