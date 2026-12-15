@@ -613,6 +613,17 @@ static void wrapper_widget_snapshot(GtkWidget *widget, GdkSnapshot *snapshot)
 		draw_stats_print();
 }
 
+/*
+ * A view that left the window keeps no recording: its nodes held the textures of what it drew
+ * (the last frames of its TextureViews and SurfaceViews, with their buffers) until the view was
+ * collected, and a view that is shown again records itself anew anyway.
+ */
+static void wrapper_widget_unrealize(GtkWidget *widget)
+{
+	wrapper_widget_clear_recording(WRAPPER_WIDGET(widget));
+	GTK_WIDGET_CLASS(wrapper_widget_parent_class)->unrealize(widget);
+}
+
 static void wrapper_widget_class_init(WrapperWidgetClass *class)
 {
 	GObjectClass *object_class = G_OBJECT_CLASS(class);
@@ -624,6 +635,7 @@ static void wrapper_widget_class_init(WrapperWidgetClass *class)
 	widget_class->measure = wrapper_widget_measure;
 	widget_class->size_allocate = wrapper_widget_allocate;
 	widget_class->snapshot = wrapper_widget_snapshot;
+	widget_class->unrealize = wrapper_widget_unrealize;
 
 	object_class->set_property = wrapper_widget_set_property;
 	object_class->get_property = wrapper_widget_get_property;

@@ -450,6 +450,26 @@ static void buffer_close_dmabuf(struct atl_surface_buffer *buffer)
 	buffer->dmabuf.n_planes = 0;
 }
 
+/*
+ * Main thread, after eglDestroySurface: the textures of the buffers GTK does not hold go now.
+ * The surface keeps them for reuse otherwise, until GTK has given back the last buffer it holds,
+ * which a frame kept in a recording can delay for as long as that recording lives.
+ */
+static gboolean drop_free_textures(gpointer data)
+{
+	ATLSurface *atl_surface = data;
+	for (int i = 0; i < MAX_BUFFERS; i++) {
+		struct atl_surface_buffer *buffer = &atl_surface->buffers[i];
+		if (buffer->texture && !buffer->in_gtk) {
+			/* no one else holds it, so this frees it */
+			g_object_remove_toggle_ref(G_OBJECT(buffer->texture), buffer_texture_toggled, buffer);
+			buffer->texture = NULL;
+		}
+	}
+	g_object_unref(atl_surface);
+	return G_SOURCE_REMOVE;
+}
+
 EGLBoolean bionic_eglDestroySurface(EGLDisplay display, EGLSurface surface)
 {
 	struct ANativeWindow *native_window = native_window_of_surface(surface);
@@ -474,6 +494,7 @@ EGLBoolean bionic_eglDestroySurface(EGLDisplay display, EGLSurface surface)
 			if (atl_surface->buffers[i].gl_texture)
 				glDeleteTextures(1, &atl_surface->buffers[i].gl_texture);
 		}
+		g_idle_add_full(G_PRIORITY_HIGH_IDLE + 20, drop_free_textures, g_object_ref(atl_surface), NULL);
 		g_object_unref(atl_surface);
 	}
 	if (ret) {
@@ -896,6 +917,12 @@ static gboolean queue_texture(gpointer data)
 		return G_SOURCE_REMOVE;
 	}
 	SurfaceViewWidget *surface_view_widget = atl_surface->surface_view_widget;
+	if (!gtk_widget_get_realized(GTK_WIDGET(surface_view_widget))) {
+		/* the widget left the window and dropped its frame (surface_view_widget_unrealize): one
+		 * rendered meanwhile is not shown, and holding it would keep the surface's buffers */
+		release_buffer(buffer);
+		return G_SOURCE_REMOVE;
+	}
 	GdkTexture *texture = buffer_texture(buffer, surface_view_widget);
 	/*
 	 * GTK has not drawn the previous frame: the widget is hidden or covered, or the
@@ -907,7 +934,12 @@ static gboolean queue_texture(gpointer data)
 	gboolean redraw = !surface_view_widget->frame_callback || now - surface_view_widget->last_redraw > 250000; // 250ms
 	if (redraw)
 		surface_view_widget->last_redraw = now;
-	surface_view_widget->frame_callback_data = atl_surface->vsync;
+	/* the widget's own reference: it can outlive the surface */
+	if (surface_view_widget->frame_callback_data != atl_surface->vsync) {
+		if (surface_view_widget->frame_callback_data)
+			g_async_queue_unref(surface_view_widget->frame_callback_data);
+		surface_view_widget->frame_callback_data = g_async_queue_ref(atl_surface->vsync);
+	}
 	surface_view_widget->frame_callback = frame_callback;
 	/* the reference to atl_surface taken with the swap is dropped in buffer_texture_toggled */
 	buffer->in_gtk = TRUE;

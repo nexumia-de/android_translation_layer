@@ -2579,6 +2579,27 @@ static void pregrow_stack()
 #pragma GCC diagnostic pop
 }
 
+/*
+ * Android starts every app process with a soft limit of 32768 open files (init's default for
+ * zygote, inherited by the apps); a desktop session usually gives 1024 with a much higher hard
+ * limit. Apps sized for Android's limit (GPU buffers, sync files and pipes of many views) then
+ * fail in GLib or Mesa long before an Android phone would. Like Android: up to 32768, never above
+ * the hard limit.
+ */
+static void raise_open_files_limit(void)
+{
+	struct rlimit limit;
+	if (getrlimit(RLIMIT_NOFILE, &limit) < 0)
+		return;
+	rlim_t wanted = 32768;
+	if (limit.rlim_max != RLIM_INFINITY && limit.rlim_max < wanted)
+		wanted = limit.rlim_max;
+	if (limit.rlim_cur != RLIM_INFINITY && limit.rlim_cur < wanted) {
+		limit.rlim_cur = wanted;
+		setrlimit(RLIMIT_NOFILE, &limit);
+	}
+}
+
 /* GLib's network monitor in a Flatpak is the network portal's: it reports "no network" until the
  * portal's first answer arrives through the main loop, some milliseconds later. An app that asks
  * at start (Doctolib: expo-network's NetworkCallback registration, then the page showed "You are
@@ -2626,6 +2647,8 @@ int main(int argc, char **argv)
 	disable_transparent_huge_pages();
 
 	pregrow_stack();
+
+	raise_open_files_limit();
 
 	/* this has to be done in the main executable, so might as well do it here */
 	init__r_debug();
