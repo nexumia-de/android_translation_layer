@@ -2028,6 +2028,10 @@ public class View implements Drawable.Callback {
 		/* measured again: like Android, run onLayout even if the size stays the
 		 * same, GTK would not allocate the widget again */
 		boolean relayout = layoutRequired && !this.in_layout && r - l == oldWidth && b - t == oldHeight && hasAndroidLayout(getClass());
+		/* GTK allocates only widgets in a window; Android lays out a detached view in layout()
+		 * too. React Native's removeClippedSubviews puts a removed child back from its layout
+		 * change listener once the child's new frame is in view (Discord's server list). */
+		boolean detached = parent == null && !this.in_layout && hasAndroidLayout(getClass()) && !isAttachedToWindow();
 		this.layouted = true;
 		this.left = l;
 		this.top = t;
@@ -2042,7 +2046,7 @@ public class View implements Drawable.Callback {
 		if (!hasAndroidLayout(getClass())) {
 			layoutRequired = false;
 			layoutNativeWidget(r - l, b - t);
-		} else if (relayout) {
+		} else if (relayout || detached) {
 			layoutInternal(r - l, b - t);
 		}
 		if (!this.in_layout) {

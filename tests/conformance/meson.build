@@ -11,6 +11,7 @@ conformance_srcs = files(
 	'src/de/nexumia/atl/conformance/PathMeasureTest.java',
 	'src/de/nexumia/atl/conformance/PathOpTest.java',
 	'src/de/nexumia/atl/conformance/PathShapeTest.java',
+	'src/de/nexumia/atl/conformance/DetachedLayoutTest.java',
 	'src/de/nexumia/atl/conformance/EditTextSelectionTest.java',
 	'src/de/nexumia/atl/conformance/ContextTest.java',
 	'src/de/nexumia/atl/conformance/KeyListenerTest.java',
