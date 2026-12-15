@@ -9,8 +9,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * A translation set while the view is laid out (from a layout change listener, as
- * Duolingo's answer feedback animation does) moves the view at once: translation is
- * drawn on Android, it needs no further layout.
+ * Duolingo's answer feedback animation does, or from the parent's onLayout) moves the
+ * view at once: translation is drawn on Android, it needs no further layout.
  */
 public class LayoutTranslationTest extends ActivityInstrumentationTestCase2<DrawActivity> {
 	public LayoutTranslationTest() {
@@ -31,8 +31,23 @@ public class LayoutTranslationTest extends ActivityInstrumentationTestCase2<Draw
 		}
 	}
 
+	/* moves its first child in onLayout(), after laying it out */
+	static class MovingLayout extends FrameLayout {
+		MovingLayout(Context context) {
+			super(context);
+		}
+
+		@Override
+		protected void onLayout(boolean changed, int l, int t, int r, int b) {
+			super.onLayout(changed, l, t, r, b);
+			getChildAt(0).setTranslationY(30);
+		}
+	}
+
 	private FrameLayout root;
 	private FrameLayout moved;
+	private MovingLayout parent;
+	private View child;
 	private CountingView probe;
 
 	@Override
@@ -52,6 +67,12 @@ public class LayoutTranslationTest extends ActivityInstrumentationTestCase2<Draw
 					}
 				});
 				root.addView(moved, new FrameLayout.LayoutParams(60, 40));
+				parent = new MovingLayout(activity);
+				child = new View(activity);
+				parent.addView(child, new FrameLayout.LayoutParams(20, 20));
+				FrameLayout.LayoutParams parent_params = new FrameLayout.LayoutParams(60, 60);
+				parent_params.topMargin = 100;
+				root.addView(parent, parent_params);
 				probe = new CountingView(activity);
 				FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(20, 20);
 				params.topMargin = 200;
@@ -80,8 +101,8 @@ public class LayoutTranslationTest extends ActivityInstrumentationTestCase2<Draw
 	protected void tearDown() throws Exception {
 	}
 
-	public void testTranslationFromLayoutChangeListener() throws Exception {
-		final int[] result = new int[5];
+	public void testTranslationSetDuringLayout() throws Exception {
+		final int[] result = new int[6];
 		getInstrumentation().runOnMainSync(new Runnable() {
 			@Override
 			public void run() {
@@ -94,11 +115,17 @@ public class LayoutTranslationTest extends ActivityInstrumentationTestCase2<Draw
 				result[2] = moved.getTop();
 				result[3] = (int)moved.getTranslationY();
 				result[4] = (int)moved.getTranslationX();
+				int[] in_parent = new int[2];
+				int[] in_child = new int[2];
+				parent.getLocationInWindow(in_parent);
+				child.getLocationInWindow(in_child);
+				result[5] = in_child[1] - in_parent[1];
 			}
 		});
 		assertEquals("top", 0, result[2]);
 		assertEquals("translationY", 40, result[3]);
 		assertEquals("translationX", 10, result[4]);
+		assertEquals("moved in the parent's onLayout", 30, result[5]);
 		assertEquals("x in the window", 10, result[0]);
 		assertEquals("y in the window", 40, result[1]);
 	}
