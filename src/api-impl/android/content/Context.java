@@ -253,6 +253,7 @@ public abstract class Context {
 	@Export
 	static Application createApplication(long native_window) throws Exception {
 		setDefaultUserAgent();
+		DBG_start();
 		/* Android preloads Uri in the zygote. When two threads of the app are the first to
 		 * use Uri and its inner class Builder at the same time, the static initializers of
 		 * Uri and of its subclass HierarchicalUri wait for each other forever */
@@ -264,6 +265,60 @@ public abstract class Context {
 		application.native_window = native_window;
 		this_application = application;
 		return application;
+	}
+
+	/* DEBUG ONLY, never merged: view tree dump on request */
+	static boolean DBG_registered = false;
+	static android.app.Activity DBG_activity;
+	static void DBG_dump(android.view.View v, String indent) {
+		String id = "";
+		try { if (v.getId() > 0) id = " #" + v.getResources().getResourceEntryName(v.getId()); } catch (Exception e) { id = " #0x" + Integer.toHexString(v.getId()); }
+		int[] loc = new int[2];
+		v.getLocationInWindow(loc);
+		android.view.ViewGroup.LayoutParams lp = v.getLayoutParams();
+		String lps = lp == null ? "null" : lp.getClass().getName() + "(" + lp.width + "," + lp.height + ")";
+		if (lp instanceof android.view.ViewGroup.MarginLayoutParams) { android.view.ViewGroup.MarginLayoutParams m = (android.view.ViewGroup.MarginLayoutParams)lp; lps += " mg=" + m.leftMargin + "," + m.topMargin + "," + m.rightMargin + "," + m.bottomMargin; }
+		if (lp instanceof android.widget.FrameLayout.LayoutParams) lps += " g=0x" + Integer.toHexString(((android.widget.FrameLayout.LayoutParams)lp).gravity);
+		String extra = "";
+		if (v instanceof android.widget.TextView) extra += " text=\"" + ((android.widget.TextView)v).getText() + "\"";
+		if (v instanceof android.widget.ImageView) { android.graphics.drawable.Drawable d = ((android.widget.ImageView)v).getDrawable(); extra += " d=" + (d == null ? "null" : d.getClass().getName() + d.getBounds() + " i=" + d.getIntrinsicWidth() + "x" + d.getIntrinsicHeight()) + " st=" + ((android.widget.ImageView)v).getScaleType(); }
+		System.err.println("DBGVIEW " + indent + v.getClass().getName() + id + " vis=" + v.getVisibility() + " a=" + v.getAlpha() + " t=" + v.getTranslationX() + "," + v.getTranslationY() + " s=" + v.getScaleX() + "," + v.getScaleY() + " m=" + v.getMeasuredWidth() + "x" + v.getMeasuredHeight() + " ltrb=" + v.getLeft() + "," + v.getTop() + "," + v.getRight() + "," + v.getBottom() + " win=" + loc[0] + "," + loc[1] + " pad=" + v.getPaddingLeft() + "," + v.getPaddingTop() + "," + v.getPaddingRight() + "," + v.getPaddingBottom() + " lp=" + lps + extra);
+		if (v instanceof android.view.ViewGroup) {
+			android.view.ViewGroup g = (android.view.ViewGroup)v;
+			for (int i = 0; i < g.getChildCount(); i++) DBG_dump(g.getChildAt(i), indent + "  ");
+		}
+	}
+	static void DBG_start() {
+		final String f = System.getenv("DBG_VIEWS_FILE");
+		if (f == null) return;
+		Thread t = new Thread(new Runnable() { public void run() {
+			while (true) {
+				try { Thread.sleep(200); } catch (InterruptedException e) {}
+				if (DBG_registered == false && this_application != null) {
+					DBG_registered = true;
+					this_application.registerActivityLifecycleCallbacks(new android.app.Application.ActivityLifecycleCallbacks() {
+						public void onActivityCreated(android.app.Activity a, android.os.Bundle b) { DBG_activity = a; }
+						public void onActivityStarted(android.app.Activity a) {}
+						public void onActivityResumed(android.app.Activity a) { DBG_activity = a; }
+						public void onActivityPaused(android.app.Activity a) {}
+						public void onActivityStopped(android.app.Activity a) {}
+						public void onActivitySaveInstanceState(android.app.Activity a, android.os.Bundle b) {}
+						public void onActivityDestroyed(android.app.Activity a) {}
+					});
+				}
+				java.io.File vf = new java.io.File(f);
+				if (vf.exists() && DBG_activity != null) {
+					vf.delete();
+					new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() { public void run() {
+						System.err.println("DBGVIEW ---- " + System.currentTimeMillis());
+						DBG_dump(DBG_activity.getWindow().getDecorView(), "");
+						System.err.println("DBGVIEW ---- end");
+					}});
+				}
+			}
+		}}, "atl-dbgviews");
+		t.setDaemon(true);
+		t.start();
 	}
 
 	/* as RuntimeInit.commonInit on Android: HttpURLConnection sends http.agent,
