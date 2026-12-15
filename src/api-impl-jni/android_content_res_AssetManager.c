@@ -147,6 +147,39 @@ JNIEXPORT void JNICALL Java_android_content_res_AssetManager_init(JNIEnv *env, j
 	_SET_LONG_FIELD(this, "mObject", _INTPTR(asset_manager));
 }
 
+/*
+ * One ApkAssets per file for the whole process, as Android's ResourcesManager shares them between
+ * all AssetManagers. An ApkAssets keeps its file open and the resource table mapped, and there is
+ * no way to free one (an AssetManager only points to them, and AssetManager.destroy() is a stub):
+ * loading them for every AssetManager left six files open for each one, and Duolingo makes one
+ * for most activities and configuration contexts (39 in one chess lesson: 235 open files, which
+ * with a limit of 1024 made GLib abort after a few lessons). Keyed by path and the file's
+ * identity, so a file replaced meanwhile is loaded again. Directories hold no file open and are
+ * loaded each time.
+ */
+static const struct ApkAssets *apk_assets_load_shared(const char *path)
+{
+	static GMutex lock;
+	static GHashTable *loaded = NULL;
+	struct stat st;
+	if (stat(path, &st) < 0)
+		return ApkAssets_load(strdup(path), false);
+	char *key = g_strdup_printf("%s\n%llu:%llu:%lld:%lld", path, (unsigned long long)st.st_dev, (unsigned long long)st.st_ino,
+	                            (long long)st.st_size, (long long)st.st_mtime);
+	g_mutex_lock(&lock);
+	if (!loaded)
+		loaded = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+	const struct ApkAssets *apk_assets = g_hash_table_lookup(loaded, key);
+	if (!apk_assets) {
+		apk_assets = ApkAssets_load(strdup(path), false);
+		if (apk_assets)
+			g_hash_table_insert(loaded, g_steal_pointer(&key), (gpointer)apk_assets);
+	}
+	g_mutex_unlock(&lock);
+	g_free(key);
+	return apk_assets;
+}
+
 JNIEXPORT void JNICALL Java_android_content_res_AssetManager_native_1setApkAssets(JNIEnv *env, jobject this, jobjectArray paths, int num_assets)
 {
 	struct AssetManager *asset_manager = _PTR(_GET_LONG_FIELD(this, "mObject"));
@@ -162,10 +195,11 @@ JNIEXPORT void JNICALL Java_android_content_res_AssetManager_native_1setApkAsset
 		if (path[strlen(path) - 1] == '/')
 			a = ApkAssets_loadDir(strdup(path));
 		else
-			a = ApkAssets_load(strdup(path), false);
+			a = apk_assets_load_shared(path);
 		if (a == NULL)
 			android_log_printf(ANDROID_LOG_WARN, "[" __FILE__ "]", "failed to load ApkAssets from %s\n", path);
 		(*env)->ReleaseStringUTFChars(env, path_jstr, path);
+		(*env)->DeleteLocalRef(env, path_jstr);
 		if (a != NULL)
 			apk_assets[actual_count++] = a;
 	}
