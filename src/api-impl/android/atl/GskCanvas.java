@@ -43,6 +43,92 @@ public class GskCanvas extends RecordingCanvas {
 		native_restore(snapshot);
 	}
 
+	private void recordPush() {
+		int save_count = getSaveCount();
+		if (push_history == null)
+			push_history = new int[save_count + 1];
+		else if (push_history.length <= save_count)
+			push_history = Arrays.copyOf(push_history, save_count + 1);
+		push_history[save_count]++;
+	}
+
+	/* A layer is drawn on its own and put onto what is below at restore(), with the paint's
+	 * alpha and transfer mode. React Native rounds images that way: the content, then a layer
+	 * with DST_IN that holds a black rounded rectangle. As a plain save() the black shape
+	 * covered the picture. */
+	private int saveLayerImpl(float left, float top, float right, float bottom, Paint paint) {
+		int count = save();
+		int mode = paint != null ? paint.atlPorterDuffMode() : -1;
+		if (mode >= 0 && mode != PorterDuff.Mode.SRC_OVER.nativeInt) {
+			if (!native_pushComposite(snapshot, mode, left, top, right, bottom)) {
+				/* no composite nodes (GTK < 4.22): leave the layer out rather than draw a mask as paint */
+				clipRect(0, 0, 0, 0);
+				return count;
+			}
+			recordPush();
+		}
+		int alpha = paint != null ? paint.getAlpha() : 255;
+		if (alpha < 255) {
+			native_pushOpacity(snapshot, alpha / 255f);
+			recordPush();
+		}
+		if (native_pushIsolation(snapshot))
+			recordPush();
+		return count;
+	}
+
+	private static final float UNBOUNDED = 1e6f;
+
+	@Override
+	public int saveLayer(RectF bounds, Paint paint, int flags) {
+		return saveLayer(bounds, paint);
+	}
+
+	@Override
+	public int saveLayer(RectF bounds, Paint paint) {
+		if (bounds == null)
+			return saveLayerImpl(-UNBOUNDED, -UNBOUNDED, UNBOUNDED, UNBOUNDED, paint);
+		return saveLayerImpl(bounds.left, bounds.top, bounds.right, bounds.bottom, paint);
+	}
+
+	@Override
+	public int saveLayer(float left, float top, float right, float bottom, Paint paint) {
+		return saveLayerImpl(left, top, right, bottom, paint);
+	}
+
+	@Override
+	public int saveLayer(float left, float top, float right, float bottom, Paint paint, int flags) {
+		return saveLayerImpl(left, top, right, bottom, paint);
+	}
+
+	private int saveLayerAlphaImpl(float left, float top, float right, float bottom, int alpha) {
+		Paint paint = new Paint();
+		paint.setAlpha(alpha);
+		return saveLayerImpl(left, top, right, bottom, paint);
+	}
+
+	@Override
+	public int saveLayerAlpha(RectF bounds, int alpha, int flags) {
+		return saveLayerAlpha(bounds, alpha);
+	}
+
+	@Override
+	public int saveLayerAlpha(RectF bounds, int alpha) {
+		if (bounds == null)
+			return saveLayerAlphaImpl(-UNBOUNDED, -UNBOUNDED, UNBOUNDED, UNBOUNDED, alpha);
+		return saveLayerAlphaImpl(bounds.left, bounds.top, bounds.right, bounds.bottom, alpha);
+	}
+
+	@Override
+	public int saveLayerAlpha(float left, float top, float right, float bottom, int alpha) {
+		return saveLayerAlphaImpl(left, top, right, bottom, alpha);
+	}
+
+	@Override
+	public int saveLayerAlpha(float left, float top, float right, float bottom, int alpha, int flags) {
+		return saveLayerAlphaImpl(left, top, right, bottom, alpha);
+	}
+
 	@Override
 	public int getSaveCount() {
 		return state_stack.size();
@@ -281,6 +367,8 @@ public class GskCanvas extends RecordingCanvas {
 	protected native void native_clipRect(long snapshot, float left, float top, float right, float bottom);
 	protected native void native_clipPath(long snapshot, long path, int fill_rule);
 	protected native void native_pop(long snapshot, int pop_count);
+	protected static native boolean native_pushIsolation(long snapshot);
+	protected static native void native_pushOpacity(long snapshot, float opacity);
 	protected static native boolean native_pushComposite(long snapshot, int mode, float left, float top, float right, float bottom);
 	protected native void native_drawRenderNode(long snapshot, long render_node);
 }
