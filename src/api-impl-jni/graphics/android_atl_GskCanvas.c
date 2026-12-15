@@ -500,3 +500,18 @@ JNIEXPORT jboolean JNICALL Java_android_atl_GskCanvas_native_1pushComposite(JNIE
 	return JNI_FALSE;
 #endif
 }
+
+JNIEXPORT jboolean JNICALL Java_android_atl_GskCanvas_native_1pushIsolation(JNIEnv *env, jclass this_class, jlong snapshot_ptr)
+{
+#if GTK_CHECK_VERSION(4, 22, 0)
+	gtk_snapshot_push_isolation(GTK_SNAPSHOT(_PTR(snapshot_ptr)), GSK_ISOLATION_ALL);
+	return JNI_TRUE;
+#else
+	return JNI_FALSE;
+#endif
+}
+
+JNIEXPORT void JNICALL Java_android_atl_GskCanvas_native_1pushOpacity(JNIEnv *env, jclass this_class, jlong snapshot_ptr, jfloat opacity)
+{
+	gtk_snapshot_push_opacity(GTK_SNAPSHOT(_PTR(snapshot_ptr)), opacity);
+}

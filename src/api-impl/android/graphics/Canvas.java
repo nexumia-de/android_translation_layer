@@ -600,19 +600,24 @@ public class Canvas {
 	}
 
 	public int saveLayer(RectF bounds, Paint paint, int flags) {
-		return save();
+		return saveLayer(bounds, paint);
 	}
 
 	public int saveLayer(RectF bounds, Paint paint) {
-		return save();
+		if (bitmap == null)
+			return save();
+		synchronized (bitmap) {
+			gsk_canvas.snapshot = bitmap.getSnapshot();
+			return gsk_canvas.saveLayer(bounds, paint);
+		}
 	}
 
 	public int saveLayer(float left, float top, float right, float bottom, Paint paint) {
-		return save();
+		return saveLayer(new RectF(left, top, right, bottom), paint);
 	}
 
 	public int saveLayer(float left, float top, float right, float bottom, Paint paint, int flags) {
-		return save();
+		return saveLayer(new RectF(left, top, right, bottom), paint);
 	}
 
 	public void enableZ() {}
@@ -763,21 +768,22 @@ public class Canvas {
 	public void drawTextRun(char[] text, int index, int count, int contextIndex, int contextCount, float x, float y, boolean isRtl, Paint paint) {
 		drawText(text, index, index + count, x, y, paint);
 	}
-	/* layers are not composited separately: the alpha is ignored */
 	public int saveLayerAlpha(RectF bounds, int alpha, int flags) {
-		return save();
+		return saveLayerAlpha(bounds, alpha);
 	}
 
 	public int saveLayerAlpha(RectF bounds, int alpha) {
-		return save();
+		Paint paint = new Paint();
+		paint.setAlpha(alpha);
+		return saveLayer(bounds, paint);
 	}
 
 	public int saveLayerAlpha(float left, float top, float right, float bottom, int alpha) {
-		return save();
+		return saveLayerAlpha(new RectF(left, top, right, bottom), alpha);
 	}
 
 	public int saveLayerAlpha(float left, float top, float right, float bottom, int alpha, int flags) {
-		return save();
+		return saveLayerAlpha(new RectF(left, top, right, bottom), alpha);
 	}
 
 	public void drawRGB(int r, int g, int b) {
