@@ -280,7 +280,10 @@ public abstract class Context {
 		if (lp instanceof android.view.ViewGroup.MarginLayoutParams) { android.view.ViewGroup.MarginLayoutParams m = (android.view.ViewGroup.MarginLayoutParams)lp; lps += " mg=" + m.leftMargin + "," + m.topMargin + "," + m.rightMargin + "," + m.bottomMargin; }
 		if (lp instanceof android.widget.FrameLayout.LayoutParams) lps += " g=0x" + Integer.toHexString(((android.widget.FrameLayout.LayoutParams)lp).gravity);
 		String extra = "";
-		if (v instanceof android.widget.TextView) extra += " text=\"" + ((android.widget.TextView)v).getText() + "\"";
+		String cn = v.getClass().getName();
+		if (!cn.startsWith("android.") && !cn.startsWith("androidx.")) { Class<?> c = v.getClass().getSuperclass(); extra += " <"; for (int k = 0; c != null && k < 6; k++, c = c.getSuperclass()) { extra += c.getName() + "<"; if (c.getName().startsWith("android.")) break; } }
+		if (v instanceof android.view.TextureView) extra += " TV avail=" + ((android.view.TextureView)v).isAvailable() + " opaque=" + v.isOpaque();
+		if (v instanceof android.widget.TextView) extra += " text=\" + ((android.widget.TextView)v).getText() + "\"";
 		if (v instanceof android.widget.ImageView) { android.graphics.drawable.Drawable d = ((android.widget.ImageView)v).getDrawable(); extra += " d=" + (d == null ? "null" : d.getClass().getName() + d.getBounds() + " i=" + d.getIntrinsicWidth() + "x" + d.getIntrinsicHeight()) + " st=" + ((android.widget.ImageView)v).getScaleType(); }
 		System.err.println("DBGVIEW " + indent + v.getClass().getName() + id + " vis=" + v.getVisibility() + " a=" + v.getAlpha() + " t=" + v.getTranslationX() + "," + v.getTranslationY() + " s=" + v.getScaleX() + "," + v.getScaleY() + " m=" + v.getMeasuredWidth() + "x" + v.getMeasuredHeight() + " ltrb=" + v.getLeft() + "," + v.getTop() + "," + v.getRight() + "," + v.getBottom() + " win=" + loc[0] + "," + loc[1] + " pad=" + v.getPaddingLeft() + "," + v.getPaddingTop() + "," + v.getPaddingRight() + "," + v.getPaddingBottom() + " lp=" + lps + extra);
 		if (v instanceof android.view.ViewGroup) {
