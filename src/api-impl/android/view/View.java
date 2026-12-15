@@ -2354,6 +2354,11 @@ public class View implements Drawable.Callback {
 	}
 
 	public void setTranslationY(float translationY) {
+		if (translationY != this.translationY && getClass().getSuperclass() != null && getClass().getSuperclass().getName().contains("RiveWrapper")) {
+			System.err.println("DBGTY " + getClass().getName() + " " + this.translationY + " -> " + translationY + " in_layout=" + in_layout + " layouted=" + layouted + " parent=" + parent + " parent_in_layout=" + (parent instanceof View ? ((View)parent).in_layout : false));
+			StackTraceElement[] st = new Throwable().getStackTrace();
+			for (int i = 1; i < st.length && i < 25; i++) System.err.println("DBGTY   " + st[i]);
+		}
 		this.translationY = translationY;
 		if (parent instanceof View)
 			((View)parent).native_queueAllocate(((View)parent).widget);
