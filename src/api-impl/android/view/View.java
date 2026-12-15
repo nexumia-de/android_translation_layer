@@ -2206,6 +2206,17 @@ public class View implements Drawable.Callback {
 			native_requestLayout(view.widget);
 	};
 
+	/* the layout barrier of native_requestLayout (ViewRootImpl.scheduleTraversals on Android) */
+	@Export
+	private static int atlPostLayoutBarrier() {
+		return Looper.getMainLooper().postSyncBarrier();
+	}
+
+	@Export
+	private static void atlRemoveLayoutBarrier(int token) {
+		Looper.getMainLooper().removeSyncBarrier(token);
+	}
+
 	/* for ViewGroup.cleanupLayoutState */
 	void atlClearLayoutRequested() {
 		layoutRequested = false;

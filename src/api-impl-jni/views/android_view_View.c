@@ -858,6 +858,73 @@ JNIEXPORT void JNICALL Java_android_view_View_native_1layout(JNIEnv *env, jobjec
 	gtk_widget_size_allocate(widget, &allocation, -1);
 }
 
+/*
+ * QUIRK: Android's ViewRootImpl.scheduleTraversals() puts a sync barrier into the main thread's
+ * queue when a layout is requested and removes it when the traversal has run (AOSP
+ * ViewRootImpl.java), so a runnable posted after requestLayout() (View.post, Handler.post) runs
+ * after the layout. Apps read the laid out children there: Duolingo's daily quest screen starts
+ * the animations of its RecyclerView's items from a View.post() after submitting them, and with
+ * no child laid out yet it animated nothing (the bars kept the old progress). GTK lays out in its
+ * frame clock's layout phase, which runs after the main loop's Java messages, so the barrier is
+ * removed after that phase. Choreographer's messages are asynchronous and pass it, as on Android.
+ * Should no frame come (a window that is not shown), it is removed after 50 ms.
+ */
+extern GThread *main_thread_id;
+static int layout_barrier = -1;
+static GdkFrameClock *layout_barrier_clock;
+static gulong layout_barrier_handler;
+static guint layout_barrier_timeout;
+
+static void remove_layout_barrier(void)
+{
+	if (layout_barrier < 0)
+		return;
+	g_clear_signal_handler(&layout_barrier_handler, layout_barrier_clock);
+	g_clear_object(&layout_barrier_clock);
+	g_clear_handle_id(&layout_barrier_timeout, g_source_remove);
+	int token = layout_barrier;
+	layout_barrier = -1;
+	JNIEnv *env = get_jni_env();
+	J__View__atlRemoveLayoutBarrier(env, token);
+	if ((*env)->ExceptionCheck(env)) {
+		(*env)->ExceptionDescribe(env);
+		(*env)->ExceptionClear(env);
+	}
+}
+
+static void layout_barrier_after_layout(GdkFrameClock *clock, gpointer data)
+{
+	remove_layout_barrier();
+}
+
+static gboolean layout_barrier_timed_out(gpointer data)
+{
+	layout_barrier_timeout = 0;
+	remove_layout_barrier();
+	return G_SOURCE_REMOVE;
+}
+
+static void post_layout_barrier(JNIEnv *env, GtkWidget *widget)
+{
+	if (layout_barrier >= 0 || g_thread_self() != main_thread_id)
+		return;
+	/* not in a window: Android does not lay it out either */
+	GdkFrameClock *clock = gtk_widget_get_frame_clock(widget);
+	if (!clock)
+		return;
+	layout_barrier = J__View__atlPostLayoutBarrier(env);
+	if ((*env)->ExceptionCheck(env)) {
+		(*env)->ExceptionDescribe(env);
+		(*env)->ExceptionClear(env);
+		layout_barrier = -1;
+		return;
+	}
+	/* after GTK's own handler, which allocates the window */
+	layout_barrier_clock = g_object_ref(clock);
+	layout_barrier_handler = g_signal_connect_after(clock, "layout", G_CALLBACK(layout_barrier_after_layout), NULL);
+	layout_barrier_timeout = g_timeout_add(50, layout_barrier_timed_out, NULL);
+}
+
 JNIEXPORT void JNICALL Java_android_view_View_native_1requestLayout(JNIEnv *env, jobject this, jlong widget_ptr)
 {
 	GtkWidget *widget = GTK_WIDGET(_PTR(widget_ptr));
@@ -867,6 +934,7 @@ JNIEXPORT void JNICALL Java_android_view_View_native_1requestLayout(JNIEnv *env,
 	if (WRAPPER_IS_WIDGET(wrapper))
 		wrapper_widget_invalidate_recording(WRAPPER_WIDGET(wrapper));
 	atl_safe_gtk_widget_queue_resize(widget);
+	post_layout_barrier(env, widget);
 }
 
 /* we kinda need per-widget css */
