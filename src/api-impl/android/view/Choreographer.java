@@ -21,6 +21,7 @@ import android.os.Message;
 import android.os.SystemClock;
 //import android.os.SystemProperties;
 import android.util.Log;
+import java.util.ArrayList;
 /**
  * Coordinates the timing of animations, input and drawing.
  * <p>
@@ -86,6 +87,10 @@ public final class Choreographer {
 			    return new Choreographer(looper);
 		    }
 	    };
+	// The window is suspended (xdg_toplevel: fully covered, or the screen is locked):
+	// frames wait, see setWindowSuspended(). Choreographers whose frame is waiting.
+	private static volatile boolean sWindowSuspended;
+	private static final ArrayList<Choreographer> sParked = new ArrayList<Choreographer>();
 	// Enable/disable vsync for animations and drawing.
 	private static final boolean USE_VSYNC = false;
 	// Enable/disable using the frame time instead of returning now.
@@ -144,6 +149,34 @@ public final class Choreographer {
 		/*DisplayInfo di = DisplayManagerGlobal.getInstance().getDisplayInfo(Display.DEFAULT_DISPLAY);*/
 		return 60 /*di.refreshRate*/; // FIXME
 	}
+	/**
+	 * Called on the main thread when the compositor suspends the app's window or shows it
+	 * again. A suspended window is not seen (another app is in front, the screen is locked),
+	 * yet every animation went on at 60 frames per second: Duolingo's Rive views kept one
+	 * CPU core and the GPU busy in the background. While suspended, a due frame waits and
+	 * runs when the window is shown again.
+	 *
+	 * Android draws nothing for a stopped window either (ViewRootImpl skips traversals).
+	 * Unlike Android, frame callbacks and animators wait too, and the activity is neither
+	 * paused nor stopped: apps keep their connections, timers and services as before.
+	 * @hide
+	 */
+	public static void setWindowSuspended(boolean suspended) {
+		ArrayList<Choreographer> resume;
+		synchronized (sParked) {
+			sWindowSuspended = suspended;
+			if (suspended)
+				return;
+			resume = new ArrayList<Choreographer>(sParked);
+			sParked.clear();
+		}
+		for (Choreographer choreographer : resume) {
+			Message msg = choreographer.mHandler.obtainMessage(MSG_DO_FRAME);
+			msg.setAsynchronous(true);
+			choreographer.mHandler.sendMessage(msg);
+		}
+	}
+
 	/**
 	 * Gets the choreographer for the calling thread.  Must be called from
 	 * a thread that already has a {@link android.os.Looper} associated with it.
@@ -415,6 +448,16 @@ public final class Choreographer {
 		synchronized (mLock) {
 			if (!mFrameScheduled) {
 				return; // no work to do
+			}
+			if (sWindowSuspended) {
+				synchronized (sParked) {
+					if (sWindowSuspended) {
+						/* mFrameScheduled stays set, so no new message is sent: setWindowSuspended(false) sends it */
+						if (!sParked.contains(this))
+							sParked.add(this);
+						return;
+					}
+				}
 			}
 			startNanos = System.nanoTime();
 			final long jitterNanos = startNanos - frameTimeNanos;

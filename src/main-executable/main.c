@@ -1876,6 +1876,34 @@ static void get_window_size(struct jni_callback_data *d, int *width, int *height
 		*height = d->window_height;
 }
 
+/* the compositor suspends a window it does not show (covered by another app, screen locked):
+ * the app's frames wait meanwhile, see Choreographer.setWindowSuspended() */
+static void window_state_changed(GdkSurface *surface, GParamSpec *pspec, gpointer user_data)
+{
+	static int was_suspended = -1;
+	int suspended = !!(gdk_toplevel_get_state(GDK_TOPLEVEL(surface)) & GDK_TOPLEVEL_STATE_SUSPENDED);
+	if (suspended == was_suspended)
+		return;
+	was_suspended = suspended;
+	JNIEnv *env = get_jni_env();
+	jclass choreographer = (*env)->FindClass(env, "android/view/Choreographer");
+	jmethodID set_window_suspended = choreographer ? (*env)->GetStaticMethodID(env, choreographer, "setWindowSuspended", "(Z)V") : NULL;
+	if (set_window_suspended)
+		(*env)->CallStaticVoidMethod(env, choreographer, set_window_suspended, (jboolean)suspended);
+	if ((*env)->ExceptionCheck(env)) {
+		(*env)->ExceptionDescribe(env);
+		(*env)->ExceptionClear(env);
+	}
+	if (choreographer)
+		(*env)->DeleteLocalRef(env, choreographer);
+}
+
+static void window_realized(GtkWidget *window, gpointer user_data)
+{
+	GdkSurface *surface = gtk_native_get_surface(GTK_NATIVE(window));
+	g_signal_connect(surface, "notify::state", G_CALLBACK(window_state_changed), NULL);
+}
+
 static void open(GtkApplication *app, GFile **files, gint nfiles, const gchar *hint, struct jni_callback_data *d)
 {
 	if (app_starting && !window) { // the bus name is owned early when D-Bus activated
@@ -2119,6 +2147,7 @@ static void open(GtkApplication *app, GFile **files, gint nfiles, const gchar *h
 		g_string_free(gstring, TRUE);
 	}
 	gtk_window_set_decorated(GTK_WINDOW(window), decorated);
+	g_signal_connect(window, "realize", G_CALLBACK(window_realized), NULL);
 
 	if (getenv("ATL_FORCE_FULLSCREEN"))
 		gtk_window_fullscreen(GTK_WINDOW(window));
