@@ -1948,6 +1948,46 @@ a logged-out profile); the periodic GC lines of both runs show no `Stroke` or
 `Fill` entries. The changes of parts 2 and 3 do not touch the home screen's
 CPU. **Not measured:** the welcome screen and an app with a progress ring.
 
+## 16. Duolingo stutters, other apps lag: GPU, Mesa's tiles, background frames (2026-12-15/16)
+
+The owner: Duolingo gets slower while playing, and typing in other apps lags
+meanwhile. Measured on the phone (hidden cage and headless phoc at
+1116x2484 scale 3, a copy of the owner's data; GPU busy per process from
+`drm-engine-gpu` in `/proc/<pid>/fdinfo`, per batch from Mesa's own trace
+`MESA_GPU_TRACES=print MESA_GPU_TRACEFILE=<file>`):
+
+- No leak (threads, fds, RSS, GPU memory, heap flat over minutes), no thermal
+  throttling. Duolingo alone keeps the GPU at its top clock (1050 MHz) and
+  75–90 % busy as soon as the chess board's Rive view animates (e.g. a king in
+  check): the full-width board is re-rendered at 60 frames per second, 4x MSAA
+  with depth/stencil. phoc and every other app then wait for the GPU.
+- Frame rate is a normal ≈58 per view; the cost is per frame. Mesa's freedreno
+  splits each MSAA frame into tiny GMEM bins: board 1116x1377 in **540 bins of
+  64x48**, 480x900 in 180 bins of 32x80, each bin replaying all ≈200 draws
+  (9.8 ms of GPU time per board frame at 1050 MHz).
+- Cause: `freedreno_devices.py` gives Adreno 810 `gmem_size` 576 KB (the
+  kernel reports the same) and the a8xx gen1 defaults reserve
+  `gmem_per_ccu_depth_cache_size` 256 KB of it at full fraction, plus VPC
+  buffers and colour cache: about 256 KB are left for tiles. Mesa issue
+  [#17095](https://gitlab.freedesktop.org/mesa/mesa/-/issues/17095) reports the
+  same default as too large for Adreno 825.
+- Test: a copy of the runtime's `libgallium-26.2.7.so` with the 810 entry's
+  `gmem_ccu_depth_cache_fraction` = 3 (eighth) and size 32 KB, loaded with
+  `LD_LIBRARY_PATH` into one test instance only: bins 540 → 270, 180 → 80;
+  GPU work for a board frame about halved, overall 75 % at 1050 MHz → 31 % at
+  ≈700 MHz; picture correct. Not a fix to keep locally (the runtime is
+  Flathub's); it belongs into Mesa.
+- Ruled out: the GMEM/sysmem autotuner (`FD_MESA_DEBUG=gmem` still jumps,
+  `=sysmem` draws garbage); `EGL_SAMPLES` (Rive asks for 0 samples, as on
+  Android, and resolves its own MSAA); `FD_DEV_FEATURES` only switches
+  `has_*` flags.
+- ATL side: the app kept rendering while its window was covered (≈80 % of a
+  core in headless phoc with foot in front). Fixed by parking the
+  Choreographer while the toplevel is suspended (#331).
+- Still open: ≈2500 `DRM_IOCTL_MSM_GEM_MADVISE` per second from the Rive
+  thread (Mesa's BO cache recycling Rive's per-frame buffers), CPU about one
+  core while visible.
+
 ## Can ATL apps share memory, and what it means for the Flatpak plan
 
 Android shares between apps by **forking**: the zygote has the runtime,
