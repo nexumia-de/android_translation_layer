@@ -23,41 +23,61 @@ extern GThread *main_thread_id;
 
 #define SMALL_BITMAP_PIXELS (512 * 512)
 
+/*
+ * The GPU renderer for bitmaps: one renderer, realised once for the default
+ * display. GTK keeps one GPU device per display, so this renderer shares the
+ * device of the windows' renderers: the texture it returns is already on the
+ * device that draws the window (no download, no upload), and no second Vulkan
+ * device is created. The first dmabuf texture of a display makes GTK set up
+ * that display's GL context; WebKit, GStreamer and SurfaceView use the same
+ * one. NULL if the display has no GPU renderer.
+ */
+static GskRenderer *bitmap_gpu_renderer(void)
+{
+	static GskRenderer *renderer;
+	static gboolean tried;
+	if (tried)
+		return renderer;
+	tried = TRUE;
+	GdkDisplay *display = gdk_display_get_default();
+	if (!display)
+		return NULL;
+	/* the renderer type GTK picks for a window on this display (GSK_RENDERER, Vulkan, GL, cairo) */
+	GdkSurface *surface = gdk_surface_new_toplevel(display);
+	GskRenderer *for_surface = gsk_renderer_new_for_surface(surface);
+	GType type = for_surface ? G_OBJECT_TYPE(for_surface) : G_TYPE_INVALID;
+	if (for_surface) {
+		gsk_renderer_unrealize(for_surface);
+		g_object_unref(for_surface);
+	}
+	gdk_surface_destroy(surface);
+	if (type == G_TYPE_INVALID || type == GSK_TYPE_CAIRO_RENDERER)
+		return NULL;
+	renderer = g_object_new(type, NULL);
+	if (!gsk_renderer_realize_for_display(renderer, display, NULL))
+		g_clear_object(&renderer);
+	return renderer;
+}
+
 JNIEXPORT jlong JNICALL Java_android_graphics_Bitmap_native_1create_1texture(JNIEnv *env, jclass class, jlong snapshot_ptr, jint width, jint height, jint stride, jint format)
 {
-	static GdkDisplay *off_screen_display;
-	/* realised once and kept: a new renderer per bitmap allocated and freed
-	 * its GPU device state, command and staging buffers every time */
-	static GskRenderer *off_screen_renderer;
 	GtkSnapshot *snapshot = _PTR(snapshot_ptr);
 	GskRenderNode *node = snapshot ? gtk_snapshot_free_to_node(snapshot) : NULL;
 	GdkTexture *texture = NULL;
 	if (node) {
 		graphene_rect_t bounds = GRAPHENE_RECT_INIT(0, 0, width, height);
-		GskRenderer *renderer;
+		GskRenderer *renderer = NULL;
 		/*
-		 * Small bitmaps are drawn by the cairo renderer also on the main thread. A
-		 * trip through the GPU renderer of the off-screen display costs about 3 ms
-		 * whatever the size (measured: 3.2 ms against 0.5 ms for the 190x178 bitmap
-		 * Duolingo's home screen draws into in every frame).
+		 * GTK may only be used from the main thread, so other threads draw with
+		 * the cairo renderer. Small bitmaps take the cairo renderer on the main
+		 * thread too: it is about as fast for them, and an app that only has
+		 * small bitmaps does not need the GL context GTK sets up for the first
+		 * dmabuf texture of a display (12 MB of GPU memory).
 		 */
-		if (g_thread_self() == main_thread_id && width * height > SMALL_BITMAP_PIXELS) {
-			GObject *default_display = G_OBJECT(gdk_display_get_default());
-			while (default_display->ref_count < 100)
-				g_object_ref(default_display); // workaround for https://gitlab.gnome.org/GNOME/gtk/-/issues/7848
-			if (!off_screen_display) {
-				off_screen_display = gdk_display_open(NULL);
-				// Create and destroy a dummy surface to get the renderer type
-				GdkSurface *surface = gdk_surface_new_toplevel(off_screen_display);
-				GskRenderer *dummy = gsk_renderer_new_for_surface(surface);
-				GType renderer_type = G_OBJECT_TYPE(dummy);
-				gsk_renderer_unrealize(dummy);
-				g_object_unref(dummy);
-				gdk_surface_destroy(surface);
-				off_screen_renderer = g_object_new(renderer_type, NULL);
-				gsk_renderer_realize_for_display(off_screen_renderer, off_screen_display, NULL);
-			}
-			texture = gsk_renderer_render_texture(off_screen_renderer, node, &bounds);
+		if (g_thread_self() == main_thread_id && width * height > SMALL_BITMAP_PIXELS)
+			renderer = bitmap_gpu_renderer();
+		if (renderer) {
+			texture = gsk_renderer_render_texture(renderer, node, &bounds);
 		} else {
 			renderer = gsk_cairo_renderer_new();
 			gsk_renderer_realize(renderer, NULL, NULL);
