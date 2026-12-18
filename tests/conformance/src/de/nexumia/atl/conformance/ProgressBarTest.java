@@ -5,11 +5,12 @@ import android.graphics.drawable.Drawable;
 import android.os.Handler;
 import android.os.Looper;
 import android.test.AndroidTestCase;
+import android.view.ContextThemeWrapper;
 import android.widget.ProgressBar;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
-/** The theme's ProgressBar: indeterminate, with an animated spinner drawable. */
+/** Material's ProgressBar: indeterminate, with an animated spinner drawable. */
 public class ProgressBarTest extends AndroidTestCase {
 	public void testDefaultSpinner() throws Exception {
 		final Throwable[] failure = new Throwable[1];
@@ -18,7 +19,8 @@ public class ProgressBarTest extends AndroidTestCase {
 			@Override
 			public void run() {
 				try {
-					ProgressBar bar = new ProgressBar(getContext());
+					// android.R.style.Theme_Material (ATL's android.R does not name it)
+					ProgressBar bar = new ProgressBar(new ContextThemeWrapper(getContext(), 0x01030224));
 					assertTrue(bar.isIndeterminate());
 					Drawable spinner = bar.getIndeterminateDrawable();
 					assertNotNull(spinner);
