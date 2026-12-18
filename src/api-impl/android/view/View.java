@@ -3944,6 +3944,8 @@ public class View implements Drawable.Callback {
 	public void dispatchProvideStructure(ViewStructure structure) {}
 	public void setOnReceiveContentListener(String[] mimeTypes, OnReceiveContentListener listener) {}
 	public void addOnUnhandledKeyEventListener(OnUnhandledKeyEventListener listener) {}
+
+	public void removeOnUnhandledKeyEventListener(OnUnhandledKeyEventListener listener) {}
 	public void registerCalledFromWrongThreadListener(CalledFromWrongThreadListener listener) {}
 
 	public final boolean startDrag(android.content.ClipData data, DragShadowBuilder shadowBuilder, Object myLocalState, int flags) { return false; }

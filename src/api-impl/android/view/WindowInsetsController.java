@@ -18,6 +18,13 @@ public interface WindowInsetsController {
 	void show(@InsetsType int types);
 	void hide(@InsetsType int types);
 
+	/* API 30: ATL's windows let apps control none of the insets; Android calls the listener at once */
+	default void addOnControllableInsetsChangedListener(OnControllableInsetsChangedListener listener) {
+		listener.onControllableInsetsChanged(this, 0);
+	}
+
+	default void removeOnControllableInsetsChangedListener(OnControllableInsetsChangedListener listener) {}
+
 	public interface OnControllableInsetsChangedListener {
 		void onControllableInsetsChanged(WindowInsetsController controller, int typeMask);
 	}
