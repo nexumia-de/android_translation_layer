@@ -216,12 +216,14 @@ public class ProgressBar extends View {
 		canvas.restoreToCount(count);
 	}
 
+	/* the theme's progressBarStyle, as in AOSP: it holds the spinner drawable (and makes a plain
+	 * ProgressBar indeterminate) */
 	public ProgressBar(Context context, AttributeSet attrs) {
-		this(context, attrs, 0);
+		this(context, attrs, com.android.internal.R.attr.progressBarStyle);
 	}
 
 	public ProgressBar(Context context) {
-		this(context, null, 0);
+		this(context, null);
 	}
 
 	@Override
