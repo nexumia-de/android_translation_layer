@@ -36,19 +36,22 @@ public class TextLayoutTest extends TestCase {
 
 	/* All spans over a piece of text change one paint: a monospace span and a
 	 * size span on the same text give monospace in that size, whichever span
-	 * comes last. Compose's inline code is such a pair. */
+	 * comes last. Compose's inline code is such a pair, over text in an app font. */
 	public void testSpansCombine() {
 		String code = "iiiiiiiiii";
 		SpannableString text = new SpannableString(code);
 		text.setSpan(new TypefaceSpan("monospace"), 0, code.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 		text.setSpan(new AbsoluteSizeSpan(16), 0, code.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 		TextPaint paint = new TextPaint();
+		paint.setTypeface(Typeface.SERIF);
 		paint.setTextSize(30);
 		Layout l = StaticLayout.Builder.obtain(text, 0, text.length(), paint, 1000).build();
 		TextPaint mono = new TextPaint();
 		mono.setTypeface(Typeface.MONOSPACE);
 		mono.setTextSize(16);
-		assertEquals(mono.measureText(code), l.getLineWidth(0), 1.5f);
+		/* the body font's "i" is far narrower; the 10 % leave room for rounding */
+		float width = mono.measureText(code);
+		assertEquals(width, l.getLineWidth(0), width * 0.1f);
 	}
 
 	/* A word wider than the layout is broken, it does not run out of it. */
@@ -63,10 +66,11 @@ public class TextLayoutTest extends TestCase {
 	}
 
 	/* A ReplacementSpan is one piece: no line ends inside its text. Compose's
-	 * placeholders for inline content are such spans over a text with spaces. */
+	 * placeholders for inline content are such spans over a text with spaces,
+	 * which may start with one. */
 	public void testReplacementSpanStaysOnOneLine() {
 		String before = "aa bb cc ";
-		String replaced = "x y z w v";
+		String replaced = " x y z w v";
 		SpannableString text = new SpannableString(before + replaced + ". dd ee");
 		text.setSpan(new ReplacementSpan() {
 			@Override
