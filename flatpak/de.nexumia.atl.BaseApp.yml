@@ -120,7 +120,7 @@ modules:
     sources:
       - type: git
         url: https://github.com/nexumia-de/art_standalone.git
-        commit: 9d73c1c2bfe35ccf7c4e4d1a3b3006bf48482a83
+        commit: c82c847a172c1f9fe946878d6907ebbcbd2a89dc
 
   - name: libopensles-standalone
     buildsystem: meson
