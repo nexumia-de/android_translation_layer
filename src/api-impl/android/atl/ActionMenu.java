@@ -128,7 +128,9 @@ public class ActionMenu implements Menu {
 
 	@Override
 	public void removeGroup(int groupId) {
-		items.removeIf(item -> item.groupId == groupId);
+		for (int i = items.size() - 1; i >= 0; i--)
+			if (items.get(i).groupId == groupId)
+				items.remove(i);
 		changed();
 	}
 
