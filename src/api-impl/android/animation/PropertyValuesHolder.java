@@ -297,6 +297,8 @@ public class PropertyValuesHolder {
 	public void setupEndValue(Object target) {
 	}
 
+	private boolean warnedNoSetter;
+
 	public void setAnimatedValue(Object target) {
 		if (property != null) {
 			property.set(target, value);
@@ -307,8 +309,10 @@ public class PropertyValuesHolder {
 			} catch (ReflectiveOperationException e) {
 				Log.e("PropertyValuesHolder", "failed to invoke setter", e);
 			}
-		} else {
-			Log.e("PropertyValuesHolder", "no setter or value set");
+		} else if (!warnedNoSetter) {
+			/* once: an animator runs this in every frame */
+			warnedNoSetter = true;
+			Log.e("PropertyValuesHolder", "no setter or value set for " + property_name);
 		}
 	}
 }
