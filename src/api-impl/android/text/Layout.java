@@ -72,11 +72,15 @@ public class Layout {
 		}
 	};
 
+	/* Like Android's TextLine, all spans over a stretch of text change one paint, in their
+	 * order: a stretch with a TypefaceSpan (monospace) and a size span is monospace in that
+	 * size. Applied one by one from the text's paint, the last span's whole font won, and
+	 * the Claude app's inline code was drawn in the body font next to its monospace box. */
 	private void applyCharacterStyles(Spanned spanned, TextPaint paint) {
 		CharacterStyle[] spans = spanned.getSpans(0, spanned.length(), CharacterStyle.class);
 		if (spans == null || spans.length == 0)
 			return;
-		TextPaint span_paint = SPAN_PAINT.get();
+		java.util.TreeSet<Integer> bounds = new java.util.TreeSet<>();
 		for (CharacterStyle span : spans) {
 			if (span instanceof ReplacementSpan)
 				continue;
@@ -84,18 +88,35 @@ public class Layout {
 			int end = spanned.getSpanEnd(span);
 			if (start < 0 || end <= start)
 				continue;
+			bounds.add(start);
+			bounds.add(end);
+		}
+		if (bounds.isEmpty())
+			return;
+		TextPaint span_paint = SPAN_PAINT.get();
+		int from = bounds.first();
+		for (Integer to : bounds.tailSet(from, false)) {
+			boolean any = false;
 			span_paint.set((android.graphics.Paint)paint);
 			span_paint.bgColor = 0;
 			span_paint.linkColor = paint.linkColor;
 			span_paint.density = paint.density;
-			try {
-				span.updateDrawState(span_paint);
-			} catch (RuntimeException e) {
-				continue;
+			for (CharacterStyle span : spans) {
+				if (span instanceof ReplacementSpan)
+					continue;
+				if (spanned.getSpanStart(span) > from || spanned.getSpanEnd(span) < to)
+					continue;
+				try {
+					span.updateDrawState(span_paint);
+					any = true;
+				} catch (RuntimeException e) {
+				}
 			}
-			native_apply_style(layout, start, end, paint.paint, span_paint.paint, span_paint.bgColor,
-			                   span_paint.isUnderlineText() && !paint.isUnderlineText(),
-			                   span_paint.isStrikeThruText() && !paint.isStrikeThruText());
+			if (any)
+				native_apply_style(layout, from, to, paint.paint, span_paint.paint, span_paint.bgColor,
+				                   span_paint.isUnderlineText() && !paint.isUnderlineText(),
+				                   span_paint.isStrikeThruText() && !paint.isStrikeThruText());
+			from = to;
 		}
 	}
 
