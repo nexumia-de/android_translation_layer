@@ -74,7 +74,7 @@ public class TextLayoutTest extends TestCase {
 				return 150;
 			}
 
-			@Override
+			// no @Override: ATL's ReplacementSpan has no draw()
 			public void draw(android.graphics.Canvas canvas, CharSequence t, int start, int end, float x, int top, int y, int bottom, Paint paint) {}
 		}, before.length(), before.length() + replaced.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 		TextPaint paint = new TextPaint();
