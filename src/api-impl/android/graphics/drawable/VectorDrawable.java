@@ -1728,6 +1728,8 @@ public class VectorDrawable extends Drawable {
 					path.rLineTo(0, 0); // fix bug in measure
 				}
 				mRenderPath.addPath(path, mFinalPathMatrix);
+				/* android:fillType: a gear's hole is a second contour in the same direction */
+				mRenderPath.setFillType(fullPath.mFillRule == VFullPath.FILL_TYPE_EVEN_ODD ? Path.FillType.EVEN_ODD : Path.FillType.WINDING);
 
 				if (fullPath.mFillColor != Color.TRANSPARENT || fullPath.mFillShader != null) {
 					if (mFillPaint == null) {
@@ -2136,6 +2138,8 @@ public class VectorDrawable extends Drawable {
 	 * Normal path, which contains all the fill / paint information.
 	 */
 	private static class VFullPath extends VPath {
+		private static final int FILL_TYPE_EVEN_ODD = 1;
+
 		/////////////////////////////////////////////////////
 		// Variables below need to be copied (deep copy if applicable) for mutation.
 		private int[] mThemeAttrs;
@@ -2244,6 +2248,7 @@ public class VectorDrawable extends Drawable {
 			}
 			mFillAlpha = a.getFloat(R.styleable.VectorDrawablePath_fillAlpha,
 			                        mFillAlpha);
+			mFillRule = a.getInt(R.styleable.VectorDrawablePath_fillType, mFillRule);
 			mStrokeLineCap = getStrokeLineCap(a.getInt(
 							      R.styleable.VectorDrawablePath_strokeLineCap, -1),
 			                                  mStrokeLineCap);
