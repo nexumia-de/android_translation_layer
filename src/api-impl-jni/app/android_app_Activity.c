@@ -373,10 +373,8 @@ struct filechooser_callback_data {
 	jobject activity;
 	jint request_code;
 	jint action;
+	gboolean multiple;
 };
-
-#define RESULT_OK       -1
-#define RESULT_CANCELED 0
 
 static void file_dialog_callback(GObject *source_object, GAsyncResult *res, gpointer data)
 {
@@ -387,49 +385,91 @@ static void file_dialog_callback(GObject *source_object, GAsyncResult *res, gpoi
 		gtk_file_dialog_save_finish,
 		gtk_file_dialog_select_folder_finish,
 	};
-
-	GFile *file = finish_functions[d->action](dialog, res, NULL);
 	JNIEnv *env = get_jni_env();
 
-	if (file) {
-		char *uri = g_file_get_uri(file);
-
-		J__Activity__fileChooserResultCallback(env, d->activity, d->request_code, RESULT_OK, d->action, _JSTRING(uri));
-		if ((*env)->ExceptionCheck(env))
-			atl_callback_exception(env);
-
-		g_free(uri);
-		g_object_unref(file);
+	/* the paths of the picked files; in a Flatpak they are in the document portal */
+	GPtrArray *paths = g_ptr_array_new_with_free_func(g_free);
+	if (d->multiple) {
+		GListModel *files = gtk_file_dialog_open_multiple_finish(dialog, res, NULL);
+		for (guint i = 0; files && i < g_list_model_get_n_items(files); i++) {
+			GFile *file = g_list_model_get_item(files, i);
+			char *path = g_file_get_path(file);
+			if (path)
+				g_ptr_array_add(paths, path);
+			g_object_unref(file);
+		}
+		g_clear_object(&files);
 	} else {
-		J__Activity__fileChooserResultCallback(env, d->activity, d->request_code, RESULT_CANCELED, d->action, NULL);
+		GFile *file = finish_functions[d->action](dialog, res, NULL);
+		char *path = file ? g_file_get_path(file) : NULL;
+		if (path)
+			g_ptr_array_add(paths, path);
+		g_clear_object(&file);
 	}
+
+	jobjectArray array = NULL;
+	if (paths->len) {
+		array = (*env)->NewObjectArray(env, paths->len, (*env)->FindClass(env, "java/lang/String"), NULL);
+		for (guint i = 0; i < paths->len; i++) {
+			jstring path = _JSTRING(g_ptr_array_index(paths, i));
+			(*env)->SetObjectArrayElement(env, array, i, path);
+			(*env)->DeleteLocalRef(env, path);
+		}
+	}
+	J__Activity__fileChooserResultCallback(env, d->activity, d->request_code, d->action, array);
+	if ((*env)->ExceptionCheck(env))
+		atl_callback_exception(env);
+	if (array)
+		(*env)->DeleteLocalRef(env, array);
+	g_ptr_array_unref(paths);
+	_UNREF(d->activity);
+	g_object_unref(dialog);
 	free(d);
 }
 
-JNIEXPORT void JNICALL Java_android_app_Activity_nativeFileChooser(JNIEnv *env, jobject this, jint action, jstring type_jstring, jstring filename_jstring, jint request_code)
+JNIEXPORT void JNICALL Java_android_app_Activity_nativeFileChooser(JNIEnv *env, jobject this, jint action, jobjectArray mime_types, jstring initial_name_jstring, jboolean multiple, jint request_code)
 {
 	const char *chooser_title = ((char *[]){"Open File", "Save File", "Select Folder"})[action];
 	GtkFileDialog *dialog = gtk_file_dialog_new();
-	gtk_file_dialog_set_title(GTK_FILE_DIALOG(dialog), chooser_title);
+	gtk_file_dialog_set_title(GTK_FILE_DIALOG(dialog), multiple ? "Open Files" : chooser_title);
 
-	const char *type = type_jstring ? (*env)->GetStringUTFChars(env, type_jstring, NULL) : NULL;
-	if (type && !strchr(type, '*')) {
+	/* EXTRA_MIME_TYPES or the intent's type ("image/*" works as a GTK MIME pattern); none: all files */
+	if (mime_types && (*env)->GetArrayLength(env, mime_types) > 0) {
 		GtkFileFilter *filter = gtk_file_filter_new();
-		gtk_file_filter_add_mime_type(filter, type);
-		gtk_file_filter_set_name(filter, type);
+		GString *name = g_string_new("");
+		for (int i = 0; i < (*env)->GetArrayLength(env, mime_types); i++) {
+			jstring type_jstring = (*env)->GetObjectArrayElement(env, mime_types, i);
+			const char *type = (*env)->GetStringUTFChars(env, type_jstring, NULL);
+			gtk_file_filter_add_mime_type(filter, type);
+			g_string_append_printf(name, "%s%s", i ? ", " : "", type);
+			(*env)->ReleaseStringUTFChars(env, type_jstring, type);
+			(*env)->DeleteLocalRef(env, type_jstring);
+		}
+		gtk_file_filter_set_name(filter, name->str);
+		g_string_free(name, TRUE);
+		GListStore *filters = g_list_store_new(GTK_TYPE_FILE_FILTER);
+		g_list_store_append(filters, filter);
+		gtk_file_dialog_set_filters(GTK_FILE_DIALOG(dialog), G_LIST_MODEL(filters));
 		gtk_file_dialog_set_default_filter(GTK_FILE_DIALOG(dialog), filter);
-		(*env)->ReleaseStringUTFChars(env, type_jstring, type);
+		g_object_unref(filters);
+		g_object_unref(filter);
 	}
-	const char *filename = filename_jstring ? (*env)->GetStringUTFChars(env, filename_jstring, NULL) : NULL;
-	if (filename) {
-		gtk_file_dialog_set_initial_name(GTK_FILE_DIALOG(dialog), filename);
-		(*env)->ReleaseStringUTFChars(env, filename_jstring, filename);
+	const char *initial_name = initial_name_jstring ? (*env)->GetStringUTFChars(env, initial_name_jstring, NULL) : NULL;
+	if (initial_name) {
+		if (action == 1 /*GTK_FILE_CHOOSER_ACTION_SAVE*/)
+			gtk_file_dialog_set_initial_name(GTK_FILE_DIALOG(dialog), initial_name);
+		(*env)->ReleaseStringUTFChars(env, initial_name_jstring, initial_name);
 	}
 
 	struct filechooser_callback_data *callback_data = malloc(sizeof(struct filechooser_callback_data));
 	callback_data->activity = _REF(this);
 	callback_data->request_code = request_code;
 	callback_data->action = action;
+	callback_data->multiple = action == 0 && multiple;
+	if (callback_data->multiple) {
+		gtk_file_dialog_open_multiple(dialog, window, NULL, file_dialog_callback, callback_data);
+		return;
+	}
 	void (*const file_dialog_functions[])(GtkFileDialog *, GtkWindow *, GCancellable *, GAsyncReadyCallback, gpointer) = {
 		gtk_file_dialog_open,
 		gtk_file_dialog_save,
