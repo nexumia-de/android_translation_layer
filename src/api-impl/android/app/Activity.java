@@ -1180,9 +1180,28 @@ public class Activity extends ContextThemeWrapper implements Window.Callback, Ke
 		return false;
 	}
 
+	private android.window.WindowOnBackInvokedDispatcher onBackInvokedDispatcher;
+
+	public android.window.OnBackInvokedDispatcher getOnBackInvokedDispatcher() {
+		if (onBackInvokedDispatcher == null)
+			onBackInvokedDispatcher = new android.window.WindowOnBackInvokedDispatcher();
+		return onBackInvokedDispatcher;
+	}
+
+	/* KEYCODE_BACK: the app's OnBackInvokedCallback when it opted in (android:enableOnBackInvokedCallback), else onBackPressed() */
+	private void dispatchBack() {
+		android.window.OnBackInvokedCallback callback = null;
+		if (onBackInvokedDispatcher != null && getApplicationInfo().isOnBackInvokedCallbackEnabled())
+			callback = onBackInvokedDispatcher.getTopCallback();
+		if (callback != null)
+			callback.onBackInvoked();
+		else
+			onBackPressed();
+	}
+
 	public boolean onKeyUp(int keyCode, KeyEvent event) {
 		if (keyCode == KeyEvent.KEYCODE_BACK && event.isTracking() && !event.isCanceled()) {
-			onBackPressed();
+			dispatchBack();
 			return true;
 		}
 		return false;
