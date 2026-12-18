@@ -31,7 +31,16 @@ public class X509TrustManagerExtensions {
 
 	public List<X509Certificate> checkServerTrusted(X509Certificate[] chain,
 	                                                String authType, String host) throws CertificateException {
-		List<X509Certificate> r = checkServerTrustedImpl(chain, authType, host);
+		List<X509Certificate> r;
+		try {
+			r = checkServerTrustedImpl(chain, authType, host);
+		} catch (CertificateException | RuntimeException e) {
+			StringBuilder sb = new StringBuilder("ATLXTM THROW host=" + host + " authType=" + authType + " in=" + (chain == null ? -1 : chain.length));
+			if (chain != null) for (X509Certificate c : chain) sb.append(" | ").append(c == null ? "null" : c.getSubjectX500Principal().getName() + " <- " + c.getIssuerX500Principal().getName() + " " + c.getPublicKey().getAlgorithm());
+			System.err.println(sb);
+			e.printStackTrace();
+			throw e;
+		}
 		StringBuilder sb = new StringBuilder("ATLXTM host=" + host + " in=" + (chain == null ? -1 : chain.length) + " tm=" + tm + " anchors=" + (tm == null || tm.getAcceptedIssuers() == null ? -1 : tm.getAcceptedIssuers().length) + " out=" + r.size());
 		if (chain != null) for (X509Certificate c : chain) sb.append(" | ").append(c == null ? "null" : c.getSubjectX500Principal().getName());
 		System.err.println(sb);
