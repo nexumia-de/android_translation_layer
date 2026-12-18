@@ -35,6 +35,24 @@ public class Layout {
 				span.getSize(paint, text, spanned.getSpanStart(span), spanned.getSpanEnd(span), paint.getFontMetricsInt());
 		}
 		String str = text != null ? text.toString() : "";
+		if (text instanceof Spanned) {
+			/* Pango gets an object replacement character for each UTF-16 unit of a
+			 * ReplacementSpan (the offsets stay the same): a line may break before and
+			 * after the span, as before an image, also when its text starts with a space */
+			Spanned spanned = (Spanned)text;
+			char[] chars = null;
+			for (ReplacementSpan span : spanned.getSpans(0, spanned.length(), ReplacementSpan.class)) {
+				int start = spanned.getSpanStart(span);
+				int end = spanned.getSpanEnd(span);
+				if (start < 0 || end <= start || end > str.length())
+					continue;
+				if (chars == null)
+					chars = str.toCharArray();
+				java.util.Arrays.fill(chars, start, end, '\uFFFC');
+			}
+			if (chars != null)
+				str = new String(chars);
+		}
 		/* getText() returns the text as given, with its spans (AOSP; React Native casts it to Spanned) */
 		this.text = text != null ? text : "";
 		this.paint = paint;
