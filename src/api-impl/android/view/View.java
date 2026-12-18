@@ -3701,8 +3701,25 @@ public class View implements Drawable.Callback {
 		return outlineSpotShadowColor;
 	}
 
-	/* render effects (blur, colour filters) are not drawn */
-	public void setRenderEffect(android.graphics.RenderEffect renderEffect) {}
+	private android.graphics.RenderEffect renderEffect;
+
+	/* the view's drawing goes through the effect (see RenderEffect.atlApply) */
+	public void setRenderEffect(android.graphics.RenderEffect renderEffect) {
+		if (this.renderEffect == renderEffect)
+			return;
+		this.renderEffect = renderEffect;
+		native_setRenderEffect(widget, renderEffect != null);
+		invalidate();
+	}
+
+	/* called by the view's widget with the node it drew; takes the node, returns the one to show */
+	@Export
+	public long atlApplyRenderEffect(long node, float width, float height) {
+		android.graphics.RenderEffect effect = renderEffect;
+		return effect != null ? effect.atlApply(node, width, height) : node;
+	}
+
+	private native void native_setRenderEffect(long widget, boolean enabled);
 
 	public void setImportantForContentCapture(int mode) {}
 

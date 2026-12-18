@@ -673,6 +673,15 @@ JNIEXPORT void JNICALL Java_android_view_View_native_1setPadding(JNIEnv *env, jo
 	g_object_set_data(G_OBJECT(widget), "padding_style_provider", css_provider);
 }
 
+JNIEXPORT void JNICALL Java_android_view_View_native_1setRenderEffect(JNIEnv *env, jobject this, jlong widget_ptr, jboolean enabled)
+{
+	GtkWidget *wrapper = gtk_widget_get_parent(GTK_WIDGET(_PTR(widget_ptr)));
+	if (WRAPPER_IS_WIDGET(wrapper)) {
+		WRAPPER_WIDGET(wrapper)->render_effect = enabled;
+		atl_widget_queue_draw(wrapper);
+	}
+}
+
 JNIEXPORT void JNICALL Java_android_view_View_native_1setVisibility(JNIEnv *env, jobject this, jlong widget_ptr, jint visibility, jfloat alpha, jboolean sensitive)
 {
 	GtkWidget *widget = GTK_WIDGET(_PTR(widget_ptr));
