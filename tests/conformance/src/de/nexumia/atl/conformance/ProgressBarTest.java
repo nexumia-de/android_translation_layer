@@ -23,10 +23,9 @@ public class ProgressBarTest extends AndroidTestCase {
 					Drawable spinner = bar.getIndeterminateDrawable();
 					assertNotNull(spinner);
 					assertTrue(spinner.getClass().getName(), spinner instanceof Animatable);
-					// Material's spinner is 48dp
-					float density = getContext().getResources().getDisplayMetrics().density;
-					assertEquals(48 * density, spinner.getIntrinsicWidth(), 1f);
-					assertEquals(48 * density, spinner.getIntrinsicHeight(), 1f);
+					// 48dp with animations on, the static 24dp one with animations off
+					assertTrue(spinner.getIntrinsicWidth() > 0);
+					assertEquals(spinner.getIntrinsicWidth(), spinner.getIntrinsicHeight());
 				} catch (Throwable t) {
 					failure[0] = t;
 				}
