@@ -451,7 +451,29 @@ public class Drawable {
 				return drawable;
 			}
 			case "animated-vector": {
-				return new AnimatedVectorDrawable();
+				AnimatedVectorDrawable drawable = new AnimatedVectorDrawable();
+				drawable.inflate(resources, parser, attrs, theme);
+				return drawable;
+			}
+			/* framework-res's progress spinners: the animated item when animations are on
+			 * (AOSP picks by the animator duration scale) */
+			case "com.android.internal.graphics.drawable.AnimationScaleListDrawable": {
+				Drawable animated = null;
+				Drawable first = null;
+				final int innerDepth = parser.getDepth() + 1;
+				int type;
+				while ((type = parser.next()) != XmlPullParser.END_DOCUMENT && (parser.getDepth() >= innerDepth || type != XmlPullParser.END_TAG)) {
+					if (type != XmlPullParser.START_TAG || parser.getDepth() > innerDepth || !parser.getName().equals("item"))
+						continue;
+					TypedArray a = obtainAttributes(resources, theme, attrs, com.android.internal.R.styleable.AnimationScaleListDrawableItem);
+					Drawable item = a.getDrawable(com.android.internal.R.styleable.AnimationScaleListDrawableItem_drawable);
+					a.recycle();
+					if (first == null)
+						first = item;
+					if (item instanceof Animatable && animated == null)
+						animated = item;
+				}
+				return animated != null ? animated : first;
 			}
 		}
 
