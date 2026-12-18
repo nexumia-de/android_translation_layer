@@ -342,6 +342,7 @@ srcs = [
 	'android/graphics/RectF.java',
 	'android/graphics/Region.java',
 	'android/graphics/RenderEffect.java',
+	'android/graphics/RuntimeShader.java',
 	'android/graphics/RenderNode.java',
 	'android/graphics/Shader.java',
 	'android/graphics/SurfaceTexture.java',

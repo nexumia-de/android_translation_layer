@@ -7,6 +7,7 @@
 #include "glib.h"
 
 #include "../generated_headers/android_graphics_Bitmap.h"
+#include "off_screen_renderer.h"
 
 JNIEXPORT jlong JNICALL Java_android_graphics_Bitmap_native_1create_1snapshot(JNIEnv *env, jclass class, jlong texture_ptr)
 {
@@ -23,12 +24,35 @@ extern GThread *main_thread_id;
 
 #define SMALL_BITMAP_PIXELS (512 * 512)
 
-JNIEXPORT jlong JNICALL Java_android_graphics_Bitmap_native_1create_1texture(JNIEnv *env, jclass class, jlong snapshot_ptr, jint width, jint height, jint stride, jint format)
+/*
+ * The GPU renderer of a second connection to the display, for drawing nodes into textures on the
+ * main thread; made at the first call and kept: a new renderer per bitmap allocated and freed its
+ * GPU device state, command and staging buffers every time.
+ */
+GskRenderer *atl_off_screen_renderer(void)
 {
 	static GdkDisplay *off_screen_display;
-	/* realised once and kept: a new renderer per bitmap allocated and freed
-	 * its GPU device state, command and staging buffers every time */
 	static GskRenderer *off_screen_renderer;
+	GObject *default_display = G_OBJECT(gdk_display_get_default());
+	while (default_display->ref_count < 100)
+		g_object_ref(default_display); // workaround for https://gitlab.gnome.org/GNOME/gtk/-/issues/7848
+	if (!off_screen_display) {
+		off_screen_display = gdk_display_open(NULL);
+		// Create and destroy a dummy surface to get the renderer type
+		GdkSurface *surface = gdk_surface_new_toplevel(off_screen_display);
+		GskRenderer *dummy = gsk_renderer_new_for_surface(surface);
+		GType renderer_type = G_OBJECT_TYPE(dummy);
+		gsk_renderer_unrealize(dummy);
+		g_object_unref(dummy);
+		gdk_surface_destroy(surface);
+		off_screen_renderer = g_object_new(renderer_type, NULL);
+		gsk_renderer_realize_for_display(off_screen_renderer, off_screen_display, NULL);
+	}
+	return off_screen_renderer;
+}
+
+JNIEXPORT jlong JNICALL Java_android_graphics_Bitmap_native_1create_1texture(JNIEnv *env, jclass class, jlong snapshot_ptr, jint width, jint height, jint stride, jint format)
+{
 	GtkSnapshot *snapshot = _PTR(snapshot_ptr);
 	GskRenderNode *node = snapshot ? gtk_snapshot_free_to_node(snapshot) : NULL;
 	GdkTexture *texture = NULL;
@@ -42,22 +66,7 @@ JNIEXPORT jlong JNICALL Java_android_graphics_Bitmap_native_1create_1texture(JNI
 		 * Duolingo's home screen draws into in every frame).
 		 */
 		if (g_thread_self() == main_thread_id && width * height > SMALL_BITMAP_PIXELS) {
-			GObject *default_display = G_OBJECT(gdk_display_get_default());
-			while (default_display->ref_count < 100)
-				g_object_ref(default_display); // workaround for https://gitlab.gnome.org/GNOME/gtk/-/issues/7848
-			if (!off_screen_display) {
-				off_screen_display = gdk_display_open(NULL);
-				// Create and destroy a dummy surface to get the renderer type
-				GdkSurface *surface = gdk_surface_new_toplevel(off_screen_display);
-				GskRenderer *dummy = gsk_renderer_new_for_surface(surface);
-				GType renderer_type = G_OBJECT_TYPE(dummy);
-				gsk_renderer_unrealize(dummy);
-				g_object_unref(dummy);
-				gdk_surface_destroy(surface);
-				off_screen_renderer = g_object_new(renderer_type, NULL);
-				gsk_renderer_realize_for_display(off_screen_renderer, off_screen_display, NULL);
-			}
-			texture = gsk_renderer_render_texture(off_screen_renderer, node, &bounds);
+			texture = gsk_renderer_render_texture(atl_off_screen_renderer(), node, &bounds);
 		} else {
 			renderer = gsk_cairo_renderer_new();
 			gsk_renderer_realize(renderer, NULL, NULL);

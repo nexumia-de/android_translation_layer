@@ -35,6 +35,7 @@ public class RenderNode {
 	private boolean clipToOutline = false;
 	private float alpha = 1.0f;
 	private Outline outline = null;
+	private android.graphics.RenderEffect renderEffect = null;
 
 	private native long nativeCreateSnapshot();
 	private native long nativeCreateNode(long snapshot);
@@ -306,6 +307,16 @@ public class RenderNode {
 		return false;
 	}
 
+	public boolean setRenderEffect(android.graphics.RenderEffect renderEffect) {
+		boolean changed = this.renderEffect != renderEffect;
+		if (changed && transformed_node != 0) {
+			nativeUnref(transformed_node);
+			transformed_node = 0;
+		}
+		this.renderEffect = renderEffect;
+		return changed;
+	}
+
 	public boolean setOutline(Outline outline) {
 		boolean changed = Objects.equals(this.outline, outline);
 		if (changed && transformed_node != 0) {
@@ -345,6 +356,9 @@ public class RenderNode {
 			nativeUnref(transformed_node);
 			// the outline is in the node's own coordinates, so clip before moving the node to its position
 			long clipped_node = nativeTransform(render_node, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+			/* the effect works on the node's content, before the clip, the alpha and the position */
+			if (renderEffect != null)
+				clipped_node = renderEffect.atlApply(clipped_node, width, height);
 			if (clipToOutline && outline != null) {
 				Rect bounds = new Rect();
 				if (outline.mMode == Outline.MODE_PATH && outline.mPath != null) {
