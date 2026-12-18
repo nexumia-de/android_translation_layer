@@ -313,4 +313,16 @@ public class Window {
 	private native void set_dim_amount(long native_window, float dim_amount);
 	private native void set_gravity(long native_window, int gravity);
 	private native void set_screen_brightness(float brightness);
+
+	/* API 31: there are no overlay windows of other apps */
+	public void setHideOverlayWindows(boolean hide) {}
+
+	/* API 31: the windows of ATL have no blur behind them */
+	public void setBackgroundBlurRadius(int blurRadius) {}
+
+	public boolean isNavigationBarContrastEnforced() {
+		return false;
+	}
+
+	public void setElevation(float elevation) {}
 }

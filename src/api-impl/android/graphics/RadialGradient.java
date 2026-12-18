@@ -15,6 +15,17 @@ public class RadialGradient extends Shader {
 		this.tile = tile;
 	}
 
+	public RadialGradient(float x, float y, float radius, long[] colors, float[] positions, TileMode tile) {
+		this(x, y, radius, toArgb(colors), positions, tile);
+	}
+
+	private static int[] toArgb(long[] colors) {
+		int[] argb = new int[colors.length];
+		for (int i = 0; i < colors.length; i++)
+			argb[i] = Color.toArgb(colors[i]);
+		return argb;
+	}
+
 	public RadialGradient(float x, float y, float radius, int color0, int color1, TileMode tile) {
 		this(x, y, radius, new int[] {color0, color1}, null, tile);
 	}

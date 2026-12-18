@@ -11,6 +11,17 @@ import java.io.IOException;
 public class MediaStore {
 
 	public static final String AUTHORITY = "media";
+	public static final String ACTION_PICK_IMAGES = "android.provider.action.PICK_IMAGES";
+	public static final String EXTRA_PICK_IMAGES_MAX = "android.provider.extra.PICK_IMAGES_MAX";
+
+	/* API 33: as many as Android's photo picker allows */
+	public static int getPickImagesMaxLimit() {
+		return 100;
+	}
+
+	public static android.net.Uri setRequireOriginal(android.net.Uri uri) {
+		return uri;
+	}
 	public static final String VOLUME_INTERNAL = "internal";
 	public static final String VOLUME_EXTERNAL = "external";
 	public static final String VOLUME_EXTERNAL_PRIMARY = "external_primary";

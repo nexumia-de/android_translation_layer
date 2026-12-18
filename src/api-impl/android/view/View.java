@@ -3742,6 +3742,11 @@ public class View implements Drawable.Callback {
 		return View.class.getName();
 	}
 
+	/* API 31: ATL has no SurfaceControl; Android returns null too for a view not in a window */
+	public AttachedSurfaceControl getRootSurfaceControl() {
+		return null;
+	}
+
 	/* the dispatcher of the activity the view is in (API 33); ATL has one per activity, also for its dialogs */
 	public android.window.OnBackInvokedDispatcher findOnBackInvokedDispatcher() {
 		android.content.Context context = getContext();

@@ -82,6 +82,12 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 
 public abstract class Context {
+
+	/* API 33: ATL's permissions are the app's Flatpak permissions, which stay */
+	public void revokeSelfPermissionsOnKill(java.util.Collection<String> permissions) {}
+
+	public void revokeSelfPermissionOnKill(String permName) {}
+
 	private final static String TAG = "Context";
 
 	public static final int MODE_PRIVATE = 0;
