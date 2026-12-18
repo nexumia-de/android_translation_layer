@@ -30,6 +30,8 @@ public abstract class ContentProvider {
 	@Export
 	static void createContentProviders() {
 		atl_providers.put("media", new ATLProvider(new ATLMediaContentProvider()));
+		/* the files picked in ATL's file dialog (Activity.startActivityForResult) */
+		atl_providers.put(android.atl.ATLDocumentsProvider.AUTHORITY, new ATLProvider(new android.atl.ATLDocumentsProvider()));
 		/* Contact Scopes: in the app's own Flatpak the contacts the user picked for it */
 		if (android.atl.ATLPaths.in_flatpak)
 			atl_providers.put(android.atl.ATLContactsProvider.AUTHORITY, new ATLProvider(new android.atl.ATLContactsProvider()));

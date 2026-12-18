@@ -21,6 +21,10 @@ public class Intent implements Parcelable, Cloneable {
 	public static final int FLAG_ACTIVITY_CLEAR_TOP = 1 << 26;
 	public static final int FLAG_ACTIVITY_NEW_TASK = 1 << 28;
 	public static final int FLAG_ACTIVITY_CLEAR_TASK = 1 << 15;
+	public static final int FLAG_GRANT_READ_URI_PERMISSION = 0x00000001;
+	public static final int FLAG_GRANT_WRITE_URI_PERMISSION = 0x00000002;
+	public static final int FLAG_GRANT_PERSISTABLE_URI_PERMISSION = 0x00000040;
+	public static final int FLAG_GRANT_PREFIX_URI_PERMISSION = 0x00000080;
 
 	public static final String ACTION_ACTIVITY_RECOGNIZER = "android.intent.action.ACTIVITY_RECOGNIZER";
 	public static final String ACTION_ADVANCED_SETTINGS_CHANGED = "android.intent.action.ADVANCED_SETTINGS";
@@ -494,6 +498,7 @@ public class Intent implements Parcelable, Cloneable {
 	private String packageName;
 	private Intent selector;
 	private Set<String> categories;
+	private ClipData clipData;
 
 	@Export
 	public Intent() {}
@@ -507,6 +512,7 @@ public class Intent implements Parcelable, Cloneable {
 		this.data = o.data;
 		this.extras = o.extras;
 		this.component = o.component;
+		this.clipData = o.clipData;
 		if (o.categories != null)
 			this.categories = new LinkedHashSet<String>(o.categories);
 	}
@@ -952,7 +958,7 @@ public class Intent implements Parcelable, Cloneable {
 	}
 
 	public ClipData getClipData() {
-		return null;
+		return clipData;
 	}
 
 	public static class ShortcutIconResource {
@@ -1040,7 +1046,9 @@ public class Intent implements Parcelable, Cloneable {
 		this.selector = selector;
 	}
 
-	public void setClipData(ClipData clip) {}
+	public void setClipData(ClipData clip) {
+		clipData = clip;
+	}
 
 	public String resolveType(Context context) {
 		return type;

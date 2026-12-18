@@ -112,6 +112,7 @@ srcs = [
 	'android/atl/ATLLoadedApp.java',
 	'android/atl/ATLLoadedAppManager.java',
 	'android/atl/StubLog.java',
+	'android/atl/ATLDocumentsProvider.java',
 	'android/atl/ATLMediaContentProvider.java',
 	'android/atl/ATLSaveDialog.java',
 	'android/atl/ATLAuth.java',
