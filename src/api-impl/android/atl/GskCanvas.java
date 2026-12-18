@@ -239,6 +239,7 @@ public class GskCanvas extends RecordingCanvas {
 
 	/* DEBUG ONLY (branch claude/debug-draw-trace): ATL_TRACE_DRAW=1 logs wide, flat draws */
 	private static final boolean TRACE = System.getenv("ATL_TRACE_DRAW") != null;
+	private static final int DEPTH = System.getenv("ATL_TRACE_DEPTH") != null ? Integer.parseInt(System.getenv("ATL_TRACE_DEPTH")) : 9;
 	public void atlTrace(String op, float l, float t, float r, float b, Paint p) { trace(op, l, t, r, b, p); }
 	public static boolean atlTraceOn() { return TRACE; }
 	private void trace(String op, float l, float t, float r, float b, Paint p) {
@@ -263,7 +264,7 @@ public class GskCanvas extends RecordingCanvas {
 			if (p.getColorFilter() != null) sb.append(" cf=").append(p.getColorFilter().getClass().getSimpleName());
 		} else sb.append(" paint=null");
 		StackTraceElement[] st = new Throwable().getStackTrace();
-		for (int i = 2; i < Math.min(st.length, 9); i++) sb.append(" < ").append(st[i].getClassName()).append('.').append(st[i].getMethodName());
+		for (int i = 2; i < Math.min(st.length, DEPTH); i++) sb.append(" < ").append(st[i].getClassName()).append('.').append(st[i].getMethodName());
 		System.err.println(sb);
 	}
 
