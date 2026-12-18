@@ -204,7 +204,7 @@ JNIEXPORT void JNICALL Java_android_text_Layout_native_1apply_1style(JNIEnv *env
 	if (start_index >= end_index)
 		return;
 
-	if (getenv("ATL_TRACE_TEXT")) {
+	if (getenv("DBG_TRACE_TEXT")) {
 		char *want = pango_font_description_to_string(span->font);
 		char *basedesc = pango_font_description_to_string(base->font);
 		PangoFont *f = pango_context_load_font(pango_layout_get_context(pango_layout), span->font);
@@ -336,7 +336,7 @@ JNIEXPORT void JNICALL Java_android_text_Layout_native_1draw(JNIEnv *env, jobjec
 	GtkSnapshot *snapshot = GTK_SNAPSHOT(_PTR(snapshot_ptr));
 	struct AndroidPaint *android_paint = _PTR(paint_ptr);
 
-	if (getenv("ATL_TRACE_TEXT")) {
+	if (getenv("DBG_TRACE_TEXT")) {
 		const char *t = pango_layout_get_text(pango_layout);
 		fprintf(stderr, "ATLTEXT draw '%.60s' color=%.2f,%.2f,%.2f,%.2f layout=%p thread=%p\n", t, android_paint->color.red, android_paint->color.green, android_paint->color.blue, android_paint->color.alpha, (void *)pango_layout, (void *)g_thread_self());
 		PangoLayoutIter *it = pango_layout_get_iter(pango_layout);
