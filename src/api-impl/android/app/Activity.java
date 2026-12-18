@@ -27,6 +27,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.AttributeSet;
 import android.util.Slog;
+import android.view.ActionMode;
 import android.view.ContextThemeWrapper;
 import android.view.Display;
 import android.view.KeyEvent;
@@ -298,6 +299,18 @@ public class Activity extends ContextThemeWrapper implements Window.Callback, Ke
 	protected void onRestoreInstanceState(Bundle savedInstanceState) {}
 
 	public void onAttachedToWindow() {}
+
+	public ActionMode onWindowStartingActionMode(ActionMode.Callback callback) {
+		return null;
+	}
+
+	public ActionMode onWindowStartingActionMode(ActionMode.Callback callback, int type) {
+		return type == ActionMode.TYPE_PRIMARY ? onWindowStartingActionMode(callback) : null;
+	}
+
+	public void onActionModeStarted(ActionMode mode) {}
+
+	public void onActionModeFinished(ActionMode mode) {}
 
 	public void onDetachedFromWindow() {}
 

@@ -1,6 +1,18 @@
 package android.view;
 
 public interface ViewParent {
+	/* the parent asks its own parent, the top one starts the mode for the window */
+	public default ActionMode startActionModeForChild(View originalView, ActionMode.Callback callback, int type) {
+		ViewParent parent = getParent();
+		if (parent != null)
+			return parent.startActionModeForChild(originalView, callback, type);
+		return android.atl.FloatingActionMode.startFromRoot(originalView, callback, type);
+	}
+
+	public default ActionMode startActionModeForChild(View originalView, ActionMode.Callback callback) {
+		return startActionModeForChild(originalView, callback, ActionMode.TYPE_PRIMARY);
+	}
+
 	public abstract ViewParent getParent();
 
 	public boolean isLayoutRequested();

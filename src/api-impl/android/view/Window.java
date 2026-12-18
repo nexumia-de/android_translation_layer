@@ -34,6 +34,18 @@ public class Window {
 		public void onWindowAttributesChanged(WindowManager.LayoutParams attrs);
 
 		public boolean dispatchPopulateAccessibilityEvent(android.view.accessibility.AccessibilityEvent event);
+
+		public default ActionMode onWindowStartingActionMode(ActionMode.Callback callback) {
+			return null;
+		}
+
+		public default ActionMode onWindowStartingActionMode(ActionMode.Callback callback, int type) {
+			return null;
+		}
+
+		public default void onActionModeStarted(ActionMode mode) {}
+
+		public default void onActionModeFinished(ActionMode mode) {}
 	}
 
 	public static interface OnFrameMetricsAvailableListener {}
