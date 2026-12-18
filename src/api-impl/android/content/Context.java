@@ -105,6 +105,9 @@ public abstract class Context {
 	public static final String PERFORMANCE_HINT_SERVICE = "performance_hint";
 	public static final String VIBRATOR_SERVICE = "vibrator";
 	public static final String LOCALE_SERVICE = "locale";
+	public static final String MEDIA_METRICS_SERVICE = "media_metrics";
+	public static final String DOMAIN_VERIFICATION_SERVICE = "domain_verification";
+	public static final String ROLE_SERVICE = "role";
 	public static final String VIBRATOR_MANAGER_SERVICE = "vibrator_manager";
 	public static final String WINDOW_SERVICE = "window";
 	/* service names as in Android; apps also read them through JNI (Adjust's signer) */
@@ -782,6 +785,9 @@ public abstract class Context {
 			case "android.content.ClipboardManager": return CLIPBOARD_SERVICE;
 			case "android.os.Vibrator": return VIBRATOR_SERVICE;
 			case "android.app.LocaleManager": return LOCALE_SERVICE;
+			case "android.app.role.RoleManager": return ROLE_SERVICE;
+			case "android.content.pm.verify.domain.DomainVerificationManager": return DOMAIN_VERIFICATION_SERVICE;
+			case "android.media.metrics.MediaMetricsManager": return MEDIA_METRICS_SERVICE;
 			case "android.app.UiModeManager": return UI_MODE_SERVICE;
 			case "android.app.KeyguardManager": return KEYGUARD_SERVICE;
 			case "android.app.AlarmManager": return ALARM_SERVICE;
