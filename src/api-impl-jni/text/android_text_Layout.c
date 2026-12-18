@@ -204,6 +204,20 @@ JNIEXPORT void JNICALL Java_android_text_Layout_native_1apply_1style(JNIEnv *env
 	if (start_index >= end_index)
 		return;
 
+	if (getenv("ATL_TRACE_TEXT")) {
+		char *want = pango_font_description_to_string(span->font);
+		char *basedesc = pango_font_description_to_string(base->font);
+		PangoFont *f = pango_context_load_font(pango_layout_get_context(pango_layout), span->font);
+		PangoFontDescription *got_d = f ? pango_font_describe(f) : NULL;
+		char *got = got_d ? pango_font_description_to_string(got_d) : g_strdup("(none)");
+		fprintf(stderr, "ATLTEXT span [%d,%d) '%.*s' base='%s' want='%s' got='%s' color=%.2f,%.2f,%.2f,%.2f basecolor=%.2f,%.2f,%.2f,%.2f bg=%08x thread=%p\n", start, end,
+		        (int)MIN(end_index - start_index, 40), text + start_index, basedesc, want, got,
+		        span->color.red, span->color.green, span->color.blue, span->color.alpha,
+		        base->color.red, base->color.green, base->color.blue, base->color.alpha, (unsigned)bg_color, (void *)g_thread_self());
+		g_free(want); g_free(basedesc); g_free(got);
+		if (got_d) pango_font_description_free(got_d);
+		if (f) g_object_unref(f);
+	}
 	PangoAttrList *attrs = pango_layout_get_attributes(pango_layout);
 	attrs = attrs ? pango_attr_list_copy(attrs) : pango_attr_list_new();
 	gboolean changed = FALSE;
@@ -322,6 +336,21 @@ JNIEXPORT void JNICALL Java_android_text_Layout_native_1draw(JNIEnv *env, jobjec
 	GtkSnapshot *snapshot = GTK_SNAPSHOT(_PTR(snapshot_ptr));
 	struct AndroidPaint *android_paint = _PTR(paint_ptr);
 
+	if (getenv("ATL_TRACE_TEXT")) {
+		const char *t = pango_layout_get_text(pango_layout);
+		fprintf(stderr, "ATLTEXT draw '%.60s' color=%.2f,%.2f,%.2f,%.2f layout=%p thread=%p\n", t, android_paint->color.red, android_paint->color.green, android_paint->color.blue, android_paint->color.alpha, (void *)pango_layout, (void *)g_thread_self());
+		PangoLayoutIter *it = pango_layout_get_iter(pango_layout);
+		do {
+			PangoLayoutRun *run = pango_layout_iter_get_run_readonly(it);
+			if (!run) continue;
+			PangoFontDescription *d = pango_font_describe(run->item->analysis.font);
+			char *ds = pango_font_description_to_string(d);
+			PangoRectangle lr; pango_layout_iter_get_run_extents(it, NULL, &lr);
+			fprintf(stderr, "ATLTEXT   run '%.*s' font='%s' x=%d w=%d\n", MIN(run->item->length, 40), t + run->item->offset, ds, lr.x / PANGO_SCALE, lr.width / PANGO_SCALE);
+			g_free(ds); pango_font_description_free(d);
+		} while (pango_layout_iter_next_run(it));
+		pango_layout_iter_free(it);
+	}
 	atl_snapshot_append_text(snapshot, pango_layout, android_paint);
 }
 
