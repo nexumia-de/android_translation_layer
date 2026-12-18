@@ -41,6 +41,8 @@ public final class ImageDecoder implements AutoCloseable {
 		public String getMimeType() { return mimeType; }
 
 		public boolean isAnimated() { return false; }
+
+		public ColorSpace getColorSpace() { return ColorSpace.get(ColorSpace.Named.SRGB); }
 	}
 
 	public static interface OnHeaderDecodedListener {
@@ -77,6 +79,36 @@ public final class ImageDecoder implements AutoCloseable {
 		};
 	}
 
+	public static Source createSource(final android.content.res.AssetManager assets, final String fileName) {
+		return new Source() {
+			@Override
+			Bitmap decode(BitmapFactory.Options opts) throws IOException {
+				try (InputStream is = assets.open(fileName)) {
+					return BitmapFactory.decodeStream(is, null, opts);
+				}
+			}
+		};
+	}
+
+	public static Source createSource(final java.util.concurrent.Callable<android.content.res.AssetFileDescriptor> callable) {
+		return new Source() {
+			@Override
+			Bitmap decode(BitmapFactory.Options opts) throws IOException {
+				android.content.res.AssetFileDescriptor afd;
+				try {
+					afd = callable.call();
+				} catch (IOException e) {
+					throw e;
+				} catch (Exception e) {
+					throw new IOException(e);
+				}
+				try (InputStream is = afd.createInputStream()) {
+					return BitmapFactory.decodeStream(is, null, opts);
+				}
+			}
+		};
+	}
+
 	public static Source createSource(final File file) {
 		return new Source() {
 			@Override
@@ -107,6 +139,24 @@ public final class ImageDecoder implements AutoCloseable {
 
 	public void setAllocator(int allocator) {}
 
+	public static final int MEMORY_POLICY_LOW_RAM = 0;
+	public static final int MEMORY_POLICY_DEFAULT = 1;
+
+	public void setMemorySizePolicy(int policy) {}
+
+	/* BitmapFactory decodes to sRGB, premultiplied, at once */
+	public void setTargetColorSpace(ColorSpace colorSpace) {}
+
+	public void setUnpremultipliedRequired(boolean unpremultipliedRequired) {}
+
+	public void setOnPartialImageListener(OnPartialImageListener listener) {}
+
+	private PostProcessor postProcessor;
+
+	public void setPostProcessor(PostProcessor postProcessor) {
+		this.postProcessor = postProcessor;
+	}
+
 	public void setMutableRequired(boolean mutable) {
 		mutableRequired = mutable;
 	}
@@ -128,6 +178,11 @@ public final class ImageDecoder implements AutoCloseable {
 			throw new IOException("Failed to decode the image");
 		if (decoder.targetWidth > 0 && (decoder.targetWidth != bitmap.getWidth() || decoder.targetHeight != bitmap.getHeight()))
 			bitmap = Bitmap.createScaledBitmap(bitmap, decoder.targetWidth, decoder.targetHeight, true);
+		if (decoder.postProcessor != null) {
+			if (!bitmap.isMutable())
+				bitmap = bitmap.copy(Bitmap.Config.ARGB_8888, true);
+			decoder.postProcessor.onPostProcess(new Canvas(bitmap));
+		}
 		return bitmap;
 	}
 

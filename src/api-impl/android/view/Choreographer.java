@@ -346,6 +346,76 @@ public final class Choreographer {
 	 * @see #postFrameCallback
 	 * @see #postFrameCallbackDelayed
 	 */
+	private final java.util.HashMap<VsyncCallback, FrameCallback> vsyncCallbacks = new java.util.HashMap<>();
+
+	/* API 33: a frame callback with the frame's data; ATL knows one frame timeline, the next frame */
+	public void postVsyncCallback(final VsyncCallback callback) {
+		if (callback == null)
+			throw new IllegalArgumentException("callback must not be null");
+		FrameCallback frameCallback = new FrameCallback() {
+			@Override
+			public void doFrame(long frameTimeNanos) {
+				synchronized (vsyncCallbacks) {
+					vsyncCallbacks.remove(callback);
+				}
+				callback.onVsync(new FrameData(frameTimeNanos, mFrameIntervalNanos > 0 ? mFrameIntervalNanos : 1000000000L / 60));
+			}
+		};
+		synchronized (vsyncCallbacks) {
+			vsyncCallbacks.put(callback, frameCallback);
+		}
+		postFrameCallback(frameCallback);
+	}
+
+	public void removeVsyncCallback(VsyncCallback callback) {
+		if (callback == null)
+			throw new IllegalArgumentException("callback must not be null");
+		FrameCallback frameCallback;
+		synchronized (vsyncCallbacks) {
+			frameCallback = vsyncCallbacks.remove(callback);
+		}
+		if (frameCallback != null)
+			removeFrameCallback(frameCallback);
+	}
+
+	public interface VsyncCallback {
+		void onVsync(FrameData data);
+	}
+
+	public static class FrameTimeline {
+		private final long vsyncId;
+		private final long expectedPresentationTimeNanos;
+		private final long deadlineNanos;
+
+		FrameTimeline(long vsyncId, long expectedPresentationTimeNanos, long deadlineNanos) {
+			this.vsyncId = vsyncId;
+			this.expectedPresentationTimeNanos = expectedPresentationTimeNanos;
+			this.deadlineNanos = deadlineNanos;
+		}
+
+		public long getVsyncId() { return vsyncId; }
+
+		public long getExpectedPresentationTimeNanos() { return expectedPresentationTimeNanos; }
+
+		public long getDeadlineNanos() { return deadlineNanos; }
+	}
+
+	public static class FrameData {
+		private final long frameTimeNanos;
+		private final FrameTimeline[] frameTimelines;
+
+		FrameData(long frameTimeNanos, long intervalNanos) {
+			this.frameTimeNanos = frameTimeNanos;
+			frameTimelines = new FrameTimeline[] {new FrameTimeline(frameTimeNanos / intervalNanos, frameTimeNanos + 2 * intervalNanos, frameTimeNanos + intervalNanos)};
+		}
+
+		public long getFrameTimeNanos() { return frameTimeNanos; }
+
+		public FrameTimeline[] getFrameTimelines() { return frameTimelines; }
+
+		public FrameTimeline getPreferredFrameTimeline() { return frameTimelines[0]; }
+	}
+
 	public void removeFrameCallback(FrameCallback callback) {
 		if (callback == null) {
 			throw new IllegalArgumentException("callback must not be null");

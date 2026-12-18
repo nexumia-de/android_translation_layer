@@ -3742,6 +3742,17 @@ public class View implements Drawable.Callback {
 		return View.class.getName();
 	}
 
+	/* the dispatcher of the activity the view is in (API 33); ATL has one per activity, also for its dialogs */
+	public android.window.OnBackInvokedDispatcher findOnBackInvokedDispatcher() {
+		android.content.Context context = getContext();
+		while (context instanceof android.content.ContextWrapper) {
+			if (context instanceof android.app.Activity)
+				return ((android.app.Activity)context).getOnBackInvokedDispatcher();
+			context = ((android.content.ContextWrapper)context).getBaseContext();
+		}
+		return null;
+	}
+
 	public ViewParent getParentForAccessibility() {
 		return getParent();
 	}

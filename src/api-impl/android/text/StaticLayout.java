@@ -63,6 +63,8 @@ public class StaticLayout extends Layout {
 
 		public Builder setUseBoundsForWidth(boolean useBoundsForWidth) { return this; }
 
+		public Builder setLineBreakConfig(android.graphics.text.LineBreakConfig lineBreakConfig) { return this; }
+
 		public StaticLayout build() { return layout; }
 	}
 

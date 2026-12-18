@@ -253,6 +253,8 @@ public final class ContextImpl extends Context {
 				return new android.view.textservice.TextServicesManager();
 			case "performance_hint":
 				return new android.os.PerformanceHintManager();
+			case "locale":
+				return new LocaleManager();
 			default:
 				Slog.e(TAG, "!!!!!!! getSystemService: case >" + name + "< is not implemented yet");
 				return null;

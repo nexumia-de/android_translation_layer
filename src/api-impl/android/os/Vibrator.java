@@ -78,6 +78,10 @@ public class Vibrator {
 		vibrate(effect);
 	}
 
+	public void vibrate(VibrationEffect effect, VibrationAttributes attributes) {
+		vibrate(effect);
+	}
+
 	public void cancel() {
 		if (vibrateThread != null) {
 			vibrateThread.interrupt();
