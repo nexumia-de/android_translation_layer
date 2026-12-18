@@ -264,8 +264,9 @@ JNIEXPORT void JNICALL Java_android_text_Layout_native_1set_1replacement(JNIEnv 
 		attr->start_index = second - text;
 		attr->end_index = last - text;
 		pango_attr_list_insert(attrs, attr);
-		/* like on Android the span is one piece: a line does not end inside it (Compose
-		 * does not place the content of a placeholder that a line break cut) */
+		/* QUIRK: on Android the span is one piece, a line does not end inside it: Minikin
+		 * measures it as a ReplacementRun without break points (AOSP minikin
+		 * MeasuredText.h). Compose does not place inline content that a line cut. */
 		attr = pango_attr_allow_breaks_new(FALSE);
 		attr->start_index = first - text;
 		attr->end_index = last - text;
