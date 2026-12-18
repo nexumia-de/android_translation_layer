@@ -265,7 +265,14 @@ static void output_free(gpointer data)
 JNIEXPORT jlong JNICALL Java_android_graphics_RuntimeShader_nativeRender(JNIEnv *env, jclass class, jstring glsl_jstr, jstring glsl_es_jstr, jobjectArray uniform_names, jobjectArray uniform_values,
                                                                          jstring child_name_jstr, jlong child_node_ptr, jfloat x, jfloat y, jfloat width, jfloat height)
 {
-	if (g_thread_self() != main_thread_id || !shader_context())
+	if (g_thread_self() != main_thread_id) {
+		static gboolean warned;
+		if (!warned)
+			g_warning("RuntimeShader: drawn off the main thread, not drawn");
+		warned = TRUE;
+		return 0;
+	}
+	if (!shader_context())
 		return 0;
 	double scale = window_scale();
 	scale = MIN(scale, MAX_TEXTURE_SIDE / MAX(width, height));
@@ -362,6 +369,11 @@ JNIEXPORT jlong JNICALL Java_android_graphics_RuntimeShader_nativeRender(JNIEnv 
 	gdk_gl_texture_builder_set_sync(builder, out->sync);
 	GdkTexture *texture = gdk_gl_texture_builder_build(builder, output_free, out);
 	g_object_unref(builder);
+	static gboolean reported;
+	if (!reported)
+		g_message("RuntimeShader: first AGSL shader drawn with %s, %dx%d pixels at scale %.2f%s", gdk_gl_context_get_api(context) == GDK_GL_API_GLES ? "GLES" : "GL",
+		          pixel_width, pixel_height, scale, input ? ", with content" : "");
+	reported = TRUE;
 	GskRenderNode *node = gsk_texture_node_new(texture, &GRAPHENE_RECT_INIT(x, y, pixel_width / scale, pixel_height / scale));
 	g_object_unref(texture);
 	return _INTPTR(node);
