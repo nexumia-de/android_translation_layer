@@ -29,6 +29,7 @@ conformance_srcs = files(
 	'src/de/nexumia/atl/conformance/SettingsTest.java',
 	'src/de/nexumia/atl/conformance/SharedPreferencesListenerTest.java',
 	'src/de/nexumia/atl/conformance/SoundPoolTest.java',
+	'src/de/nexumia/atl/conformance/SpannedTextDrawTest.java',
 	'src/de/nexumia/atl/conformance/StateListAnimatorThreadTest.java',
 	'src/de/nexumia/atl/conformance/TextLayoutTest.java',
 	'src/de/nexumia/atl/conformance/TextOutlineTest.java',
