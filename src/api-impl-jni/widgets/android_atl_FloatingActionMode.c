@@ -25,9 +25,14 @@ static void item_clicked(GtkButton *button, GtkWidget *popover)
 		atl_callback_exception(env);
 }
 
+/* the popover is shown again with its new size: resizing it in place while it is up made GTK
+ * take it down under ATL */
 static void overflow_toggled(GtkToggleButton *button, GtkRevealer *revealer)
 {
+	GtkPopover *popover = GTK_POPOVER(gtk_widget_get_ancestor(GTK_WIDGET(revealer), GTK_TYPE_POPOVER));
+	gtk_popover_popdown(popover);
 	gtk_revealer_set_reveal_child(revealer, gtk_toggle_button_get_active(button));
+	gtk_popover_popup(popover);
 }
 
 static void unref_mode(gpointer data)
@@ -124,7 +129,7 @@ JNIEXPORT void JNICALL Java_android_atl_FloatingActionMode_native_1show(JNIEnv *
 		if (!overflow) {
 			overflow = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 			GtkWidget *revealer = gtk_revealer_new();
-			gtk_revealer_set_transition_type(GTK_REVEALER(revealer), GTK_REVEALER_TRANSITION_TYPE_SLIDE_DOWN);
+			gtk_revealer_set_transition_type(GTK_REVEALER(revealer), GTK_REVEALER_TRANSITION_TYPE_NONE);
 			gtk_revealer_set_child(GTK_REVEALER(revealer), overflow);
 			gtk_box_append(GTK_BOX(box), revealer);
 			gtk_box_append(GTK_BOX(row), more);
