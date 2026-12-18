@@ -57,6 +57,7 @@ public class GskCanvas extends RecordingCanvas {
 	 * with DST_IN that holds a black rounded rectangle. As a plain save() the black shape
 	 * covered the picture. */
 	private int saveLayerImpl(float left, float top, float right, float bottom, Paint paint) {
+		trace("saveLayer", left, top, right, bottom, paint);
 		int count = save();
 		int mode = paint != null ? paint.atlPorterDuffMode() : -1;
 		if (mode >= 0 && mode != PorterDuff.Mode.SRC_OVER.nativeInt) {
@@ -244,7 +245,7 @@ public class GskCanvas extends RecordingCanvas {
 		if (!TRACE)
 			return;
 		boolean special = p != null && (p.getShader() != null || p.getXfermode() != null);
-		if (!special && (r - l < 250 || b - t > 200 || b - t <= 0))
+		if (!special && (r - l < 250 || b - t <= 0))
 			return;
 		float[] pts = {l, t, r, b};
 		state_stack.peek().mapPoints(pts);
