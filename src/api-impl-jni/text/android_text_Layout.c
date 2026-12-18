@@ -66,6 +66,8 @@ JNIEXPORT jlong JNICALL Java_android_text_Layout_native_1constructor(JNIEnv *env
 	char *str = jstring_to_utf8(env, text);
 	pango_layout_set_text(layout, str, -1);
 	g_free(str);
+	/* Android breaks a word that is wider than the line (a long path or id) */
+	pango_layout_set_wrap(layout, PANGO_WRAP_WORD_CHAR);
 	pango_layout_set_width(layout, width == -1 ? -1 : width * PANGO_SCALE);
 	return _INTPTR(layout);
 }

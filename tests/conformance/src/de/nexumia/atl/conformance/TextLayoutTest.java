@@ -48,4 +48,15 @@ public class TextLayoutTest extends TestCase {
 		mono.setTextSize(16);
 		assertEquals(mono.measureText(code), l.getLineWidth(0), 1.5f);
 	}
+
+	/* A word wider than the layout is broken, it does not run out of it. */
+	public void testLongWordBreaks() {
+		String word = "session_01N2a94jJSegy7A1SAcURyZ0123456789abcdefghij";
+		TextPaint paint = new TextPaint();
+		paint.setTextSize(20);
+		Layout l = StaticLayout.Builder.obtain(word, 0, word.length(), paint, 100).build();
+		assertTrue(l.getLineCount() > 1);
+		for (int line = 0; line < l.getLineCount(); line++)
+			assertTrue(l.getLineWidth(line) <= 100.5f);
+	}
 }
