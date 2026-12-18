@@ -248,13 +248,6 @@ JNIEXPORT void JNICALL Java_android_text_Layout_native_1apply_1style(JNIEnv *env
 	if (changed)
 		pango_layout_set_attributes(pango_layout, attrs);
 	pango_attr_list_unref(attrs);
-	if (getenv("DBG_TRACE_TEXT")) {
-		fprintf(stderr, "ATLTEXT repl [%d,%d) U+%04X w=%d asc=%d desc=%d width=%d text='%.80s'\n", start, end, g_utf8_get_char(first), width, ascent, descent, pango_layout_get_width(pango_layout) / PANGO_SCALE, text);
-		for (GSList *l = pango_layout_get_lines_readonly(pango_layout); l; l = l->next) {
-			PangoLayoutLine *ll = l->data; PangoRectangle r; pango_layout_line_get_extents(ll, NULL, &r);
-			fprintf(stderr, "ATLTEXT   line idx=%d len=%d w=%d '%.*s'\n", ll->start_index, ll->length, r.width / PANGO_SCALE, MIN(ll->length, 60), text + ll->start_index);
-		}
-	}
 }
 
 /* The characters start to end (a ReplacementSpan) are not drawn and take width; ascent
@@ -288,6 +281,13 @@ JNIEXPORT void JNICALL Java_android_text_Layout_native_1set_1replacement(JNIEnv 
 	}
 	pango_layout_set_attributes(pango_layout, attrs);
 	pango_attr_list_unref(attrs);
+	if (getenv("DBG_TRACE_TEXT")) {
+		fprintf(stderr, "ATLTEXT repl [%d,%d) U+%04X w=%d asc=%d desc=%d width=%d text='%.80s'\n", start, end, g_utf8_get_char(first), width, ascent, descent, pango_layout_get_width(pango_layout) / PANGO_SCALE, text);
+		for (GSList *l = pango_layout_get_lines_readonly(pango_layout); l; l = l->next) {
+			PangoLayoutLine *ll = l->data; PangoRectangle r; pango_layout_line_get_extents(ll, NULL, &r);
+			fprintf(stderr, "ATLTEXT   line idx=%d len=%d w=%d '%.*s'\n", ll->start_index, ll->length, r.width / PANGO_SCALE, MIN(ll->length, 60), text + ll->start_index);
+		}
+	}
 }
 
 JNIEXPORT jint JNICALL Java_android_text_Layout_native_1get_1line_1baseline(JNIEnv *env, jobject object, jlong layout, jint line)
