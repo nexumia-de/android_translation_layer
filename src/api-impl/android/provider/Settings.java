@@ -62,6 +62,8 @@ public class Settings {
 					return 1;
 				case "install_non_market_apps":
 					return 1; // apps below SDK 26 check this instead of canRequestPackageInstalls
+				case "high_text_contrast_enabled": /* DEBUG */
+					return System.getenv("DBG_HIGH_CONTRAST") != null ? 1 : 0;
 				default:
 					Slog.w(TAG, "!!!! getInt: unknown key: >" + key + "<");
 					return null;
