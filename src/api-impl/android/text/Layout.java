@@ -174,6 +174,34 @@ public class Layout {
 			native_draw_custom_canvas(layout, canvas, paint);
 	}
 
+	/* A run of text for a Canvas other than GskCanvas (e.g. of a Bitmap), in the paint of
+	 * the spans over it: their colors, fonts and sizes, as Pango laid it out. */
+	private void drawRun(Canvas canvas, String run, int offset, float x, float baseline, float top, float bottom, float width) {
+		TextPaint run_paint = paint;
+		if (text instanceof Spanned) {
+			Spanned spanned = (Spanned)text;
+			run_paint = SPAN_PAINT.get();
+			run_paint.set((android.graphics.Paint)paint);
+			run_paint.bgColor = 0;
+			run_paint.linkColor = paint.linkColor;
+			run_paint.density = paint.density;
+			for (CharacterStyle span : spanned.getSpans(offset, offset + 1, CharacterStyle.class)) {
+				if (span instanceof ReplacementSpan || spanned.getSpanStart(span) > offset || spanned.getSpanEnd(span) <= offset)
+					continue;
+				try {
+					span.updateDrawState(run_paint);
+				} catch (RuntimeException e) {
+				}
+			}
+			if ((run_paint.bgColor >>> 24) != 0) {
+				Paint bg = new Paint();
+				bg.setColor(run_paint.bgColor);
+				canvas.drawRect(x, top, x + width, bottom, bg);
+			}
+		}
+		canvas.drawText(run, 0, run.length(), x, baseline, run_paint);
+	}
+
 	public void draw(Canvas canvas, Path selectionHighlight, Paint paint, int selectionOffset) {
 		draw(canvas);
 	}
