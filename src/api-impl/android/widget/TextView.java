@@ -6,6 +6,8 @@ import android.content.Context;
 import android.content.res.ColorStateList;
 import android.content.res.TypedArray;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
@@ -28,6 +30,7 @@ import android.text.method.PasswordTransformationMethod;
 import android.text.method.TransformationMethod;
 import android.text.Spanned;
 import android.text.style.CharacterStyle;
+import android.text.style.DynamicDrawableSpan;
 import android.text.style.LeadingMarginSpan;
 import android.text.style.URLSpan;
 import android.util.AttributeSet;
@@ -298,7 +301,46 @@ public class TextView extends View {
 		/* the label's text starts with the no-break spaces of a LeadingMarginSpan */
 		native_setSpanStyles(widget, layout, leadingMarginPrefix.getBytes(StandardCharsets.UTF_8).length);
 		spanStyled = true;
+		addImageSpans();
 	}
+
+	/* GtkLabel draws no ReplacementSpan: the drawable of an ImageSpan is drawn in place of its
+	 * text by a Pango shape renderer, where Android's DynamicDrawableSpan.draw puts it
+	 * (relative to the baseline). DB Navigator ends station names with a chevron ImageSpan. */
+	private void addImageSpans() {
+		Spanned spanned = (Spanned)text;
+		DynamicDrawableSpan[] spans = spanned.getSpans(0, spanned.length(), DynamicDrawableSpan.class);
+		if (spans.length == 0)
+			return;
+		Paint.FontMetricsInt fm = paint.getFontMetricsInt();
+		String shown = cutText != null ? cutText : leadingMarginPrefix + text;
+		for (DynamicDrawableSpan span : spans) {
+			int start = spanned.getSpanStart(span) + leadingMarginPrefix.length();
+			int end = spanned.getSpanEnd(span) + leadingMarginPrefix.length();
+			Drawable drawable = span.getDrawable();
+			if (drawable == null || start < 0 || end <= start || end > shown.length())
+				continue;
+			Rect bounds = drawable.getBounds();
+			if (bounds.isEmpty())
+				continue;
+			int top; // of the drawable's bounds, relative to the baseline
+			switch (span.getVerticalAlignment()) {
+				case DynamicDrawableSpan.ALIGN_BASELINE:
+					top = -bounds.bottom;
+					break;
+				case DynamicDrawableSpan.ALIGN_CENTER:
+					top = (fm.ascent + fm.descent) / 2 - bounds.height() / 2;
+					break;
+				default: // ALIGN_BOTTOM
+					top = fm.descent - bounds.bottom;
+			}
+			int startByte = shown.substring(0, start).getBytes(StandardCharsets.UTF_8).length;
+			int endByte = startByte + shown.substring(start, end).getBytes(StandardCharsets.UTF_8).length;
+			native_addImageSpan(widget, drawable, startByte, endByte, bounds.right, bounds.bottom,
+			                    bounds.left, top + bounds.top);
+		}
+	}
+	private native void native_addImageSpan(long widget, Drawable drawable, int startByte, int endByte, int width, int ascent, int x, int y);
 	private native void native_setSpanStyles(long widget, Layout layout, int offset);
 
 	public void setTextSize(int unit, float size) {
