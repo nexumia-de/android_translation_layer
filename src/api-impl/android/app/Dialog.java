@@ -124,6 +124,15 @@ public class Dialog implements Window.Callback, KeyEvent.Callback, DialogInterfa
 	}
 
 	/* the back button while the dialog shows; ComponentDialog (Compose) overrides it */
+	private android.window.WindowOnBackInvokedDispatcher onBackInvokedDispatcher;
+
+	/* API 33; ATL sends a dialog's back press to onBackPressed() */
+	public android.window.OnBackInvokedDispatcher getOnBackInvokedDispatcher() {
+		if (onBackInvokedDispatcher == null)
+			onBackInvokedDispatcher = new android.window.WindowOnBackInvokedDispatcher();
+		return onBackInvokedDispatcher;
+	}
+
 	public void onBackPressed() {
 		if (cancelable)
 			cancel();

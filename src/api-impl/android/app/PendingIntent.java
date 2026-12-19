@@ -111,4 +111,20 @@ public class PendingIntent implements Parcelable {
 	public static PendingIntent getForegroundService(Context context, int requestCode, Intent intent, int flags) {
 		return getService(context, requestCode, intent, flags);
 	}
+
+	public boolean isActivity() {
+		return type == 0;
+	}
+
+	public boolean isService() {
+		return type == 1;
+	}
+
+	public boolean isBroadcast() {
+		return type == 2;
+	}
+
+	public static PendingIntent getActivity(Context context, int requestCode, Intent intent, int flags, android.os.Bundle options) {
+		return getActivity(context, requestCode, intent, flags);
+	}
 }

@@ -292,6 +292,9 @@ public class ActivityManager {
 		return Collections.emptyList();
 	}
 
+	/* Android keeps it for the ApplicationExitInfo of this process; getHistoricalProcessExitReasons() reports no exits here */
+	public void setProcessStateSummary(byte[] state) {}
+
 	public static boolean isUserAMonkey() { return false; }
 
 	public static boolean isRunningInTestHarness() { return false; }

@@ -377,6 +377,17 @@ public class ApplicationInfo extends PackageItemInfo {
 	 */
 	public int privateFlags;
 
+	/** {@hide} android:enableOnBackInvokedCallback */
+	public static final int PRIVATE_FLAG_EXT_ENABLE_ON_BACK_INVOKED_CALLBACK = 1 << 3;
+
+	/** {@hide} */
+	public int privateFlagsExt;
+
+	/** {@hide} */
+	public boolean isOnBackInvokedCallbackEnabled() {
+		return (privateFlagsExt & PRIVATE_FLAG_EXT_ENABLE_ON_BACK_INVOKED_CALLBACK) != 0;
+	}
+
 	/**
 	 * The required smallest screen width the application can run on.  If 0,
 	 * nothing has been specified.  Comes from
@@ -603,6 +614,7 @@ public class ApplicationInfo extends PackageItemInfo {
 		theme = orig.theme;
 		flags = orig.flags;
 		privateFlags = orig.privateFlags;
+		privateFlagsExt = orig.privateFlagsExt;
 		requiresSmallestWidthDp = orig.requiresSmallestWidthDp;
 		compatibleWidthLimitDp = orig.compatibleWidthLimitDp;
 		largestWidthLimitDp = orig.largestWidthLimitDp;

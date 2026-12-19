@@ -329,4 +329,21 @@ public class AudioTrack implements AudioRouting {
 			return this;
 		}
 	}
+
+	private int startThresholdInFrames;
+
+	public int getBufferCapacityInFrames() {
+		return getBufferSizeInFrames();
+	}
+
+	public int getStartThresholdInFrames() {
+		return startThresholdInFrames > 0 ? startThresholdInFrames : getBufferSizeInFrames();
+	}
+
+	public int setStartThresholdInFrames(int startThresholdInFrames) {
+		if (startThresholdInFrames < 1)
+			throw new IllegalArgumentException("startThresholdInFrames must be at least 1");
+		this.startThresholdInFrames = Math.min(startThresholdInFrames, getBufferSizeInFrames());
+		return this.startThresholdInFrames;
+	}
 }

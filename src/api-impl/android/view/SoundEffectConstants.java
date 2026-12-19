@@ -8,4 +8,8 @@ public class SoundEffectConstants {
 	public static int getContantForFocusDirection(int direction) {
 		return 0;
 	}
+
+	public static int getConstantForFocusDirection(int direction, boolean repeating) {
+		return getContantForFocusDirection(direction);
+	}
 }

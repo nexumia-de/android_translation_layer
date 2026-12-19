@@ -3701,8 +3701,25 @@ public class View implements Drawable.Callback {
 		return outlineSpotShadowColor;
 	}
 
-	/* render effects (blur, colour filters) are not drawn */
-	public void setRenderEffect(android.graphics.RenderEffect renderEffect) {}
+	private android.graphics.RenderEffect renderEffect;
+
+	/* the view's drawing goes through the effect (see RenderEffect.atlApply) */
+	public void setRenderEffect(android.graphics.RenderEffect renderEffect) {
+		if (this.renderEffect == renderEffect)
+			return;
+		this.renderEffect = renderEffect;
+		native_setRenderEffect(widget, renderEffect != null);
+		invalidate();
+	}
+
+	/* called by the view's widget with the node it drew; takes the node, returns the one to show */
+	@Export
+	public long atlApplyRenderEffect(long node, float width, float height) {
+		android.graphics.RenderEffect effect = renderEffect;
+		return effect != null ? effect.atlApply(node, width, height) : node;
+	}
+
+	private native void native_setRenderEffect(long widget, boolean enabled);
 
 	public void setImportantForContentCapture(int mode) {}
 
@@ -3740,6 +3757,22 @@ public class View implements Drawable.Callback {
 
 	public CharSequence getAccessibilityClassName() {
 		return View.class.getName();
+	}
+
+	/* API 31: ATL has no SurfaceControl; Android returns null too for a view not in a window */
+	public AttachedSurfaceControl getRootSurfaceControl() {
+		return null;
+	}
+
+	/* the dispatcher of the activity the view is in (API 33); ATL has one per activity, also for its dialogs */
+	public android.window.OnBackInvokedDispatcher findOnBackInvokedDispatcher() {
+		android.content.Context context = getContext();
+		while (context instanceof android.content.ContextWrapper) {
+			if (context instanceof android.app.Activity)
+				return ((android.app.Activity)context).getOnBackInvokedDispatcher();
+			context = ((android.content.ContextWrapper)context).getBaseContext();
+		}
+		return null;
 	}
 
 	public ViewParent getParentForAccessibility() {
@@ -3928,6 +3961,8 @@ public class View implements Drawable.Callback {
 	public void dispatchProvideStructure(ViewStructure structure) {}
 	public void setOnReceiveContentListener(String[] mimeTypes, OnReceiveContentListener listener) {}
 	public void addOnUnhandledKeyEventListener(OnUnhandledKeyEventListener listener) {}
+
+	public void removeOnUnhandledKeyEventListener(OnUnhandledKeyEventListener listener) {}
 	public void registerCalledFromWrongThreadListener(CalledFromWrongThreadListener listener) {}
 
 	public final boolean startDrag(android.content.ClipData data, DragShadowBuilder shadowBuilder, Object myLocalState, int flags) { return false; }

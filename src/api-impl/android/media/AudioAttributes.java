@@ -30,6 +30,15 @@ public class AudioAttributes {
 
 	public int getUsage() { return 0; }
 
+	public static final int SPATIALIZATION_BEHAVIOR_AUTO = 0;
+	public static final int SPATIALIZATION_BEHAVIOR_NEVER = 1;
+
+	public int getSpatializationBehavior() { return SPATIALIZATION_BEHAVIOR_AUTO; }
+
+	public boolean isContentSpatialized() { return false; }
+
+	public boolean areHapticChannelsMuted() { return true; }
+
 	public static class Builder {
 
 		public Builder setContentType(int content_type) {

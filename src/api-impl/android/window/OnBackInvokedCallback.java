@@ -1,6 +1,6 @@
 package android.window;
 
-/* ATL never calls this; it exists so that app classes extending it load */
+/* called by android.window.WindowOnBackInvokedDispatcher for apps with android:enableOnBackInvokedCallback */
 public interface OnBackInvokedCallback {
 	void onBackInvoked();
 }

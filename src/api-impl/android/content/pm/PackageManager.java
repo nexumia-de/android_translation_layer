@@ -58,6 +58,42 @@ class IPackageMoveObserver {}
  */
 public class PackageManager {
 
+	/* API 31: <property> elements of the manifest; ATL does not read them, so none is defined */
+	public static final class Property {
+		private final String name;
+		private final String packageName;
+		private final String className;
+
+		Property(String name, String packageName, String className) {
+			this.name = name;
+			this.packageName = packageName;
+			this.className = className;
+		}
+
+		public String getName() { return name; }
+		public String getPackageName() { return packageName; }
+		public String getClassName() { return className; }
+		public boolean getBoolean() { return false; }
+		public float getFloat() { return 0; }
+		public int getInteger() { return 0; }
+		public int getResourceId() { return 0; }
+		public String getString() { return null; }
+		public boolean isBoolean() { return false; }
+		public boolean isFloat() { return false; }
+		public boolean isInteger() { return false; }
+		public boolean isResourceId() { return false; }
+		public boolean isString() { return false; }
+	}
+
+	public Property getProperty(String propertyName, String packageName) throws NameNotFoundException {
+		throw new NameNotFoundException("property " + propertyName + " of " + packageName);
+	}
+
+	public Property getProperty(String propertyName, android.content.ComponentName component) throws NameNotFoundException {
+		throw new NameNotFoundException("property " + propertyName + " of " + component);
+	}
+
+
 	private final static String TAG = "PackageManager";
 	private final static java.util.Set<String> unknownFeaturesLogged = java.util.Collections.synchronizedSet(new java.util.HashSet<String>());
 

@@ -504,6 +504,12 @@ public class Activity extends ContextThemeWrapper implements Window.Callback, Ke
 
 	private void startFileChooser(Intent intent, int action, int requestCode) {
 		boolean multiple = action == 0 && intent.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false);
+		/* the photo picker (API 33): photos and videos, several up to EXTRA_PICK_IMAGES_MAX */
+		if (android.provider.MediaStore.ACTION_PICK_IMAGES.equals(intent.getAction())) {
+			multiple = intent.getIntExtra(android.provider.MediaStore.EXTRA_PICK_IMAGES_MAX, 1) > 1;
+			if (intent.getType() == null)
+				intent = new Intent(intent).putExtra(Intent.EXTRA_MIME_TYPES, new String[] {"image/*", "video/*"});
+		}
 		if (action == 0 && "android.intent.action.OPEN_DOCUMENT".equals(intent.getAction()))
 			openDocumentRequests.add(requestCode);
 		else
@@ -549,7 +555,7 @@ public class Activity extends ContextThemeWrapper implements Window.Callback, Ke
 			}
 		} else if (FILE_CHOOSER_ACTIONS.contains(intent.getAction())) {
 			startFileChooser(intent, FILE_CHOOSER_ACTIONS.indexOf(intent.getAction()), requestCode);
-		} else if (Intent.ACTION_GET_CONTENT.equals(intent.getAction())) {
+		} else if (Intent.ACTION_GET_CONTENT.equals(intent.getAction()) || android.provider.MediaStore.ACTION_PICK_IMAGES.equals(intent.getAction())) {
 			startFileChooser(intent, 0 /*GTK_FILE_CHOOSER_ACTION_OPEN*/, requestCode);
 		} else if ("android.intent.action.INSTALL_PACKAGE".equals(intent.getAction()) && ATLPaths.in_flatpak) {
 			final File apk = new File(intent.getData().getPath());
@@ -1180,9 +1186,55 @@ public class Activity extends ContextThemeWrapper implements Window.Callback, Ke
 		return false;
 	}
 
+	private android.window.WindowOnBackInvokedDispatcher onBackInvokedDispatcher;
+
+	private android.window.SplashScreen splashScreen;
+
+	/* API 31; ATL shows no splash screen, so the exit animation listener is not called (as on
+	 * Android when an activity starts without one) */
+	public android.window.SplashScreen getSplashScreen() {
+		if (splashScreen == null)
+			splashScreen = new android.window.SplashScreen() {
+				@Override
+				public void setOnExitAnimationListener(android.window.SplashScreen.OnExitAnimationListener listener) {}
+
+				@Override
+				public void clearOnExitAnimationListener() {}
+
+				@Override
+				public void setSplashScreenTheme(int themeId) {}
+
+				@Override
+				public int getSplashScreenTheme() {
+					return 0;
+				}
+			};
+		return splashScreen;
+	}
+
+	/* API 33: ATL takes no screenshots for the task switcher */
+	public void setRecentsScreenshotEnabled(boolean enabled) {}
+
+	public android.window.OnBackInvokedDispatcher getOnBackInvokedDispatcher() {
+		if (onBackInvokedDispatcher == null)
+			onBackInvokedDispatcher = new android.window.WindowOnBackInvokedDispatcher();
+		return onBackInvokedDispatcher;
+	}
+
+	/* KEYCODE_BACK: the app's OnBackInvokedCallback when it opted in (android:enableOnBackInvokedCallback), else onBackPressed() */
+	private void dispatchBack() {
+		android.window.OnBackInvokedCallback callback = null;
+		if (onBackInvokedDispatcher != null && getApplicationInfo().isOnBackInvokedCallbackEnabled())
+			callback = onBackInvokedDispatcher.getTopCallback();
+		if (callback != null)
+			callback.onBackInvoked();
+		else
+			onBackPressed();
+	}
+
 	public boolean onKeyUp(int keyCode, KeyEvent event) {
 		if (keyCode == KeyEvent.KEYCODE_BACK && event.isTracking() && !event.isCanceled()) {
-			onBackPressed();
+			dispatchBack();
 			return true;
 		}
 		return false;

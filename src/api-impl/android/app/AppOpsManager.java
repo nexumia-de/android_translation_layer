@@ -17,4 +17,12 @@ public class AppOpsManager {
 	public interface OnOpChangedListener {
 		void onOpChanged(String op, String packageName);
 	}
+
+	public int unsafeCheckOpNoThrow(String op, int uid, String packageName) {
+		return checkOpNoThrow(op, uid, packageName);
+	}
+
+	public int unsafeCheckOpRawNoThrow(String op, int uid, String packageName) {
+		return checkOpNoThrow(op, uid, packageName);
+	}
 }

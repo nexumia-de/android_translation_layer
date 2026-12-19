@@ -1901,6 +1901,9 @@ public class PackageParser {
 			                                            outError);
 		}
 
+		if (sa.getBoolean(com.android.internal.R.styleable.AndroidManifestApplication_enableOnBackInvokedCallback, false))
+			ai.privateFlagsExt |= ApplicationInfo.PRIVATE_FLAG_EXT_ENABLE_ON_BACK_INVOKED_CALLBACK;
+
 		boolean allowBackup = sa.getBoolean(
 		    com.android.internal.R.styleable.AndroidManifestApplication_allowBackup, true);
 		if (allowBackup) {

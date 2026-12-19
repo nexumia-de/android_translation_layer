@@ -80,8 +80,37 @@ public class AudioRecord {
 			return this;
 		}
 
+		public Builder setBufferSizeInBytes(int bufferSizeInBytes) {
+			return this;
+		}
+
+		public Builder setPrivacySensitive(boolean privacySensitive) {
+			return this;
+		}
+
 		public AudioRecord build() {
 			return new AudioRecord(audioSource, audioFormat.sampleRate, audioFormat.channelMask, audioFormat.encoding, 32768);
 		}
+	}
+
+	public int getAudioSessionId() {
+		return 0;
+	}
+
+	/* the device is the session's default input */
+	public boolean setPreferredDevice(AudioDeviceInfo deviceInfo) {
+		return true;
+	}
+
+	public AudioDeviceInfo getRoutedDevice() {
+		return null;
+	}
+
+	public void addOnRoutingChangedListener(AudioRouting.OnRoutingChangedListener listener, android.os.Handler handler) {}
+
+	public void removeOnRoutingChangedListener(AudioRouting.OnRoutingChangedListener listener) {}
+
+	public android.os.PersistableBundle getMetrics() {
+		return new android.os.PersistableBundle();
 	}
 }

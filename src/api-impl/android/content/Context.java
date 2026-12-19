@@ -82,6 +82,12 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 
 public abstract class Context {
+
+	/* API 33: ATL's permissions are the app's Flatpak permissions, which stay */
+	public void revokeSelfPermissionsOnKill(java.util.Collection<String> permissions) {}
+
+	public void revokeSelfPermissionOnKill(String permName) {}
+
 	private final static String TAG = "Context";
 
 	public static final int MODE_PRIVATE = 0;
@@ -98,6 +104,10 @@ public abstract class Context {
 	public static final String POWER_SERVICE = "power";
 	public static final String PERFORMANCE_HINT_SERVICE = "performance_hint";
 	public static final String VIBRATOR_SERVICE = "vibrator";
+	public static final String LOCALE_SERVICE = "locale";
+	public static final String MEDIA_METRICS_SERVICE = "media_metrics";
+	public static final String DOMAIN_VERIFICATION_SERVICE = "domain_verification";
+	public static final String ROLE_SERVICE = "role";
 	public static final String VIBRATOR_MANAGER_SERVICE = "vibrator_manager";
 	public static final String WINDOW_SERVICE = "window";
 	/* service names as in Android; apps also read them through JNI (Adjust's signer) */
@@ -774,6 +784,10 @@ public abstract class Context {
 			case "android.view.accessibility.AccessibilityManager": return ACCESSIBILITY_SERVICE;
 			case "android.content.ClipboardManager": return CLIPBOARD_SERVICE;
 			case "android.os.Vibrator": return VIBRATOR_SERVICE;
+			case "android.app.LocaleManager": return LOCALE_SERVICE;
+			case "android.app.role.RoleManager": return ROLE_SERVICE;
+			case "android.content.pm.verify.domain.DomainVerificationManager": return DOMAIN_VERIFICATION_SERVICE;
+			case "android.media.metrics.MediaMetricsManager": return MEDIA_METRICS_SERVICE;
 			case "android.app.UiModeManager": return UI_MODE_SERVICE;
 			case "android.app.KeyguardManager": return KEYGUARD_SERVICE;
 			case "android.app.AlarmManager": return ALARM_SERVICE;

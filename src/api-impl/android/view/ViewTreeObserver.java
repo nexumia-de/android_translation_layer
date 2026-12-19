@@ -1063,4 +1063,20 @@ public final class ViewTreeObserver {
 
 	private native void native_set_have_global_layout_listeners(boolean have_listeners);
 	private native void native_set_have_predraw_listeners(boolean have_listeners);
+
+	/* API 29: after the next frame; ATL draws the frame in the main loop's next iteration */
+	public void registerFrameCommitCallback(Runnable callback) {
+		if (callback == null)
+			throw new IllegalArgumentException("callback must not be null");
+		android.view.Choreographer.getInstance().postFrameCallback(new android.view.Choreographer.FrameCallback() {
+			@Override
+			public void doFrame(long frameTimeNanos) {
+				new android.os.Handler(android.os.Looper.getMainLooper()).post(callback);
+			}
+		});
+	}
+
+	public boolean unregisterFrameCommitCallback(Runnable callback) {
+		return false;
+	}
 }

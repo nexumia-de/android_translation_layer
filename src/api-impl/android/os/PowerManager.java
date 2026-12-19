@@ -210,4 +210,16 @@ public final class PowerManager {
 	public boolean isDeviceLightIdleMode() { return false; }
 
 	public float getThermalHeadroom(int forecastSeconds) { return Float.NaN; } // not supported
+
+	public boolean isLowPowerStandbyEnabled() {
+		return false;
+	}
+
+	public java.time.Duration getBatteryDischargePrediction() {
+		return null;
+	}
+
+	public boolean isBatteryDischargePredictionPersonalized() {
+		return false;
+	}
 }
