@@ -99,7 +99,10 @@ public class ProgressBar extends View {
 			requestLayout();
 		}
 		updateAnimation();
-		invalidate();
+		/* posted, as AOSP's setIndeterminateDrawable/setIndeterminate do: this runs inside the
+		 * constructors, and a subclass's invalidate() may use state its constructor has not set
+		 * yet (Material's casts getProgressDrawable() to its DeterminateDrawable) */
+		postInvalidate();
 	}
 	private native void native_setDrawnInJava(long widget, boolean java);
 
