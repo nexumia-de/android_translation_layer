@@ -11,7 +11,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * Which views draw again after an invalidation: the invalidated one, and no other
  * (a view's drawing is recorded and kept until that view is invalidated). Also checks,
- * in the same activity, that a translation set during layout moves the view at once.
+ * in the same activity, that a translation set during layout moves the view at once, and
+ * that the location in the window follows a parent's scrollTo at once.
  */
 public class ViewRedrawTest extends ActivityInstrumentationTestCase2<DrawActivity> {
 	public ViewRedrawTest() {
@@ -109,6 +110,26 @@ public class ViewRedrawTest extends ActivityInstrumentationTestCase2<DrawActivit
 		addedChildIsDrawn();
 		translationSetDuringLayout();
 		scrollDrawsTheScrolledView();
+		locationFollowsScrollAtOnce();
+	}
+
+	/* the location in the window follows the parent's scrollTo at once, before the next frame
+	 * (nested scrolling compares the location before and after the parent scrolled) */
+	private void locationFollowsScrollAtOnce() throws Exception {
+		final int[] before = new int[2];
+		final int[] after = new int[2];
+		getInstrumentation().runOnMainSync(new Runnable() {
+			@Override
+			public void run() {
+				int scroll = grandparent.getScrollY();
+				child.getLocationInWindow(before);
+				grandparent.scrollTo(grandparent.getScrollX(), scroll + 30);
+				child.getLocationInWindow(after);
+				grandparent.scrollTo(grandparent.getScrollX(), scroll);
+			}
+		});
+		assertEquals("location x", before[0], after[0]);
+		assertEquals("location y", before[1] - 30, after[1]);
 	}
 
 	private void invalidateChild() throws Exception {
