@@ -2361,8 +2361,13 @@ static void open(GtkApplication *app, GFile **files, gint nfiles, const gchar *h
 			app_label_jstr = NULL;
 		}
 		const char *app_label = app_label_jstr ? _CSTRING(app_label_jstr) : NULL;
-		if (!set_comm(app_label))
-			set_comm(package_name);
+		/* without a label (get_app_label then returns the package name) the last part of the
+		 * package name: the whole name rarely fits into 15 bytes */
+		bool has_label = app_label && *app_label && g_strcmp0(app_label, package_name);
+		if (!has_label || !set_comm(app_label)) {
+			const char *last = package_name ? strrchr(package_name, '.') : NULL;
+			set_comm(last && last[1] ? last + 1 : package_name);
+		}
 	}
 	gtk_window_set_default_size(GTK_WINDOW(window), window_width, window_height);
 	g_signal_connect(window, "close-request", G_CALLBACK(app_exit), env);
