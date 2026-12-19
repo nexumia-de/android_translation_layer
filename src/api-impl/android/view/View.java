@@ -1776,11 +1776,36 @@ public class View implements Drawable.Callback {
 
 	protected void onScrollChanged(int l, int t, int oldl, int oldt) {}
 
+	/* As in AOSP, the view's position is summed up from the view tree (positions, scrolling and
+	 * transformations of the ancestors); only the root's own place comes from GTK. GTK's
+	 * allocations follow a scrollTo only at the next frame, and a nested scrolling child
+	 * (androidx RecyclerView in a NestedScrollView) compares its location before and after
+	 * its parent scrolled to keep its touch coordinates: with GTK's stale location it saw
+	 * no movement, and every other move undid the last one (DB Navigator's connection
+	 * details scrolled at half the finger's speed). */
 	public void getLocationOnScreen(int[] location) {
-		Rect rect = new Rect();
-		getGlobalVisibleRect(rect);
-		location[0] = rect.left;
-		location[1] = rect.top;
+		float[] position = {0, 0};
+		View view = this;
+		while (true) {
+			if (view.atlHasLinearTransform() || view.getTranslationX() != 0 || view.getTranslationY() != 0)
+				view.getMatrix().mapPoints(position);
+			position[0] += view.getLeft();
+			position[1] += view.getTop();
+			if (!(view.parent instanceof View))
+				break;
+			view = (View)view.parent;
+			position[0] -= view.getScrollX();
+			position[1] -= view.getScrollY();
+		}
+		Rect root = new Rect();
+		getRootLocation(view, root);
+		location[0] = Math.round(root.left + position[0] - view.getLeft());
+		location[1] = Math.round(root.top + position[1] - view.getTop());
+	}
+
+	private static void getRootLocation(View root, Rect rect) {
+		if (!root.native_getGlobalVisibleRect(root.widget, rect))
+			rect.set(root.getLeft(), root.getTop(), root.getRight(), root.getBottom());
 	}
 
 	public boolean performHapticFeedback(int feedbackConstant) {
