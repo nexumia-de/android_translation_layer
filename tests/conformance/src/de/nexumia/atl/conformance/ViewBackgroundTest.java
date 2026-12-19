@@ -11,10 +11,8 @@ import android.text.style.ImageSpan;
 import android.view.MotionEvent;
 import android.view.VelocityTracker;
 import android.view.View;
-import android.widget.FrameLayout;
 
-/** A background's padding and tint, a view's location while its parent scrolls, the
- * velocity of a pointer and the size of an image span. */
+/** A background's padding and tint, the velocity of a pointer and the size of an image span. */
 public class ViewBackgroundTest extends AndroidTestCase {
 
 	public void testBackgroundPaddingBecomesViewPadding() {
@@ -44,22 +42,6 @@ public class ViewBackgroundTest extends AndroidTestCase {
 		view.setBackground(new ShapeDrawable());
 		assertSame(tint, view.getBackgroundTintList());
 		assertEquals(PorterDuff.Mode.MULTIPLY, view.getBackgroundTintMode());
-	}
-
-	public void testLocationFollowsParentScrollAtOnce() {
-		FrameLayout parent = new FrameLayout(getContext());
-		View child = new View(getContext());
-		parent.addView(child, new FrameLayout.LayoutParams(100, 1000));
-		parent.measure(View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY),
-		               View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.EXACTLY));
-		parent.layout(0, 0, 100, 200);
-		int[] before = new int[2];
-		child.getLocationInWindow(before);
-		parent.scrollTo(0, 50);
-		int[] after = new int[2];
-		child.getLocationInWindow(after);
-		assertEquals(before[0], after[0]);
-		assertEquals(before[1] - 50, after[1]);
 	}
 
 	public void testVelocityIsTheRecentSpeed() {

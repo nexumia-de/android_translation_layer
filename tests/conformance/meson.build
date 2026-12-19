@@ -22,6 +22,7 @@ conformance_srcs = files(
 	'src/de/nexumia/atl/conformance/KeyframeTest.java',
 	'src/de/nexumia/atl/conformance/LooperWakeTest.java',
 	'src/de/nexumia/atl/conformance/ViewBackgroundTest.java',
+	'src/de/nexumia/atl/conformance/ViewLocationTest.java',
 	'src/de/nexumia/atl/conformance/ViewTransformTest.java',
 	'src/de/nexumia/atl/conformance/LocaleTest.java',
 	'src/de/nexumia/atl/conformance/MediaStoreTest.java',
