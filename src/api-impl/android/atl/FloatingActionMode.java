@@ -40,6 +40,7 @@ public class FloatingActionMode extends ActionMode implements ActionMenu.OnChang
 	private boolean finished;
 	private boolean hidden;
 	private boolean rebuildPosted;
+	private boolean overflowOpen;
 
 	private final Runnable rebuild = new Runnable() {
 		@Override
@@ -145,7 +146,7 @@ public class FloatingActionMode extends ActionMode implements ActionMenu.OnChang
 		}
 		contentRect.set(rect);
 		native_show(popover, title != null ? title.toString() : null, titles, enabled,
-		            rect.left, rect.top, rect.width(), rect.height(), getType() == TYPE_FLOATING);
+		            rect.left, rect.top, rect.width(), rect.height(), getType() == TYPE_FLOATING, overflowOpen);
 	}
 
 	private void postRebuild() {
@@ -172,6 +173,13 @@ public class FloatingActionMode extends ActionMode implements ActionMenu.OnChang
 		if (item instanceof ActionMenu.Item && ((ActionMenu.Item)item).invoke())
 			return;
 		callback.onActionItemClicked(this, item);
+	}
+
+	// callback from native code: the overflow button opens or closes the list of the other items
+	@Export
+	void overflowClicked() {
+		overflowOpen = !overflowOpen;
+		show();
 	}
 
 	@Override
@@ -273,7 +281,7 @@ public class FloatingActionMode extends ActionMode implements ActionMenu.OnChang
 	}
 
 	private native long native_create(long view);
-	private native void native_show(long popover, String title, String[] items, boolean[] enabled, int x, int y, int width, int height, boolean floating);
+	private native void native_show(long popover, String title, String[] items, boolean[] enabled, int x, int y, int width, int height, boolean floating, boolean overflowOpen);
 	private native void native_hide(long popover);
 	private native void native_destroy(long popover);
 }

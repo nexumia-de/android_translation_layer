@@ -26,10 +26,10 @@ JNIEXPORT jlong JNICALL Java_android_atl_FloatingActionMode_native_1create
 /*
  * Class:     android_atl_FloatingActionMode
  * Method:    native_show
- * Signature: (JLjava/lang/String;[Ljava/lang/String;[ZIIIIZ)V
+ * Signature: (JLjava/lang/String;[Ljava/lang/String;[ZIIIIZZ)V
  */
 JNIEXPORT void JNICALL Java_android_atl_FloatingActionMode_native_1show
-  (JNIEnv *, jobject, jlong, jstring, jobjectArray, jbooleanArray, jint, jint, jint, jint, jboolean);
+  (JNIEnv *, jobject, jlong, jstring, jobjectArray, jbooleanArray, jint, jint, jint, jint, jboolean, jboolean);
 
 /*
  * Class:     android_atl_FloatingActionMode

@@ -25,14 +25,18 @@ static void item_clicked(GtkButton *button, GtkWidget *popover)
 		atl_callback_exception(env);
 }
 
-/* the popover is shown again with its new size: resizing it in place while it is up made GTK
- * take it down under ATL */
-static void overflow_toggled(GtkToggleButton *button, GtkRevealer *revealer)
+/* the mode builds the toolbar again with the overflow list open or closed: a popover whose
+ * content changes size by itself (a revealer) was taken down or not redrawn under ATL, while
+ * building it anew and presenting it, as native_show does, works */
+static void overflow_clicked(GtkButton *button, GtkWidget *popover)
 {
-	GtkPopover *popover = GTK_POPOVER(gtk_widget_get_ancestor(GTK_WIDGET(revealer), GTK_TYPE_POPOVER));
-	gtk_popover_popdown(popover);
-	gtk_revealer_set_reveal_child(revealer, gtk_toggle_button_get_active(button));
-	gtk_popover_popup(popover);
+	jobject this = g_object_get_data(G_OBJECT(popover), MODE_KEY);
+	if (!this)
+		return;
+	JNIEnv *env = get_jni_env();
+	J__FloatingActionMode__overflowClicked(env, this);
+	if ((*env)->ExceptionCheck(env))
+		atl_callback_exception(env);
 }
 
 static void unref_mode(gpointer data)
@@ -76,7 +80,8 @@ static int natural_width(GtkWidget *widget)
 
 JNIEXPORT void JNICALL Java_android_atl_FloatingActionMode_native_1show(JNIEnv *env, jobject this, jlong popover_ptr, jstring title_jstr,
                                                                         jobjectArray items, jbooleanArray enabled_arr,
-                                                                        jint x, jint y, jint width, jint height, jboolean floating)
+                                                                        jint x, jint y, jint width, jint height, jboolean floating,
+                                                                        jboolean overflow_open)
 {
 	GtkPopover *popover = GTK_POPOVER(_PTR(popover_ptr));
 	GtkWidget *anchor = gtk_widget_get_parent(GTK_WIDGET(popover));
@@ -108,7 +113,7 @@ JNIEXPORT void JNICALL Java_android_atl_FloatingActionMode_native_1show(JNIEnv *
 	int n = (*env)->GetArrayLength(env, items);
 	jboolean *enabled = (*env)->GetBooleanArrayElements(env, enabled_arr, NULL);
 	/* room for the "more" button, should it be needed */
-	GtkWidget *more = gtk_toggle_button_new();
+	GtkWidget *more = gtk_button_new();
 	gtk_button_set_icon_name(GTK_BUTTON(more), "view-more-symbolic");
 	gtk_widget_add_css_class(more, "flat");
 	gtk_widget_set_focusable(more, FALSE);
@@ -128,12 +133,10 @@ JNIEXPORT void JNICALL Java_android_atl_FloatingActionMode_native_1show(JNIEnv *
 		}
 		if (!overflow) {
 			overflow = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
-			GtkWidget *revealer = gtk_revealer_new();
-			gtk_revealer_set_transition_type(GTK_REVEALER(revealer), GTK_REVEALER_TRANSITION_TYPE_NONE);
-			gtk_revealer_set_child(GTK_REVEALER(revealer), overflow);
-			gtk_box_append(GTK_BOX(box), revealer);
+			gtk_widget_set_visible(overflow, overflow_open);
+			gtk_box_append(GTK_BOX(box), overflow);
 			gtk_box_append(GTK_BOX(row), more);
-			g_signal_connect(more, "toggled", G_CALLBACK(overflow_toggled), revealer);
+			g_signal_connect(more, "clicked", G_CALLBACK(overflow_clicked), popover);
 		}
 		gtk_label_set_xalign(GTK_LABEL(gtk_button_get_child(GTK_BUTTON(button))), 0);
 		gtk_box_append(GTK_BOX(overflow), button);
