@@ -11,6 +11,8 @@ extern "C" {
 #define android_atl_GskCanvas_CLIP_OUT_LIMIT 32768.0f
 #undef android_atl_GskCanvas_HAS_ALPHA_LAYER_SAVE_FLAG
 #define android_atl_GskCanvas_HAS_ALPHA_LAYER_SAVE_FLAG 4L
+#undef android_atl_GskCanvas_UNBOUNDED
+#define android_atl_GskCanvas_UNBOUNDED 1000000.0f
 /*
  * Class:     android_atl_GskCanvas
  * Method:    native_drawBitmap
@@ -154,6 +156,22 @@ JNIEXPORT void JNICALL Java_android_atl_GskCanvas_native_1clipPath
  */
 JNIEXPORT void JNICALL Java_android_atl_GskCanvas_native_1pop
   (JNIEnv *, jobject, jlong, jint);
+
+/*
+ * Class:     android_atl_GskCanvas
+ * Method:    native_pushIsolation
+ * Signature: (J)Z
+ */
+JNIEXPORT jboolean JNICALL Java_android_atl_GskCanvas_native_1pushIsolation
+  (JNIEnv *, jclass, jlong);
+
+/*
+ * Class:     android_atl_GskCanvas
+ * Method:    native_pushOpacity
+ * Signature: (JF)V
+ */
+JNIEXPORT void JNICALL Java_android_atl_GskCanvas_native_1pushOpacity
+  (JNIEnv *, jclass, jlong, jfloat);
 
 /*
  * Class:     android_atl_GskCanvas

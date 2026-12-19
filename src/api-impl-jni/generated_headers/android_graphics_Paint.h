@@ -35,6 +35,14 @@ extern "C" {
 #define android_graphics_Paint_VERTICAL_TEXT_FLAG 4096L
 /*
  * Class:     android_graphics_Paint
+ * Method:    native_set_shadow_layer
+ * Signature: (JFFFI)V
+ */
+JNIEXPORT void JNICALL Java_android_graphics_Paint_native_1set_1shadow_1layer
+  (JNIEnv *, jclass, jlong, jfloat, jfloat, jfloat, jint);
+
+/*
+ * Class:     android_graphics_Paint
  * Method:    native_create
  * Signature: ()J
  */
