@@ -3544,11 +3544,18 @@ public class View implements Drawable.Callback {
 	@Export
 	protected boolean dispatchHoverEvent(MotionEvent event) { return false; }
 
-	public ActionMode startActionMode(ActionMode.Callback callback, int type) { return null; }
+	public ActionMode startActionMode(ActionMode.Callback callback, int type) {
+		ViewParent parent = getParent();
+		if (parent != null)
+			return parent.startActionModeForChild(this, callback, type);
+		return android.atl.FloatingActionMode.startFromRoot(this, callback, type);
+	}
 
 	public InputConnection onCreateInputConnection(EditorInfo outAttrs) { return null; }
 
-	public ActionMode startActionMode(ActionMode.Callback callback) { return null; }
+	public ActionMode startActionMode(ActionMode.Callback callback) {
+		return startActionMode(callback, ActionMode.TYPE_PRIMARY);
+	}
 
 	public void getFocusedRect(Rect r) {}
 

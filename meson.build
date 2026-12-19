@@ -330,6 +330,7 @@ libtranslationlayer_so = shared_library('translation_layer_main', [
                                                                   	'src/api-impl-jni/widgets/android_widget_ImageView.c',
                                                                   	'src/api-impl-jni/widgets/android_widget_PopupMenu.c',
                                                                   	'src/api-impl-jni/widgets/android_widget_PopupWindow.c',
+                                                                  	'src/api-impl-jni/widgets/android_atl_FloatingActionMode.c',
                                                                   	'src/api-impl-jni/widgets/android_widget_Progressbar.c',
                                                                   	'src/api-impl-jni/widgets/android_widget_RadioButton.c',
                                                                   	'src/api-impl-jni/widgets/android_widget_ScrollView.c',
