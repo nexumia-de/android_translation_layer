@@ -273,6 +273,14 @@ JNIEXPORT void JNICALL Java_android_view_TextureView_native_1setOpaque
 JNIEXPORT jboolean JNICALL Java_android_view_TextureView_native_1getPixels
   (JNIEnv *, jclass, jlong, jintArray, jint, jint);
 
+/*
+ * Class:     android_view_TextureView
+ * Method:    native_setTransform
+ * Signature: (J[F)V
+ */
+JNIEXPORT void JNICALL Java_android_view_TextureView_native_1setTransform
+  (JNIEnv *, jclass, jlong, jfloatArray);
+
 #ifdef __cplusplus
 }
 #endif

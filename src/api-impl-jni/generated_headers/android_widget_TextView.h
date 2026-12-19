@@ -275,6 +275,14 @@ JNIEXPORT void JNICALL Java_android_widget_TextView_native_1setText
 
 /*
  * Class:     android_widget_TextView
+ * Method:    native_addImageSpan
+ * Signature: (JLandroid/graphics/drawable/Drawable;IIIIII)V
+ */
+JNIEXPORT void JNICALL Java_android_widget_TextView_native_1addImageSpan
+  (JNIEnv *, jobject, jlong, jobject, jint, jint, jint, jint, jint, jint);
+
+/*
+ * Class:     android_widget_TextView
  * Method:    native_setSpanStyles
  * Signature: (JLandroid/text/Layout;I)V
  */
