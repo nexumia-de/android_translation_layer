@@ -101,23 +101,30 @@ public final class Bitmap implements Parcelable {
 	}
 
 	public static Bitmap createBitmap(DisplayMetrics metrics, int width, int height, Config config) {
-		return new Bitmap(width, height, config);
+		Bitmap bitmap = new Bitmap(width, height, config);
+		if (metrics != null)
+			bitmap.density = metrics.densityDpi;
+		return bitmap;
 	}
 
 	public static Bitmap createBitmap(DisplayMetrics metrics, int width, int height, Config config, boolean hasAlpha, ColorSpace colorSpace) {
 		Bitmap bitmap = new Bitmap(width, height, config);
 		bitmap.hasAlpha = hasAlpha;
+		if (metrics != null)
+			bitmap.density = metrics.densityDpi;
 		return bitmap;
 	}
 
 	public static Bitmap createBitmap(Bitmap src, int x, int y, int width, int height) {
 		Bitmap dest = new Bitmap(width, height, src.getConfig());
+		dest.density = src.density;
 		new Canvas(dest).drawBitmap(src, new Rect(x, y, x + width, y + height), new Rect(0, 0, width, height), null);
 		return dest;
 	}
 
 	public static Bitmap createBitmap(Bitmap src, int x, int y, int width, int height, Matrix matrix, boolean filter) {
 		Bitmap dest = new Bitmap(width, height, src.getConfig());
+		dest.density = src.density;
 		Canvas canvas = new Canvas(dest);
 		canvas.concat(matrix);
 		canvas.drawBitmap(src, new Rect(x, y, x + width, y + height), new Rect(0, 0, width, height), null);
@@ -129,11 +136,14 @@ public final class Bitmap implements Parcelable {
 	}
 
 	public static Bitmap createBitmap(Bitmap src) {
-		return new Bitmap(native_ref_texture(src.getTexture()));
+		Bitmap dest = new Bitmap(native_ref_texture(src.getTexture()));
+		dest.density = src.density;
+		return dest;
 	}
 
 	public static Bitmap createScaledBitmap(Bitmap src, int dstWidth, int dstHeight, boolean filter) {
 		Bitmap dest = new Bitmap(dstWidth, dstHeight, src.getConfig());
+		dest.density = src.density;
 		new Canvas(dest).drawBitmap(src, new Rect(0, 0, src.getWidth(), src.getHeight()), new Rect(0, 0, dstWidth, dstHeight), null);
 		return dest;
 	}
@@ -242,9 +252,16 @@ public final class Bitmap implements Parcelable {
 
 	public static final int DENSITY_NONE = 0;
 
-	/* the density the pixels are meant for: a resource image keeps its pixels in ATL (no
-	 * scaling at decode time), drawables size it by this, as Android does */
-	private int density = DisplayMetrics.DENSITY_DEFAULT;
+	/* The density the pixels are meant for; drawables size the bitmap by it. As on Android a new
+	 * bitmap is made for the screen (at DENSITY_DEFAULT a BitmapDrawable showed every bitmap an
+	 * app drew itself enlarged by the density scale: WhatsApp's icons at three times their size)
+	 * and a bitmap made from another one keeps that one's density. A resource image keeps its
+	 * pixels in ATL (no scaling at decode time) and gets its folder's density. */
+	private int density = getDefaultDensity();
+
+	public static int getDefaultDensity() {
+		return DisplayMetrics.DENSITY_DEVICE;
+	}
 
 	public void setDensity(int density) {
 		this.density = density;
@@ -279,6 +296,7 @@ public final class Bitmap implements Parcelable {
 
 	public Bitmap copy(Bitmap.Config config, boolean isMutable) {
 		Bitmap bitmap = new Bitmap(width, height, config);
+		bitmap.density = density;
 		bitmap.texture = native_ref_texture(getTexture());
 		return bitmap;
 	}
