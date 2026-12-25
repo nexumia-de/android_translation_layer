@@ -371,6 +371,9 @@ GVariant *intent_serialize(JNIEnv *env, jobject intent)
 	jobjectArray extras_keys = J__Set__toArray(env, extras_key_set);
 	jsize extras_keys_length = (*env)->GetArrayLength(env, extras_keys);
 	jclass parcelable_class = _CACHED_CLASS(Parcelable);
+	jclass boolean_class = (*env)->FindClass(env, "java/lang/Boolean");
+	jclass integer_class = (*env)->FindClass(env, "java/lang/Integer");
+	jclass long_class = (*env)->FindClass(env, "java/lang/Long");
 	for (jint i = 0; i < extras_keys_length; i++) {
 		jstring key_jstr = (*env)->GetObjectArrayElement(env, extras_keys, i);
 		jobject value_jobj = J__BaseBundle__get(env, extras, key_jstr);
@@ -389,8 +392,17 @@ GVariant *intent_serialize(JNIEnv *env, jobject intent)
 			GVariant *parcel_variant = g_variant_builder_end(&parcel_builder);
 			g_variant_builder_add(&extras_builder, "{sv}", key, parcel_variant);
 			(*env)->DeleteLocalRef(env, parcel);
+		} else if ((*env)->IsInstanceOf(env, value_jobj, boolean_class)) {
+			jboolean value = (*env)->CallBooleanMethod(env, value_jobj, (*env)->GetMethodID(env, boolean_class, "booleanValue", "()Z"));
+			g_variant_builder_add(&extras_builder, "{sv}", key, g_variant_new_boolean(value));
+		} else if ((*env)->IsInstanceOf(env, value_jobj, integer_class)) {
+			jint value = (*env)->CallIntMethod(env, value_jobj, (*env)->GetMethodID(env, integer_class, "intValue", "()I"));
+			g_variant_builder_add(&extras_builder, "{sv}", key, g_variant_new_int32(value));
+		} else if ((*env)->IsInstanceOf(env, value_jobj, long_class)) {
+			jlong value = (*env)->CallLongMethod(env, value_jobj, (*env)->GetMethodID(env, long_class, "longValue", "()J"));
+			g_variant_builder_add(&extras_builder, "{sv}", key, g_variant_new_int64(value));
 		} else {
-			printf("intent_serialize: skipping non-string, non-parcelable extra: %s\n", key);
+			printf("intent_serialize: skipping extra of unsupported type: %s\n", key);
 		}
 		(*env)->ReleaseStringUTFChars(env, key_jstr, key);
 		(*env)->DeleteLocalRef(env, key_jstr);
@@ -436,6 +448,8 @@ jobject intent_deserialize(JNIEnv *env, GVariant *variant)
 	while (g_variant_iter_loop(extras, "{sv}", &key, &value)) {
 		if (g_variant_is_of_type(value, G_VARIANT_TYPE_STRING)) {
 			J__Intent__putExtraCharSequence(env, intent, _JSTRING(key), _JSTRING(g_variant_get_string(value, NULL)));
+		} else if (g_variant_is_of_type(value, G_VARIANT_TYPE_BOOLEAN)) {
+			J__Intent__putExtraBoolean(env, intent, _JSTRING(key), g_variant_get_boolean(value));
 		} else if (g_variant_is_of_type(value, G_VARIANT_TYPE_INT32)) {
 			J__Intent__putExtraInt(env, intent, _JSTRING(key), g_variant_get_int32(value));
 		} else if (g_variant_is_of_type(value, G_VARIANT_TYPE_INT64)) {

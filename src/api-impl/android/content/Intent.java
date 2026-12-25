@@ -657,6 +657,7 @@ public class Intent implements Parcelable, Cloneable {
 		return this;
 	}
 
+	@Export("putExtraBoolean")
 	public Intent putExtra(String name, boolean value) {
 		extras.putBoolean(name, value);
 		return this;
