@@ -132,7 +132,14 @@ public final class Bitmap implements Parcelable {
 	}
 
 	public static Bitmap createBitmap(int[] colors, int width, int height, Config config) {
-		return createBitmap(width, height, config);
+		return createBitmap(colors, 0, width, width, height, config);
+	}
+
+	public static Bitmap createBitmap(int[] colors, int offset, int stride, int width, int height, Config config) {
+		Bitmap bitmap = createBitmap(width, height, config);
+		if (colors != null && width > 0 && height > 0)
+			bitmap.setPixels(colors, offset, stride, 0, 0, width, height);
+		return bitmap;
 	}
 
 	public static Bitmap createBitmap(Bitmap src) {
@@ -354,13 +361,17 @@ public final class Bitmap implements Parcelable {
 	}
 
 	public boolean compress(Bitmap.CompressFormat format, int quality, OutputStream stream) throws IOException {
-		if (format == CompressFormat.PNG) {
-			stream.write(native_save_to_png(getTexture()));
-			return true;
-		} else {
-			stream.write(("fixme Bitmap.compress " + format.name()).getBytes());
-			return false;
-		}
+		if (quality < 0 || quality > 100)
+			throw new IllegalArgumentException("quality must be 0..100");
+		byte[] data = null;
+		if (format != CompressFormat.PNG)
+			data = native_compress(getTexture(), format == CompressFormat.JPEG ? 0 : 1, quality);
+		/* PNG also where gdk-pixbuf has no writer for the format (WebP): decoders go by the
+		 * content, and an image the app can read back is better than none */
+		if (data == null)
+			data = native_save_to_png(getTexture());
+		stream.write(data);
+		return true;
 	}
 
 	public void setPixels(int[] pixels, int offset, int stride, int x, int y, int width, int height) {
@@ -404,6 +415,7 @@ public final class Bitmap implements Parcelable {
 	private static native void native_get_pixels(long texture, int[] pixels, int offset, int stride, int x, int y, int width, int height);
 	private static native void native_copy_to_buffer(long texture, Buffer buffer, int memory_format, int stride);
 	private static native byte[] native_save_to_png(long texture);
+	private static native byte[] native_compress(long texture, int format, int quality);
 	private static native void native_set_pixels(long snapshot, int[] pixels, int offset, int stride, int x, int y, int width, int height);
 	public boolean isPremultiplied() {
 		return true;

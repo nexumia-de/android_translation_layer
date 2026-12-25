@@ -91,6 +91,14 @@ JNIEXPORT jbyteArray JNICALL Java_android_graphics_Bitmap_native_1save_1to_1png
 
 /*
  * Class:     android_graphics_Bitmap
+ * Method:    native_compress
+ * Signature: (JII)[B
+ */
+JNIEXPORT jbyteArray JNICALL Java_android_graphics_Bitmap_native_1compress
+  (JNIEnv *, jclass, jlong, jint, jint);
+
+/*
+ * Class:     android_graphics_Bitmap
  * Method:    native_set_pixels
  * Signature: (J[IIIIIII)V
  */

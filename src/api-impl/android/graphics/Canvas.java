@@ -596,7 +596,7 @@ public class Canvas {
 	}
 
 	public void drawARGB(int a, int r, int g, int b) {
-		Log.w("Canvas", "STUB: drawARGB(" + a + ", " + r + ", " + g + ", " + b + ")");
+		drawColor(Color.argb(a, r, g, b));
 	}
 
 	public int saveLayer(RectF bounds, Paint paint, int flags) {

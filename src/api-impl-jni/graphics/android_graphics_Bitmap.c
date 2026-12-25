@@ -171,6 +171,36 @@ JNIEXPORT jbyteArray JNICALL Java_android_graphics_Bitmap_native_1save_1to_1png(
 	return result;
 }
 
+/* the bitmap as a JPEG (format 0) or WebP (format 1) file, or NULL if gdk-pixbuf cannot write it */
+JNIEXPORT jbyteArray JNICALL Java_android_graphics_Bitmap_native_1compress(JNIEnv *env, jclass class, jlong texture_ptr, jint format, jint quality)
+{
+	GdkTexture *texture = GDK_TEXTURE(_PTR(texture_ptr));
+	int width = gdk_texture_get_width(texture);
+	int height = gdk_texture_get_height(texture);
+	gboolean alpha = format != 0; /* JPEG has none: transparent pixels come out black, as on Android */
+	int channels = alpha ? 4 : 3;
+	gsize stride = (gsize)width * channels;
+	guchar *pixels = g_malloc(stride * height);
+	GdkTextureDownloader *downloader = gdk_texture_downloader_new(texture);
+	gdk_texture_downloader_set_format(downloader, alpha ? GDK_MEMORY_R8G8B8A8 : GDK_MEMORY_R8G8B8);
+	gdk_texture_downloader_download_into(downloader, pixels, stride);
+	gdk_texture_downloader_free(downloader);
+	GdkPixbuf *pixbuf = gdk_pixbuf_new_from_data(pixels, GDK_COLORSPACE_RGB, alpha, 8, width, height, stride, NULL, NULL);
+	gchar *buffer = NULL;
+	gsize size = 0;
+	char quality_str[8];
+	snprintf(quality_str, sizeof(quality_str), "%d", quality);
+	gboolean ok = gdk_pixbuf_save_to_buffer(pixbuf, &buffer, &size, format == 0 ? "jpeg" : "webp", NULL, "quality", quality_str, NULL);
+	g_object_unref(pixbuf);
+	g_free(pixels);
+	if (!ok || !buffer)
+		return NULL;
+	jbyteArray result = (*env)->NewByteArray(env, size);
+	(*env)->SetByteArrayRegion(env, result, 0, size, (jbyte *)buffer);
+	g_free(buffer);
+	return result;
+}
+
 JNIEXPORT void JNICALL Java_android_graphics_Bitmap_native_1set_1pixels(JNIEnv *env, jclass class, jlong snapshot_ptr, jintArray pixels, jint offset, jint stride, jint x, jint y, jint width, jint height)
 {
 	GtkSnapshot *snapshot = GTK_SNAPSHOT(_PTR(snapshot_ptr));
@@ -179,7 +209,8 @@ JNIEXPORT void JNICALL Java_android_graphics_Bitmap_native_1set_1pixels(JNIEnv *
 	memcpy(data, array + offset, height * stride * 4);
 	(*env)->ReleaseIntArrayElements(env, pixels, array, 0);
 	GBytes *bytes = g_bytes_new_take(data, height * stride * 4);
-	GdkTexture *texture = gdk_memory_texture_new(width, height, GDK_MEMORY_R8G8B8A8, bytes, stride * 4);
+	/* Android colour ints (0xAARRGGBB, not premultiplied) are B, G, R, A bytes in memory */
+	GdkTexture *texture = gdk_memory_texture_new(width, height, GDK_MEMORY_B8G8R8A8, bytes, stride * 4);
 	g_bytes_unref(bytes);
 	gtk_snapshot_append_texture(snapshot, texture, &GRAPHENE_RECT_INIT(x, y, width, height));
 	g_object_unref(texture);
