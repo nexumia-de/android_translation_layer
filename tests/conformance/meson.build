@@ -5,6 +5,7 @@ conformance_srcs = files(
 	'src/de/nexumia/atl/conformance/AnimatorSetTest.java',
 	'src/de/nexumia/atl/conformance/AutofillTest.java',
 	'src/de/nexumia/atl/conformance/BitmapDensityTest.java',
+	'src/de/nexumia/atl/conformance/BitmapPixelsTest.java',
 	'src/de/nexumia/atl/conformance/BundleParcelTest.java',
 	'src/de/nexumia/atl/conformance/ConstantsTest.java',
 	'src/de/nexumia/atl/conformance/DrawActivity.java',
