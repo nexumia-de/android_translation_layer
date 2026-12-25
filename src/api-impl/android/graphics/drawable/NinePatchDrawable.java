@@ -10,8 +10,17 @@ public class NinePatchDrawable extends Drawable {
 	private long ninePatch;
 
 	public NinePatchDrawable(Resources res, Bitmap bitmap, byte[] data, Rect padding, String name) {
-		if (bitmap != null && data != null)
+		if (bitmap != null && data != null) {
 			setNinePatch(nativeCreate(data, bitmap.getTexture()));
+			/* as on Android: a bitmap of another density than the screen's (a resource that exists
+			 * for a lower density only; ATL does not scale its pixels at decode time) is scaled */
+			int density = bitmap.getDensity();
+			if (ninePatch != 0 && res != null && density != Bitmap.DENSITY_NONE) {
+				float scale = res.getDisplayMetrics().densityDpi / (float)density;
+				if (scale > 0 && scale != 1)
+					native_setScale(ninePatch, scale);
+			}
+		}
 	}
 
 	NinePatchDrawable(String path) {
