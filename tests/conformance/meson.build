@@ -17,6 +17,7 @@ conformance_srcs = files(
 	'src/de/nexumia/atl/conformance/EditTextSelectionTest.java',
 	'src/de/nexumia/atl/conformance/ContextTest.java',
 	'src/de/nexumia/atl/conformance/KeyListenerTest.java',
+	'src/de/nexumia/atl/conformance/InsetDrawableTest.java',
 	'src/de/nexumia/atl/conformance/InputDeviceTest.java',
 	'src/de/nexumia/atl/conformance/IntentClipDataTest.java',
 	'src/de/nexumia/atl/conformance/ChildDrawingOrderTest.java',
