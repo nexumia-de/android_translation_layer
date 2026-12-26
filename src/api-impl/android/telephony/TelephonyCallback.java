@@ -11,11 +11,13 @@ public class TelephonyCallback {
 	}
 
 	public interface DisplayInfoListener {
+		void onDisplayInfoChanged(TelephonyDisplayInfo telephonyDisplayInfo);
 	}
 
 	public interface ServiceStateListener {
 	}
 
 	public interface SignalStrengthsListener {
+		void onSignalStrengthsChanged(SignalStrength signalStrength);
 	}
 }

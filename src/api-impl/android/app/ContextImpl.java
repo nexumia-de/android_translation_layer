@@ -386,7 +386,7 @@ public final class ContextImpl extends Context {
 					// map request Message to Intent
 					Intent requestIntent = new Intent("com.google.android.c2dm.intent.REGISTER");
 					requestIntent.setPackage("com.google.android.gms");
-					requestIntent.putExtras(requestMessage.getData().getBundle("data"));
+					requestIntent.replaceExtras(requestMessage.getData().getBundle("data"));
 					if (!googleServiceUnavailable(requestIntent))
 						nativeStartExternalService(requestIntent);
 				}

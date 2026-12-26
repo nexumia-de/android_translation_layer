@@ -2,6 +2,7 @@ package android.atl;
 
 import android.annotation.NonNull;
 import android.app.Activity;
+import android.app.AppComponentFactory;
 import android.app.Application;
 import android.app.ContextImpl;
 import android.app.Service;
@@ -23,7 +24,6 @@ import dalvik.system.DexFile;
 import dalvik.system.PathClassLoader;
 import java.io.File;
 import java.io.IOException;
-import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -49,6 +49,7 @@ public final class ATLLoadedApp {
 	private final Object init_lock;
 	private final HashMap<String, Service> running_services;
 	private Application application;
+	private AppComponentFactory component_factory;
 	private Resources.Theme default_theme;
 	/* the paths of default_resources' AssetManager, for one with another configuration */
 	private String asset_path;
@@ -260,11 +261,7 @@ public final class ATLLoadedApp {
 			if (application != null)
 				return application;
 			if (applicationClassName != null) {
-				Class<? extends Application> cls =
-				    this.loadClass(pkg.applicationInfo.className)
-					.asSubclass(Application.class);
-				Constructor<? extends Application> constructor = cls.getConstructor();
-				application = constructor.newInstance();
+				application = this.getComponentFactory().instantiateApplication(this.class_loader, applicationClassName);
 			} else {
 				application = new Application();
 			}
@@ -293,6 +290,24 @@ public final class ATLLoadedApp {
 
 	public Class<?> loadClass(String name) throws ClassNotFoundException {
 		return Class.forName(name, false, class_loader);
+	}
+
+	/** the app's own factory for its components, or Android's default when it has none or it cannot be loaded */
+	public AppComponentFactory getComponentFactory() {
+		synchronized (this.init_lock) {
+			if (this.component_factory == null) {
+				this.component_factory = AppComponentFactory.DEFAULT;
+				String name = pkg.applicationInfo.appComponentFactory;
+				if (name != null) {
+					try {
+						this.component_factory = (AppComponentFactory)this.loadClass(name).newInstance();
+					} catch (ReflectiveOperationException e) {
+						Slog.e(TAG, "cannot use the app's component factory " + name, e);
+					}
+				}
+			}
+			return this.component_factory;
+		}
 	}
 
 	/* for installing: a plain Application in place of the app's own, so that framework code asking
@@ -326,9 +341,7 @@ public final class ATLLoadedApp {
 
 		theme_res = Resources.selectDefaultTheme(theme_res, this.effective_sdk_compat);
 
-		Class<? extends Activity> cls = this.loadClass(className).asSubclass(Activity.class);
-		Constructor<? extends Activity> constructor = cls.getConstructor();
-		Activity activity = constructor.newInstance();
+		Activity activity = this.getComponentFactory().instantiateActivity(this.class_loader, className, intent);
 		intent.setComponent(new ComponentName(pkg.packageName, className));
 		activity.intent = intent;
 		Resources r = this.createDefaultResources();
@@ -408,8 +421,7 @@ public final class ATLLoadedApp {
 				try {
 					Service service = running_services.get(className);
 					if (service == null) {
-						Class<? extends Service> cls = ATLLoadedApp.this.loadClass(className).asSubclass(Service.class);
-						service = cls.getConstructor().newInstance();
+						service = getComponentFactory().instantiateService(class_loader, className, intent);
 						service.attachBaseContext(new ContextImpl(
 						    ATLLoadedApp.this.createDefaultResources(), ATLLoadedApp.this,
 						    pkg.applicationInfo.theme));
@@ -478,8 +490,7 @@ public final class ATLLoadedApp {
 			for (PackageParser.IntentInfo intentInfo : receiver.intents) {
 				if (intentInfo.matchAction(intent.getAction())) {
 					try {
-						Class<? extends BroadcastReceiver> cls = this.loadClass(receiver.className).asSubclass(BroadcastReceiver.class);
-						BroadcastReceiver receiverInstance = cls.newInstance();
+						BroadcastReceiver receiverInstance = this.getComponentFactory().instantiateReceiver(this.class_loader, receiver.className, intent);
 						receiverInstance.onReceive(context, intent);
 					} catch (ReflectiveOperationException e) {
 						Slog.e(TAG, "startService: failed to receive broadcast " + receiver.className, e);

@@ -3,12 +3,15 @@
 # Android SDK; the same APK installs on a phone.
 conformance_srcs = files(
 	'src/de/nexumia/atl/conformance/AnimatorSetTest.java',
+	'src/de/nexumia/atl/conformance/AppUpdateTest.java',
 	'src/de/nexumia/atl/conformance/AutofillTest.java',
 	'src/de/nexumia/atl/conformance/BitmapDensityTest.java',
 	'src/de/nexumia/atl/conformance/BitmapPixelsTest.java',
 	'src/de/nexumia/atl/conformance/BundleParcelTest.java',
+	'src/de/nexumia/atl/conformance/ComponentFactoryTest.java',
 	'src/de/nexumia/atl/conformance/ConstantsTest.java',
 	'src/de/nexumia/atl/conformance/DrawActivity.java',
+	'src/de/nexumia/atl/conformance/FactoryActivity.java',
 	'src/de/nexumia/atl/conformance/MatrixTest.java',
 	'src/de/nexumia/atl/conformance/PathMeasureTest.java',
 	'src/de/nexumia/atl/conformance/PathInterpolatorTest.java',
@@ -39,6 +42,7 @@ conformance_srcs = files(
 	'src/de/nexumia/atl/conformance/SoundPoolTest.java',
 	'src/de/nexumia/atl/conformance/SpannedTextDrawTest.java',
 	'src/de/nexumia/atl/conformance/StateListAnimatorThreadTest.java',
+	'src/de/nexumia/atl/conformance/TestComponentFactory.java',
 	'src/de/nexumia/atl/conformance/TextLayoutTest.java',
 	'src/de/nexumia/atl/conformance/TextOutlineTest.java',
 	'src/de/nexumia/atl/conformance/TextViewTest.java',

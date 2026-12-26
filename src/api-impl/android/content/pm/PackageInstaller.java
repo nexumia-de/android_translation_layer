@@ -82,7 +82,45 @@ public class PackageInstaller {
 
 	// sessions live in the process, like the PackageInstaller instances handed out by PackageManager
 	private static final HashMap<Integer, Session> sessions = new HashMap<>();
-	private static final ArrayList<SessionCallback> callbacks = new ArrayList<>();
+	private static final ArrayList<RegisteredCallback> callbacks = new ArrayList<>();
+
+	/* a session callback runs on the handler it was registered with, never on the thread of an install:
+	 * apps rely on one callback at a time, also when several sessions finish together */
+	private static class RegisteredCallback {
+		final SessionCallback callback;
+		final Handler handler;
+
+		RegisteredCallback(SessionCallback callback, Handler handler) {
+			this.callback = callback;
+			this.handler = handler;
+		}
+	}
+
+	private interface CallbackEvent {
+		void send(SessionCallback callback);
+	}
+
+	private static void notifyCallbacks(final CallbackEvent event) {
+		synchronized (callbacks) {
+			for (final RegisteredCallback registered : callbacks) {
+				registered.handler.post(new Runnable() {
+					@Override
+					public void run() {
+						event.send(registered.callback);
+					}
+				});
+			}
+		}
+	}
+
+	private static void notifyFinished(final int sessionId, final boolean success) {
+		notifyCallbacks(new CallbackEvent() {
+			@Override
+			public void send(SessionCallback callback) {
+				callback.onFinished(sessionId, success);
+			}
+		});
+	}
 	private static final Random random = new Random();
 
 	/* null on success, else "cancelled", "conflict: ..." or another error; unattended: the store did
@@ -154,7 +192,7 @@ public class PackageInstaller {
 		File base = new File(ATLPaths.app_data_dir_base, "_installer_sessions_");
 		base.mkdirs();
 		File dir = Files.createTempDirectory(base.toPath(), "session").toFile();
-		Session session;
+		final Session session;
 		synchronized (sessions) {
 			int id;
 			do {
@@ -164,8 +202,12 @@ public class PackageInstaller {
 			sessions.put(id, session);
 		}
 		Slog.i(TAG, "createSession: " + session.id + " for " + params.appPackageName + " in " + dir);
-		for (SessionCallback callback : callbacks)
-			callback.onCreated(session.id);
+		notifyCallbacks(new CallbackEvent() {
+			@Override
+			public void send(SessionCallback callback) {
+				callback.onCreated(session.id);
+			}
+		});
 		return session.id;
 	}
 
@@ -209,15 +251,22 @@ public class PackageInstaller {
 	}
 
 	public void registerSessionCallback(SessionCallback callback) {
-		callbacks.add(callback);
+		registerSessionCallback(callback, new Handler());
 	}
 
 	public void registerSessionCallback(SessionCallback callback, Handler handler) {
-		callbacks.add(callback);
+		synchronized (callbacks) {
+			callbacks.add(new RegisteredCallback(callback, handler));
+		}
 	}
 
 	public void unregisterSessionCallback(SessionCallback callback) {
-		callbacks.remove(callback);
+		synchronized (callbacks) {
+			for (int i = callbacks.size() - 1; i >= 0; i--) {
+				if (callbacks.get(i).callback == callback)
+					callbacks.remove(i);
+			}
+		}
 	}
 
 	public void uninstall(String packageName, IntentSender statusReceiver) {
@@ -498,10 +547,14 @@ public class PackageInstaller {
 			new File(dir, splitName + ".apk").delete();
 		}
 
-		public void setStagingProgress(float progress) {
+		public void setStagingProgress(final float progress) {
 			this.progress = progress;
-			for (SessionCallback callback : callbacks)
-				callback.onProgressChanged(id, progress);
+			notifyCallbacks(new CallbackEvent() {
+				@Override
+				public void send(SessionCallback callback) {
+					callback.onProgressChanged(id, progress);
+				}
+			});
 		}
 
 		public void commit(final IntentSender statusReceiver) {
@@ -613,8 +666,7 @@ public class PackageInstaller {
 					endChange(packageName);
 			}
 			deleteRecursively(dir);
-			for (SessionCallback callback : callbacks)
-				callback.onFinished(id, status == STATUS_SUCCESS);
+			notifyFinished(id, status == STATUS_SUCCESS);
 			sendStatus(statusReceiver, id, packageName, status, message);
 		}
 
@@ -682,8 +734,7 @@ public class PackageInstaller {
 				sessions.remove(id);
 			}
 			deleteRecursively(dir);
-			for (SessionCallback callback : callbacks)
-				callback.onFinished(id, false);
+			notifyFinished(id, false);
 		}
 
 		@Override

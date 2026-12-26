@@ -1,5 +1,17 @@
 # Directory Update Log
 
+## 2026-12-26 (app updates)
+The owner updated the apps through Aurora Store; several then ended at start. Checked in a hidden cage with empty data (Claude: a copy of the owner's data, allowed by the owner).
+* **DB Navigator 26.23.2**: `NoSuchFieldError ApplicationInfo.appComponentFactory`; then an abort of ART (`std::out_of_range`): the app opens a short path as a dex location, and `OatFileAssistant` compared its end with `framework-res.apk` without a length check (nexumia-de/art_standalone#18).
+* **Kleinanzeigen**: the start activity has no default constructor. The manifest's `android:appComponentFactory` now makes the application, activities, services, receivers and providers. `instantiateClassLoader` is not called.
+* **Claude**: `TileService` was missing. Then a `NullPointerException` in OkHttp: the app passes an `SSLParameters` that names no protocols and no cipher suites, and wolfJSSE dropped the enabled ones instead of keeping them (art_standalone#18). Not fatal, but wrong: `Intent` shared its extras with copies, `putExtras` replaced instead of merging, and reading after `replaceExtras(null)` threw; `VoiceInteractionService` was missing.
+* **Discord**: `TelephonyManager.getSignalStrength` and `NotificationChannel.canBubble` were missing.
+* **Bumble** stayed on its logo and logged a missing `NetworkCapabilities.getTransportInfo`; with this build the welcome page comes.
+* **Aurora Store**: `ConcurrentModificationException` in its session callback; callbacks now run on the handler they were registered with.
+* **Gruene Flotte** (`de.cantamen.ewi3.gfc`, Capacitor; not updated) no longer fails on `WebView.getCurrentWebViewPackage()`, but does not work: it serves its pages from the package through `WebViewClient.shouldInterceptRequest` for `https://localhost`, which ATL's WebView never calls ("Could not connect to localhost").
+* **Cookwell** ends by itself: its Google Play licence check (PairIP) finds no Play services. Not bypassed.
+* Tests: `AppUpdateTest`, `ComponentFactoryTest`, `ContextTest.testAppComponentFactory`.
+
 ## 2026-12-26 (Aurora Store updates)
 * **Aurora Store 4.8.5 never listed an update** (owner; all 9 checks in the journal since 2026-12-10 ended with `NoSuchMethodError: Process.isApplicationUid`). Its `UpdateWorker` goes through `getInstalledPackages`, and three things stood in the way: (1) `Process.isApplicationUid`, `ApplicationInfo.isResourceOverlay` and `PackageInfo.isApex` were missing. (2) Every package had the uid -1, so Aurora would have dropped all of them as parts of the system; installed packages now have a made-up uid from the application range that stays the same for a package (the running app itself keeps -1, as `Process.myUid`). (3) `SigningInfo` returned null, and Aurora hides updates whose signer does not match the installed one; it now holds the package's signers with `GET_SIGNING_CERTIFICATES`. Signers from before a v3 key rotation are not reported.
 * **Uninstalled apps stayed in a store's list of installed apps**: links in `_installed_apks_view_/` left by an earlier run were never removed, and their `/proc/self/fd/<n>` could lead to another app's APK (Revolut's to WhatsApp's). A refresh now removes every link of an app the installer service does not list, and the first lookup in a process always refreshes. Tests: `ContextTest.testPackageKind`, `testSigningInfo`.

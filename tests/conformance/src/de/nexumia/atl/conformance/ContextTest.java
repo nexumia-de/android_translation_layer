@@ -50,6 +50,13 @@ public class ContextTest extends AndroidTestCase {
 		assertFalse(info.applicationInfo.isResourceOverlay());
 	}
 
+	/* read by the bot protection of DB Navigator 26.23 at start */
+	public void testAppComponentFactory() throws Exception {
+		ApplicationInfo info = getContext().getPackageManager().getApplicationInfo(getContext().getPackageName(), 0);
+		assertEquals("de.nexumia.atl.conformance.TestComponentFactory", info.appComponentFactory);
+		assertEquals(info.appComponentFactory, new ApplicationInfo(info).appComponentFactory);
+	}
+
 	public void testSigningInfo() throws Exception {
 		PackageManager pm = getContext().getPackageManager();
 		String name = getContext().getPackageName();

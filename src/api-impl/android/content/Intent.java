@@ -510,7 +510,7 @@ public class Intent implements Parcelable, Cloneable {
 	public Intent(Intent o) {
 		this.action = o.action;
 		this.data = o.data;
-		this.extras = o.extras;
+		this.extras = new Bundle(o.extras);
 		this.component = o.component;
 		this.clipData = o.clipData;
 		if (o.categories != null)
@@ -695,19 +695,17 @@ public class Intent implements Parcelable, Cloneable {
 	}
 
 	public Intent putExtras(Intent src) {
-		// FIXME HACK
-		this.extras = src.getExtras();
+		extras.putAll(src.extras);
 		return this;
 	}
 
 	public Intent putExtras(Bundle extras) {
-		// FIXME HACK
-		this.extras = extras;
+		this.extras.putAll(extras);
 		return this;
 	}
 
 	public Intent replaceExtras(Bundle extras) {
-		this.extras = extras;
+		this.extras = extras != null ? new Bundle(extras) : new Bundle();
 		return this;
 	}
 

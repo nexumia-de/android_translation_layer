@@ -1,5 +1,6 @@
 package android.atl;
 
+import android.app.Application;
 import android.content.ContentProvider;
 import android.content.pm.PackageParser;
 import android.util.Slog;
@@ -36,10 +37,10 @@ public final class ATLProvider {
 		ContentProvider contentProvider = null;
 		Slog.i(TAG, "Loading content provider " + this.provider.info.authority + "(" + this.provider.className + ")");
 		try {
-			contentProvider = this.atlLoadedApp.loadClass(this.provider.className)
-			                      .asSubclass(ContentProvider.class)
-			                      .newInstance();
-			contentProvider.attachInfo(this.atlLoadedApp.getApplication(), this.provider.info);
+			/* first the application, as on Android: a component factory may take providers from it */
+			Application application = this.atlLoadedApp.getApplication();
+			contentProvider = this.atlLoadedApp.getComponentFactory().instantiateProvider(this.atlLoadedApp.class_loader, this.provider.className);
+			contentProvider.attachInfo(application, this.provider.info);
 			contentProvider.onCreate();
 			this.contentProvider = contentProvider;
 		} catch (Throwable t) {

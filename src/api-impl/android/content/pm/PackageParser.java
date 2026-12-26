@@ -1903,6 +1903,11 @@ public class PackageParser {
 			                                            outError);
 		}
 
+		String factory = sa.getNonConfigurationString(
+		    com.android.internal.R.styleable.AndroidManifestApplication_appComponentFactory, 0);
+		if (factory != null)
+			ai.appComponentFactory = buildClassName(pkgName, factory, outError);
+
 		if (sa.getBoolean(com.android.internal.R.styleable.AndroidManifestApplication_enableOnBackInvokedCallback, false))
 			ai.privateFlagsExt |= ApplicationInfo.PRIVATE_FLAG_EXT_ENABLE_ON_BACK_INVOKED_CALLBACK;
 

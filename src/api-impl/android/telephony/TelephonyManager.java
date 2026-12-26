@@ -112,6 +112,7 @@ public class TelephonyManager {
 	public String getGroupIdLevel1() { return null; }
 	public int getSimCarrierId() { return -1; } // UNKNOWN_CARRIER_ID
 	public CharSequence getSimCarrierIdName() { return null; }
+	public SignalStrength getSignalStrength() { return null; } // none received
 	public String getSimSerialNumber() { return null; }
 	public int getSimState(int slotIndex) { return 1; } // SIM_STATE_ABSENT
 	public boolean hasIccCard() { return false; }
