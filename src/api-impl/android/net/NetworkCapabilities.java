@@ -79,6 +79,11 @@ public final class NetworkCapabilities {
 		return bitsToArray(mNetworkCapabilities);
 	}
 
+	/* null, as on Android when there is nothing more to say about the transport */
+	public TransportInfo getTransportInfo() {
+		return null;
+	}
+
 	public int[] getTransportTypes() {
 		return bitsToArray(mTransportTypes);
 	}

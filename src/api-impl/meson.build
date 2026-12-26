@@ -514,6 +514,7 @@ srcs = [
 	'android/net/SSLCertificateSocketFactory.java',
 	'android/net/SSLSessionCache.java',
 	'android/net/TrafficStats.java',
+	'android/net/TransportInfo.java',
 	'android/net/Uri.java',
 	'android/net/UriCodec.java',
 	'android/net/UrlQuerySanitizer.java',

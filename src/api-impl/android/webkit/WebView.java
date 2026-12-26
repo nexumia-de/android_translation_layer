@@ -450,9 +450,15 @@ public class WebView extends ViewGroup {
 		native_evaluateJavascript(widget, script, resultCallback, settings.getJavaScriptEnabled());
 	}
 
-	/* WebKitGTK is not an Android package */
+	/* QUIRK: WebKitGTK is not an Android package, but apps read the version without a null check
+	 * (Capacitor's Bridge.isMinimumWebViewInstalled refuses one older than Chromium 60). AOSP's
+	 * package name with a Chromium version of similar age as WebKitGTK; version code 0, so that
+	 * androidx.javascriptengine does not look for its service in the package. */
 	public static android.content.pm.PackageInfo getCurrentWebViewPackage() {
-		return null;
+		android.content.pm.PackageInfo info = new android.content.pm.PackageInfo();
+		info.packageName = "com.android.webview";
+		info.versionName = "140.0.0.0";
+		return info;
 	}
 
 	public static void setWebContentsDebuggingEnabled(boolean enabled) {}

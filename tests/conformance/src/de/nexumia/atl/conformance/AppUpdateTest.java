@@ -1,6 +1,8 @@
 package de.nexumia.atl.conformance;
 
+import android.app.NotificationChannel;
 import android.content.Context;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
 import android.os.Handler;
 import android.os.HandlerThread;
@@ -9,6 +11,7 @@ import android.service.quicksettings.TileService;
 import android.telephony.SignalStrength;
 import android.telephony.TelephonyManager;
 import android.test.AndroidTestCase;
+import android.webkit.WebView;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -28,6 +31,19 @@ public class AppUpdateTest extends AndroidTestCase {
 		SignalStrength strength = telephony.getSignalStrength();
 		if (strength != null)
 			assertTrue(strength.getLevel() >= 0 && strength.getLevel() <= 4);
+	}
+
+	public void testNotificationChannelDefaults() {
+		NotificationChannel channel = new NotificationChannel("id", "name", 2 /* IMPORTANCE_LOW */);
+		assertFalse(channel.canBypassDnd());
+		assertFalse(channel.isImportantConversation());
+	}
+
+	/* Capacitor apps read the version at start (Gruene Flotte) */
+	public void testWebViewPackage() {
+		PackageInfo info = WebView.getCurrentWebViewPackage();
+		assertNotNull(info.packageName);
+		assertTrue(Integer.parseInt(info.versionName.split("\\.")[0]) >= 60);
 	}
 
 	/* sessions that finish together must not call a callback from several threads */
