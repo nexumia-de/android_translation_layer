@@ -89,6 +89,12 @@ public class ApplicationInfo extends PackageItemInfo {
 	public String backupAgentName;
 
 	/**
+	 * The factory of this package, as defined by the "appComponentFactory"
+	 * manifest attribute, or null.
+	 */
+	public String appComponentFactory;
+
+	/**
 	 * The default extra UI options for activities in this application.
 	 * Set from the {@link android.R.attr#uiOptions} attribute in the
 	 * activity's manifest.
@@ -645,6 +651,7 @@ public class ApplicationInfo extends PackageItemInfo {
 		descriptionRes = orig.descriptionRes;
 		uiOptions = orig.uiOptions;
 		backupAgentName = orig.backupAgentName;
+		appComponentFactory = orig.appComponentFactory;
 	}
 
 	public String toString() {
