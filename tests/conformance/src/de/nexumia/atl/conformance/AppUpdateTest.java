@@ -1,13 +1,17 @@
 package de.nexumia.atl.conformance;
 
 import android.app.NotificationChannel;
+import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
 import android.service.quicksettings.TileService;
+import android.service.voice.VoiceInteractionService;
 import android.telephony.SignalStrength;
 import android.telephony.TelephonyManager;
 import android.test.AndroidTestCase;
@@ -56,6 +60,32 @@ public class AppUpdateTest extends AndroidTestCase {
 		} finally {
 			socket.close();
 		}
+	}
+
+	/* Claude drops extras it cannot read with replaceExtras(null) and reads on */
+	public void testIntentExtras() {
+		Intent intent = new Intent().putExtra("a", "1");
+		Intent copy = new Intent(intent).putExtra("b", "2");
+		assertNull(intent.getStringExtra("b"));
+		assertEquals("1", copy.getStringExtra("a"));
+
+		Bundle more = new Bundle();
+		more.putString("c", "3");
+		copy.putExtras(more).putExtra("d", "4");
+		assertEquals("1", copy.getStringExtra("a"));
+		assertEquals("3", copy.getStringExtra("c"));
+		assertFalse(more.containsKey("d"));
+
+		copy.replaceExtras((Bundle)null);
+		assertNull(copy.getStringExtra("a"));
+		assertFalse(copy.hasExtra("a"));
+		assertEquals(7L, copy.getLongExtra("a", 7L));
+		copy.removeExtra("a");
+		assertEquals("5", copy.putExtra("e", "5").getStringExtra("e"));
+	}
+
+	public void testNotTheActiveAssistant() {
+		assertFalse(VoiceInteractionService.isActiveService(getContext(), new ComponentName(getContext(), "de.nexumia.atl.conformance.None")));
 	}
 
 	/* Capacitor apps read the version at start (Gruene Flotte) */

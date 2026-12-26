@@ -665,6 +665,7 @@ srcs = [
 	'android/service/notification/StatusBarNotification.java',
 	'android/service/quicksettings/Tile.java',
 	'android/service/quicksettings/TileService.java',
+	'android/service/voice/VoiceInteractionService.java',
 	'android/speech/RecognitionListener.java',
 	'android/speech/SpeechRecognizer.java',
 	'android/speech/tts/TextToSpeech.java',
