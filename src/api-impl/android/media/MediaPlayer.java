@@ -5,6 +5,7 @@ import android.atl.ATLLoadedApp;
 import android.content.Context;
 import android.content.res.AssetFileDescriptor;
 import android.content.res.AssetManager;
+import android.content.res.Resources;
 import android.net.Uri;
 import android.os.Environment;
 import android.os.Handler;
@@ -13,8 +14,10 @@ import android.util.Slog;
 import java.io.File;
 import java.io.FileDescriptor;
 import java.io.FileInputStream;
+import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.util.List;
 import java.util.Map;
 
 public class MediaPlayer {
@@ -133,14 +136,41 @@ public class MediaPlayer {
 		return gtk_media_stream;
 	}
 
-	public void setDataSource(Context context, Uri uri) {
+	public void setDataSource(Context context, Uri uri) throws IOException {
 		System.out.println("setDataSource(" + uri + ") called");
+		if ("android.resource".equals(uri.getScheme())) {
+			setDataSourceResource(context, uri);
+			return;
+		}
 		setDataSource(uri.getPath());
 	}
 
-	public void setDataSource(Context context, Uri uri, Map<String, String> headers) {
-		System.out.println("setDataSource(" + uri + ") called");
-		setDataSource(uri.getPath());
+	public void setDataSource(Context context, Uri uri, Map<String, String> headers) throws IOException {
+		setDataSource(context, uri);
+	}
+
+	/* android.resource://package/id or android.resource://package/type/name (WhatsApp's tone at the end of a voice message) */
+	private void setDataSourceResource(Context context, Uri uri) throws IOException {
+		List<String> segments = uri.getPathSegments();
+		Resources resources = context.getResources();
+		int id = 0;
+		try {
+			if (segments.size() == 1)
+				id = Integer.parseInt(segments.get(0));
+			else if (segments.size() == 2)
+				id = resources.getIdentifier(segments.get(1), segments.get(0), uri.getAuthority());
+		} catch (NumberFormatException e) {
+		}
+		if (id == 0)
+			throw new FileNotFoundException("no resource for " + uri);
+		AssetFileDescriptor afd;
+		try {
+			afd = resources.openRawResourceFd(id);
+		} catch (Resources.NotFoundException e) {
+			throw new FileNotFoundException("no resource for " + uri);
+		}
+		setDataSource(afd);
+		afd.close();
 	}
 
 	public synchronized void setLooping(boolean looping) {
