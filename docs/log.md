@@ -1,5 +1,8 @@
 # Directory Update Log
 
+## 2026-12-27 (Crunchyroll watch screen)
+* **Crunchyroll 3.132.2: opening an episode gave a black screen** (owner). The app update brought media3's `MediaSession`, which on SDK 29 calls `MediaSession(Context, String, Bundle)`; the `NoSuchMethodError` ended `WatchScreenActivity.onCreate`. Added with the rest that media3 calls on a session there: `getCurrentControllerInfo` (`MediaSessionManager.RemoteUserInfo`), `sendSessionEvent`, `setMediaButtonBroadcastReceiver`; `getSessionToken` returns the same token each time. Test: `MediaSessionTest`.
+
 ## 2026-12-26 (fonts from several threads)
 * **Claude: about one start in ten aborted** (`realloc(): invalid old size`, `double free or corruption`, 3 of 30 test starts). Core dump: `FcConfigAppFontAddFile` below `Typeface.nativeAddFontFile` on a worker thread. fontconfig adds to the application font set without a lock, and Claude loads its fonts from several threads at once. The calls now take turns. A small C program with four threads crashed in 4 of 12 runs without the lock, in 0 of 12 with it. Still open: another thread that looks up a font (Pango) while one is added is not kept out.
 
