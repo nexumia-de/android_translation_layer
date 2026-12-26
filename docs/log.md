@@ -1,5 +1,8 @@
 # Directory Update Log
 
+## 2026-12-26 (fonts from several threads)
+* **Claude: about one start in ten aborted** (`realloc(): invalid old size`, `double free or corruption`, 3 of 30 test starts). Core dump: `FcConfigAppFontAddFile` below `Typeface.nativeAddFontFile` on a worker thread. fontconfig adds to the application font set without a lock, and Claude loads its fonts from several threads at once. The calls now take turns. A small C program with four threads crashed in 4 of 12 runs without the lock, in 0 of 12 with it. Still open: another thread that looks up a font (Pango) while one is added is not kept out.
+
 ## 2026-12-26 (app updates)
 The owner updated the apps through Aurora Store; several then ended at start. Checked in a hidden cage with empty data (Claude: a copy of the owner's data, allowed by the owner).
 * **DB Navigator 26.23.2**: `NoSuchFieldError ApplicationInfo.appComponentFactory`; then an abort of ART (`std::out_of_range`): the app opens a short path as a dex location, and `OatFileAssistant` compared its end with `framework-res.apk` without a length check (nexumia-de/art_standalone#18).

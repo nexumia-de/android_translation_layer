@@ -14,6 +14,20 @@ static gboolean font_map_config_changed(gpointer user_data)
 	return G_SOURCE_REMOVE;
 }
 
+/*
+ * fontconfig adds to the application font set of the current configuration without a lock, but
+ * apps load their fonts from several threads at once (Claude): the set's array was then
+ * reallocated twice and the heap damaged
+ */
+static gboolean add_font_file(const char *path)
+{
+	static GMutex lock;
+	g_mutex_lock(&lock);
+	gboolean added = FcConfigAppFontAddFile(FcConfigGetCurrent(), (const FcChar8 *)path);
+	g_mutex_unlock(&lock);
+	return added;
+}
+
 JNIEXPORT jstring JNICALL Java_android_graphics_Typeface_nativeAddFontFile(JNIEnv *env, jclass class, jstring path_jstr, jboolean on_main_thread)
 {
 	const char *path = (*env)->GetStringUTFChars(env, path_jstr, NULL);
@@ -22,7 +36,7 @@ JNIEXPORT jstring JNICALL Java_android_graphics_Typeface_nativeAddFontFile(JNIEn
 	FcPattern *pattern = FcFreeTypeQuery((const FcChar8 *)path, 0, NULL, &count);
 	FcChar8 *family = NULL;
 	if (pattern && FcPatternGetString(pattern, FC_FAMILY, 0, &family) == FcResultMatch &&
-	    FcConfigAppFontAddFile(FcConfigGetCurrent(), (const FcChar8 *)path)) {
+	    add_font_file(path)) {
 		family_jstr = (*env)->NewStringUTF(env, (const char *)family);
 		atl_pango_fonts_changed(); // the font maps of the other threads
 		if (on_main_thread)
