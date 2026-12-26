@@ -13,9 +13,13 @@ import android.telephony.TelephonyManager;
 import android.test.AndroidTestCase;
 import android.webkit.WebView;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import javax.net.ssl.SSLParameters;
+import javax.net.ssl.SSLSocket;
+import javax.net.ssl.SSLSocketFactory;
 
 /** API that app updates of December 2026 started to use (Claude, Discord), and session callbacks (Aurora Store). */
 public class AppUpdateTest extends AndroidTestCase {
@@ -37,6 +41,21 @@ public class AppUpdateTest extends AndroidTestCase {
 		NotificationChannel channel = new NotificationChannel("id", "name", 2 /* IMPORTANCE_LOW */);
 		assertFalse(channel.canBypassDnd());
 		assertFalse(channel.isImportantConversation());
+	}
+
+	/* values that the parameters leave unset stay as they were (Claude) */
+	public void testEmptySslParameters() throws Exception {
+		SSLSocket socket = (SSLSocket)SSLSocketFactory.getDefault().createSocket();
+		try {
+			String[] protocols = socket.getEnabledProtocols();
+			String[] suites = socket.getEnabledCipherSuites();
+			socket.setSSLParameters(new SSLParameters());
+			assertTrue(protocols.length > 0);
+			assertTrue(Arrays.equals(protocols, socket.getEnabledProtocols()));
+			assertTrue(Arrays.equals(suites, socket.getEnabledCipherSuites()));
+		} finally {
+			socket.close();
+		}
 	}
 
 	/* Capacitor apps read the version at start (Gruene Flotte) */
