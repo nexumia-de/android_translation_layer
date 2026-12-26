@@ -395,6 +395,9 @@ shared_library('translation_layer_media', [
 # the decoder and the mixer without ALSA or Java (tests/sound/test.c)
 test('sound', executable('sound-test', ['tests/sound/test.c', 'src/api-impl-jni/audio/atl_mixer.c', 'src/api-impl-jni/audio/atl_sound.c'],
                          dependencies: media_deps, link_args: [ '-lasound' ], build_by_default: false), suite: 'tools')
+# the player called from a second thread around the end of the playback (tests/sound/player-test.c)
+test('player', executable('player-test', ['tests/sound/player-test.c', 'src/api-impl-jni/audio/atl_mixer.c', 'src/api-impl-jni/audio/atl_player.c', 'src/api-impl-jni/audio/atl_sound.c'],
+                          dependencies: media_deps + [ dependency('gstreamer-1.0') ], link_args: [ '-lasound' ], build_by_default: false), suite: 'tools', timeout: 120)
 
 atl_webkit_extension_dir = get_option('libdir') / 'android_translation_layer/webkit-extension'
 

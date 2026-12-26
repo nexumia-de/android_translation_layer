@@ -5,6 +5,7 @@ import android.atl.ATLLoadedApp;
 import android.content.Context;
 import android.content.res.AssetFileDescriptor;
 import android.content.res.AssetManager;
+import android.content.res.Resources;
 import android.net.Uri;
 import android.os.Environment;
 import android.os.Handler;
@@ -13,15 +14,20 @@ import android.util.Slog;
 import java.io.File;
 import java.io.FileDescriptor;
 import java.io.FileInputStream;
+import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.util.List;
 import java.util.Map;
 
 public class MediaPlayer {
 	/* the native player (atl_player, in libtranslation_layer_media, loaded on
 	 * first use); created on the first call that needs it. Clips up to 10 s are
 	 * decoded to memory and mixed like SoundPool's sounds, longer media play
-	 * through a GStreamer pipeline. */
+	 * through a GStreamer pipeline.
+	 * Apps call from several threads (WhatsApp releases its players on worker
+	 * threads): the methods that use the native player are synchronized, so
+	 * none uses a handle that another thread is releasing. */
 	private long gtk_media_stream;
 	private String path;
 
@@ -102,7 +108,7 @@ public class MediaPlayer {
 		setDataSource(file.getPath());
 	}
 
-	public void setDataSource(String path) {
+	public synchronized void setDataSource(String path) {
 		if (gtk_media_stream != 0)
 			native_release(gtk_media_stream);
 		gtk_media_stream = 0;
@@ -130,17 +136,44 @@ public class MediaPlayer {
 		return gtk_media_stream;
 	}
 
-	public void setDataSource(Context context, Uri uri) {
+	public void setDataSource(Context context, Uri uri) throws IOException {
 		System.out.println("setDataSource(" + uri + ") called");
+		if ("android.resource".equals(uri.getScheme())) {
+			setDataSourceResource(context, uri);
+			return;
+		}
 		setDataSource(uri.getPath());
 	}
 
-	public void setDataSource(Context context, Uri uri, Map<String, String> headers) {
-		System.out.println("setDataSource(" + uri + ") called");
-		setDataSource(uri.getPath());
+	public void setDataSource(Context context, Uri uri, Map<String, String> headers) throws IOException {
+		setDataSource(context, uri);
 	}
 
-	public void setLooping(boolean looping) {
+	/* android.resource://package/id or android.resource://package/type/name (WhatsApp's tone at the end of a voice message) */
+	private void setDataSourceResource(Context context, Uri uri) throws IOException {
+		List<String> segments = uri.getPathSegments();
+		Resources resources = context.getResources();
+		int id = 0;
+		try {
+			if (segments.size() == 1)
+				id = Integer.parseInt(segments.get(0));
+			else if (segments.size() == 2)
+				id = resources.getIdentifier(segments.get(1), segments.get(0), uri.getAuthority());
+		} catch (NumberFormatException e) {
+		}
+		if (id == 0)
+			throw new FileNotFoundException("no resource for " + uri);
+		AssetFileDescriptor afd;
+		try {
+			afd = resources.openRawResourceFd(id);
+		} catch (Resources.NotFoundException e) {
+			throw new FileNotFoundException("no resource for " + uri);
+		}
+		setDataSource(afd);
+		afd.close();
+	}
+
+	public synchronized void setLooping(boolean looping) {
 		this.looping = looping;
 		if (gtk_media_stream != 0)
 			native_setLooping(gtk_media_stream, looping);
@@ -148,7 +181,7 @@ public class MediaPlayer {
 
 	public boolean isLooping() { return looping; }
 
-	public void setOnCompletionListener(MediaPlayer.OnCompletionListener listener) {
+	public synchronized void setOnCompletionListener(MediaPlayer.OnCompletionListener listener) {
 		completionListener = listener;
 		if (gtk_media_stream != 0)
 			native_setOnCompletionListener(gtk_media_stream, listener);
@@ -163,18 +196,18 @@ public class MediaPlayer {
 	public void setAudioAttributes(AudioAttributes attributes) {}
 	public void setAudioStreamType(int dummy) {}
 
-	public void start() {
+	public synchronized void start() {
 		long stream = stream();
 		if (stream != 0)
 			native_start(stream, volume);
 	}
 
-	public void stop() {
+	public synchronized void stop() {
 		if (gtk_media_stream != 0)
 			native_stop(gtk_media_stream);
 	}
 
-	public void pause() {
+	public synchronized void pause() {
 		if (gtk_media_stream != 0)
 			native_pause(gtk_media_stream);
 	}
@@ -182,7 +215,7 @@ public class MediaPlayer {
 	/* the file is opened on the first start(), seekTo() or duration query */
 	public void prepare() {}
 
-	public void prepareAsync() {
+	public synchronized void prepareAsync() {
 		stream(); // open the file now, so the duration is known when the app asks
 		new Handler(Looper.getMainLooper()).post(new Runnable() {
 			@Override
@@ -193,7 +226,7 @@ public class MediaPlayer {
 		});
 	}
 
-	public void reset() {
+	public synchronized void reset() {
 		if (gtk_media_stream != 0)
 			native_release(gtk_media_stream);
 		gtk_media_stream = 0;
@@ -204,11 +237,11 @@ public class MediaPlayer {
 		reset();
 	}
 
-	public boolean isPlaying() {
+	public synchronized boolean isPlaying() {
 		return gtk_media_stream != 0 && native_isPlaying(gtk_media_stream);
 	}
 
-	public void seekTo(int msec) {
+	public synchronized void seekTo(int msec) {
 		long stream = stream();
 		if (stream != 0)
 			native_seekTo(stream, msec);
@@ -220,18 +253,18 @@ public class MediaPlayer {
 
 	public void setScreenOnWhilePlaying(boolean screenOn) {}
 
-	public void setVolume(float leftVolume, float rightVolume) {
+	public synchronized void setVolume(float leftVolume, float rightVolume) {
 		volume = Math.max(leftVolume, rightVolume);
 		if (gtk_media_stream != 0)
 			native_setVolume(gtk_media_stream, volume);
 	}
 
-	public int getDuration() {
+	public synchronized int getDuration() {
 		long stream = stream();
 		return stream != 0 ? native_getDuration(stream) : 0;
 	}
 
-	public int getCurrentPosition() {
+	public synchronized int getCurrentPosition() {
 		return gtk_media_stream != 0 ? native_getCurrentPosition(gtk_media_stream) : 0;
 	}
 
