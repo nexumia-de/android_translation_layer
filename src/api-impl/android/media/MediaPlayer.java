@@ -21,7 +21,10 @@ public class MediaPlayer {
 	/* the native player (atl_player, in libtranslation_layer_media, loaded on
 	 * first use); created on the first call that needs it. Clips up to 10 s are
 	 * decoded to memory and mixed like SoundPool's sounds, longer media play
-	 * through a GStreamer pipeline. */
+	 * through a GStreamer pipeline.
+	 * Apps call from several threads (WhatsApp releases its players on worker
+	 * threads): the methods that use the native player are synchronized, so
+	 * none uses a handle that another thread is releasing. */
 	private long gtk_media_stream;
 	private String path;
 
@@ -102,7 +105,7 @@ public class MediaPlayer {
 		setDataSource(file.getPath());
 	}
 
-	public void setDataSource(String path) {
+	public synchronized void setDataSource(String path) {
 		if (gtk_media_stream != 0)
 			native_release(gtk_media_stream);
 		gtk_media_stream = 0;
@@ -140,7 +143,7 @@ public class MediaPlayer {
 		setDataSource(uri.getPath());
 	}
 
-	public void setLooping(boolean looping) {
+	public synchronized void setLooping(boolean looping) {
 		this.looping = looping;
 		if (gtk_media_stream != 0)
 			native_setLooping(gtk_media_stream, looping);
@@ -148,7 +151,7 @@ public class MediaPlayer {
 
 	public boolean isLooping() { return looping; }
 
-	public void setOnCompletionListener(MediaPlayer.OnCompletionListener listener) {
+	public synchronized void setOnCompletionListener(MediaPlayer.OnCompletionListener listener) {
 		completionListener = listener;
 		if (gtk_media_stream != 0)
 			native_setOnCompletionListener(gtk_media_stream, listener);
@@ -163,18 +166,18 @@ public class MediaPlayer {
 	public void setAudioAttributes(AudioAttributes attributes) {}
 	public void setAudioStreamType(int dummy) {}
 
-	public void start() {
+	public synchronized void start() {
 		long stream = stream();
 		if (stream != 0)
 			native_start(stream, volume);
 	}
 
-	public void stop() {
+	public synchronized void stop() {
 		if (gtk_media_stream != 0)
 			native_stop(gtk_media_stream);
 	}
 
-	public void pause() {
+	public synchronized void pause() {
 		if (gtk_media_stream != 0)
 			native_pause(gtk_media_stream);
 	}
@@ -182,7 +185,7 @@ public class MediaPlayer {
 	/* the file is opened on the first start(), seekTo() or duration query */
 	public void prepare() {}
 
-	public void prepareAsync() {
+	public synchronized void prepareAsync() {
 		stream(); // open the file now, so the duration is known when the app asks
 		new Handler(Looper.getMainLooper()).post(new Runnable() {
 			@Override
@@ -193,7 +196,7 @@ public class MediaPlayer {
 		});
 	}
 
-	public void reset() {
+	public synchronized void reset() {
 		if (gtk_media_stream != 0)
 			native_release(gtk_media_stream);
 		gtk_media_stream = 0;
@@ -204,11 +207,11 @@ public class MediaPlayer {
 		reset();
 	}
 
-	public boolean isPlaying() {
+	public synchronized boolean isPlaying() {
 		return gtk_media_stream != 0 && native_isPlaying(gtk_media_stream);
 	}
 
-	public void seekTo(int msec) {
+	public synchronized void seekTo(int msec) {
 		long stream = stream();
 		if (stream != 0)
 			native_seekTo(stream, msec);
@@ -220,18 +223,18 @@ public class MediaPlayer {
 
 	public void setScreenOnWhilePlaying(boolean screenOn) {}
 
-	public void setVolume(float leftVolume, float rightVolume) {
+	public synchronized void setVolume(float leftVolume, float rightVolume) {
 		volume = Math.max(leftVolume, rightVolume);
 		if (gtk_media_stream != 0)
 			native_setVolume(gtk_media_stream, volume);
 	}
 
-	public int getDuration() {
+	public synchronized int getDuration() {
 		long stream = stream();
 		return stream != 0 ? native_getDuration(stream) : 0;
 	}
 
-	public int getCurrentPosition() {
+	public synchronized int getCurrentPosition() {
 		return gtk_media_stream != 0 ? native_getCurrentPosition(gtk_media_stream) : 0;
 	}
 
