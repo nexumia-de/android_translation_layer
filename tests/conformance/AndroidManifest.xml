@@ -11,5 +11,6 @@
 	             android:appComponentFactory="de.nexumia.atl.conformance.TestComponentFactory">
 		<uses-library android:name="android.test.runner"/>
 		<activity android:name="de.nexumia.atl.conformance.DrawActivity"/>
+		<activity android:name="de.nexumia.atl.conformance.FactoryActivity"/>
 	</application>
 </manifest>
