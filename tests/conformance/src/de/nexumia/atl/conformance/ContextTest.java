@@ -5,8 +5,11 @@ import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.Signature;
+import android.content.pm.SigningInfo;
 import android.os.Handler;
 import android.os.HandlerThread;
+import android.os.Process;
 import android.test.AndroidTestCase;
 import android.util.DisplayMetrics;
 import android.util.TypedValue;
@@ -31,6 +34,32 @@ public class ContextTest extends AndroidTestCase {
 			fail("no NameNotFoundException");
 		} catch (PackageManager.NameNotFoundException expected) {
 		}
+	}
+
+	/* What an app store checks of a package before it offers an update (Aurora Store) */
+	public void testPackageKind() throws Exception {
+		assertFalse(Process.isApplicationUid(0));
+		assertFalse(Process.isApplicationUid(Process.SYSTEM_UID));
+		assertFalse(Process.isApplicationUid(-1));
+		assertTrue(Process.isApplicationUid(Process.FIRST_APPLICATION_UID));
+		assertTrue(Process.isApplicationUid(Process.LAST_APPLICATION_UID));
+		assertFalse(Process.isApplicationUid(Process.LAST_APPLICATION_UID + 1));
+		assertTrue(Process.isApplicationUid(1000000 + Process.FIRST_APPLICATION_UID)); // user 10
+		PackageInfo info = getContext().getPackageManager().getPackageInfo(getContext().getPackageName(), 0);
+		assertFalse(info.isApex);
+		assertFalse(info.applicationInfo.isResourceOverlay());
+	}
+
+	public void testSigningInfo() throws Exception {
+		PackageManager pm = getContext().getPackageManager();
+		String name = getContext().getPackageName();
+		SigningInfo signing = pm.getPackageInfo(name, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo;
+		assertFalse(signing.hasMultipleSigners());
+		assertFalse(signing.hasPastSigningCertificates());
+		Signature[] signers = signing.getApkContentsSigners();
+		assertEquals(1, signers.length);
+		assertTrue(Arrays.equals(signers, signing.getSigningCertificateHistory()));
+		assertTrue(Arrays.equals(signers, pm.getPackageInfo(name, PackageManager.GET_SIGNATURES).signatures));
 	}
 
 	/* No android:extractNativeLibs in the manifest: Android extracts and sets the flag (bit 28

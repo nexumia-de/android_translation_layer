@@ -429,6 +429,14 @@ public class Process {
 	}
 
 	/**
+	 * Returns whether the given uid belongs to an app, of any user.
+	 */
+	public static final boolean isApplicationUid(int uid) {
+		int appId = UserHandle.getAppId(uid);
+		return appId >= FIRST_APPLICATION_UID && appId <= LAST_APPLICATION_UID;
+	}
+
+	/**
 	 * Returns whether the current process is in an isolated sandbox.
 	 * @hide
 	 */

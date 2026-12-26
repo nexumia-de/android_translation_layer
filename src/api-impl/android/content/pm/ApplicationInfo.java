@@ -574,6 +574,11 @@ public class ApplicationInfo extends PackageItemInfo {
 		return (flags & FLAG_SUPPORTS_RTL) == FLAG_SUPPORTS_RTL;
 	}
 
+	/** Whether the package is a runtime resource overlay; ATL has none. */
+	public boolean isResourceOverlay() {
+		return false;
+	}
+
 	public static class DisplayNameComparator
 	    implements Comparator<ApplicationInfo> {
 		public DisplayNameComparator(PackageManager pm) {

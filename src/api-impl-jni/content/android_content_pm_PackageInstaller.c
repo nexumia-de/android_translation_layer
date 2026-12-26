@@ -248,12 +248,25 @@ JNIEXPORT void JNICALL Java_android_content_pm_PackageInstaller_nativeRefreshIns
 	while (g_hash_table_iter_next(&table_iter, &key, &value)) {
 		if (g_hash_table_contains(seen, key))
 			continue;
-		char *link = g_strdup_printf("%s/%s.apk", dir, (char *)key);
-		g_unlink(link);
-		g_free(link);
 		close(GPOINTER_TO_INT(value));
 		g_hash_table_iter_remove(&table_iter);
 	}
+	/* their links, also those an earlier run left: their fd number may be another file now */
+	GDir *links = g_dir_open(dir, 0, NULL);
+	const char *name;
+	while (links && (name = g_dir_read_name(links))) {
+		if (!g_str_has_suffix(name, ".apk"))
+			continue;
+		char *linked_package = g_strndup(name, strlen(name) - strlen(".apk"));
+		if (!g_hash_table_contains(seen, linked_package)) {
+			char *link = g_build_filename(dir, name, NULL);
+			g_unlink(link);
+			g_free(link);
+		}
+		g_free(linked_package);
+	}
+	if (links)
+		g_dir_close(links);
 	G_UNLOCK(installed_fds);
 	g_hash_table_unref(seen);
 	g_variant_unref(reply);
