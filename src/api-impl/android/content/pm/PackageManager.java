@@ -156,6 +156,12 @@ public class PackageManager {
 	public static final int GET_SIGNATURES = 0x00000040;
 
 	/**
+	 * {@link PackageInfo} flag: return the signing certificates in
+	 * {@link PackageInfo#signingInfo}.
+	 */
+	public static final int GET_SIGNING_CERTIFICATES = 0x08000000;
+
+	/**
 	 * {@link ResolveInfo} flag: return the IntentFilter that
 	 * was matched for a particular ResolveInfo in
 	 * {@link ResolveInfo#filter}.
@@ -3128,7 +3134,7 @@ public class PackageManager {
 		if (pkg == null) {
 			return null;
 		}
-		if ((flags & GET_SIGNATURES) != 0) {
+		if ((flags & (GET_SIGNATURES | GET_SIGNING_CERTIFICATES)) != 0) {
 			packageParser.collectCertificates(pkg, 0);
 		}
 		PackageUserState state = new PackageUserState();

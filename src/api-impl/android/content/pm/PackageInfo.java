@@ -252,5 +252,8 @@ public class PackageInfo implements Parcelable {
 		return versionCode;
 	}
 
+	/** Whether the package is an APEX module of the system; ATL has none. */
+	public boolean isApex = false;
+
 	public SigningInfo signingInfo = new SigningInfo();
 }

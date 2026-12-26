@@ -464,6 +464,8 @@ public class PackageParser {
 				pi.signatures = new Signature[0];
 			}
 		}
+		if ((flags & PackageManager.GET_SIGNING_CERTIFICATES) != 0)
+			pi.signingInfo = new SigningInfo(p.mSignatures);
 		return pi;
 	}
 

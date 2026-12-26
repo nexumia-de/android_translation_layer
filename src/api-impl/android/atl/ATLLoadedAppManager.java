@@ -3,6 +3,7 @@ package android.atl;
 import android.annotation.Nullable;
 import android.content.pm.PackageInstaller;
 import android.content.pm.PackageParser;
+import android.os.Process;
 import android.util.DisplayMetrics;
 import android.util.Slog;
 import java.io.File;
@@ -73,6 +74,14 @@ public final class ATLLoadedAppManager {
 		return loadApplication(packageName);
 	}
 
+	/* Every installed app has its own uid from the application range on Android, and app stores
+	 * take a package with another uid for a part of the system (Aurora Store). All apps run as the
+	 * user here, so make up one that stays the same for a package; two packages can share one. */
+	private static int uidFor(String packageName) {
+		int range = Process.LAST_APPLICATION_UID - Process.FIRST_APPLICATION_UID + 1;
+		return Process.FIRST_APPLICATION_UID + (packageName.hashCode() & 0x7fffffff) % range;
+	}
+
 	private static PackageParser.Package loadPackage(String packageName) {
 		if (!isPackageVisible(ATLLoadedApp.getPrimaryApplication().pkg.packageName, packageName)) {
 			// No right to view this package.
@@ -89,7 +98,8 @@ public final class ATLLoadedAppManager {
 				return pkg;
 			}
 			File installed_apk_location = new File(ATLPaths.installed_apks_dir, packageName + ".apk");
-			if (!installed_apk_location.isFile()) {
+			/* links left by an earlier run lead to any file this process has open: refresh first */
+			if (!installed_apk_location.isFile() || !PackageInstaller.isRefreshed()) {
 				PackageInstaller.refreshInstalled(false);
 			}
 			if (!installed_apk_location.isFile()) {
@@ -102,6 +112,7 @@ public final class ATLLoadedAppManager {
 			pkg = packageParser.parsePackage(installed_apk_location,
 			                                 installed_apk_location.getPath(), new DisplayMetrics(), 0);
 			if (pkg != null) {
+				pkg.applicationInfo.uid = uidFor(packageName);
 				packageParser.collectCertificates(pkg, 0);
 				if (ATLToggles.gmsStub() && ATLLoadedApp.play_services.contains(packageName)) {
 					ATLSigHelper.addGMSSignatures(pkg);
@@ -138,6 +149,7 @@ public final class ATLLoadedAppManager {
 			String lib_path = installed_lib_location.isDirectory() ? installed_lib_location.getPath() : null;
 			try {
 				app = ATLLoadedApp.loadFromPath(apk_path, lib_path, apk_path);
+				app.pkg.applicationInfo.uid = uidFor(packageName);
 				app.pkg.applicationInfo.nativeLibraryDir = lib_path;
 				app.pkg.applicationInfo.sourceDir = apk_path;
 				Slog.i(TAG, "loadApplication(\"" + packageName + "\")");

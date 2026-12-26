@@ -131,6 +131,13 @@ public class PackageInstaller {
 		return nativeGetInstallerThroughService(packageName);
 	}
 
+	/* whether installed_apks_dir was filled by this process (always outside a Flatpak) */
+	public static boolean isRefreshed() {
+		synchronized (PackageInstaller.class) {
+			return !ATLPaths.in_flatpak || lastRefresh != 0;
+		}
+	}
+
 	public static void refreshInstalled(boolean force) {
 		if (!ATLPaths.in_flatpak)
 			return;
