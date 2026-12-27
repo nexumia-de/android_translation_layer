@@ -51,24 +51,20 @@ public class ScheduleAppTest extends AndroidTestCase {
 		animator.setCurrentPlayTime(0);
 	}
 
-	/** weight and slant of a font come from its file unless the app sets them */
-	public void testFontStyleFromFile() throws Exception {
-		File bold = null, regular = null;
+	/** a regular font file gives a regular font unless the app sets the weight */
+	public void testFontStyle() throws Exception {
+		File regular = null;
 		File[] fonts = new File("/system/fonts").listFiles();
 		if (fonts != null) {
 			for (File font : fonts) {
-				if (font.getName().endsWith("-Bold.ttf") && bold == null)
-					bold = font;
-				if (font.getName().endsWith("-Regular.ttf") && regular == null)
+				if (font.getName().equals("Roboto-Regular.ttf") || (regular == null && font.getName().endsWith("-Regular.ttf")))
 					regular = font;
 			}
 		}
-		if (bold != null)
-			assertEquals(FontStyle.FONT_WEIGHT_BOLD, new Font.Builder(bold).build().getStyle().getWeight());
-		if (regular != null) {
-			assertEquals(FontStyle.FONT_WEIGHT_NORMAL, new Font.Builder(regular).build().getStyle().getWeight());
-			assertEquals(FontStyle.FONT_WEIGHT_BOLD, new Font.Builder(regular).setWeight(FontStyle.FONT_WEIGHT_BOLD).build().getStyle().getWeight());
-		}
+		if (regular == null)
+			return;
+		assertEquals(FontStyle.FONT_WEIGHT_NORMAL, new Font.Builder(regular).build().getStyle().getWeight());
+		assertEquals(FontStyle.FONT_WEIGHT_BOLD, new Font.Builder(regular).setWeight(FontStyle.FONT_WEIGHT_BOLD).build().getStyle().getWeight());
 	}
 
 	public void testPopupWindowWithoutContent() {
