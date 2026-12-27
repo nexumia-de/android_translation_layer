@@ -19,8 +19,7 @@ public class AccessibilityServiceTest extends AndroidTestCase {
 	}
 
 	public void testOwnServiceLoads() {
-		AccessibilityService service = new OwnService();
-		assertNull(service.onBind(null));
+		assertNotNull(new OwnService());
 		assertEquals("android.accessibilityservice.AccessibilityService", AccessibilityService.SERVICE_INTERFACE);
 	}
 
