@@ -1,6 +1,7 @@
 package android.widget;
 
 import android.R;
+import android.atl.annotation.Export;
 import android.content.Context;
 import android.content.res.TypedArray;
 import android.database.DataSetObserver;
@@ -44,6 +45,31 @@ public class Spinner extends AbsSpinner {
 		return native_gtkEventPropagation();
 	}
 
+	private native void native_setSelected(long widget, int position);
+
+	/* The GtkDropDown shows the selection, AdapterView's fields hold it for the app.
+	 * Android tells the listener after its next layout pass: here on the next loop
+	 * iteration, so a listener set right after the adapter gets the first selection too. */
+	private boolean updatingGtk;
+	private final Runnable selectionCheck = new Runnable() {
+		@Override
+		public void run() {
+			checkSelectionChanged();
+		}
+	};
+
+	private void postSelectionCheck() {
+		removeCallbacks(selectionCheck);
+		post(selectionCheck);
+	}
+
+	private void updateGtk(SpinnerAdapter adapter) {
+		updatingGtk = true;
+		native_setAdapter(widget, adapter);
+		native_setSelected(widget, getSelectedItemPosition());
+		updatingGtk = false;
+	}
+
 	public void setAdapter(SpinnerAdapter adapter) {
 		if (observer == null)
 			observer = new Observer();
@@ -53,7 +79,8 @@ public class Spinner extends AbsSpinner {
 		super.setAdapter(adapter);
 		if (adapter != null)
 			adapter.registerDataSetObserver(observer);
-		native_setAdapter(this.widget, adapter);
+		updateGtk(adapter);
+		postSelectionCheck();
 	}
 
 	public SpinnerAdapter getAdapter() {
@@ -61,17 +88,50 @@ public class Spinner extends AbsSpinner {
 	}
 
 	@Override
-	public native void setOnItemSelectedListener(AdapterView.OnItemSelectedListener listener);
+	public void setSelection(int position) {
+		if (position < 0 || position >= getCount())
+			return;
+		setSelectedPositionInt(position);
+		setNextSelectedPositionInt(position);
+		updatingGtk = true;
+		native_setSelected(widget, position);
+		updatingGtk = false;
+		postSelectionCheck();
+	}
+
+	@Override
+	public void setSelection(int position, boolean animate) {
+		setSelection(position);
+	}
+
+	/* the user chose an item in the popup */
+	@Export
+	final void onGtkSelected(int position) {
+		if (updatingGtk || position == getSelectedItemPosition())
+			return;
+		setSelectedPositionInt(position);
+		setNextSelectedPositionInt(position);
+		removeCallbacks(selectionCheck);
+		checkSelectionChanged();
+	}
 
 	private class Observer extends DataSetObserver {
 
 		@Override
 		public void onChanged() {
-			Spinner.this.native_setAdapter(widget, getAdapter());
+			int count = getAdapter().getCount();
+			int position = getSelectedItemPosition();
+			if (position >= count || (position < 0 && count > 0)) {
+				position = count > 0 ? Math.min(Math.max(position, 0), count - 1) : INVALID_POSITION;
+				setSelectedPositionInt(position);
+				setNextSelectedPositionInt(position);
+			}
+			updateGtk(getAdapter());
+			postSelectionCheck();
 		}
 		@Override
 		public void onInvalidated() {
-			Spinner.this.native_setAdapter(widget, getAdapter());
+			onChanged();
 		}
 	}
 
