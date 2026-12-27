@@ -74,10 +74,10 @@ JNIEXPORT void JNICALL Java_android_widget_PopupWindow_native_1dismiss
 /*
  * Class:     android_widget_PopupWindow
  * Method:    native_update
- * Signature: (JJIIII)V
+ * Signature: (JJIIIII)V
  */
 JNIEXPORT void JNICALL Java_android_widget_PopupWindow_native_1update
-  (JNIEnv *, jobject, jlong, jlong, jint, jint, jint, jint);
+  (JNIEnv *, jobject, jlong, jlong, jint, jint, jint, jint, jint);
 
 /*
  * Class:     android_widget_PopupWindow
