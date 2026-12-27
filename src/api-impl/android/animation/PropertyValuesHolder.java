@@ -264,6 +264,12 @@ public class PropertyValuesHolder {
 			}
 			return;
 		}
+		/* an animator without a property name (e.g. one that only has propertyXName/propertyYName
+		 * and a path in XML) has nothing to set */
+		if (property_name == null || property_name.isEmpty()) {
+			setter = null;
+			return;
+		}
 		try {
 			Class<?> clazz;
 			if (values_keyframe != null) {

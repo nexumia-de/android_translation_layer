@@ -45,6 +45,13 @@ JNIEXPORT void JNICALL Java_android_view_ViewGroup_native_1addView(JNIEnv *env, 
 
 	GtkWidget *child_wrapper = gtk_widget_get_parent(GTK_WIDGET(_PTR(child)));
 	gtk_widget_insert_before(child_wrapper, parent, iter);
+	/* GTK propagates the insensitive state of a parent when a widget is added, but never takes it
+	 * back: a view that was removed from a hidden (insensitive) parent stayed insensitive in a
+	 * sensitive one, and so did a popup anchored at it (dimmed, no input) */
+	if (gtk_widget_get_sensitive(child_wrapper) && !gtk_widget_is_sensitive(child_wrapper) && gtk_widget_is_sensitive(parent)) {
+		gtk_widget_set_sensitive(child_wrapper, FALSE);
+		gtk_widget_set_sensitive(child_wrapper, TRUE);
+	}
 	if (WRAPPER_IS_WIDGET(child_wrapper))
 		wrapper_widget_update_overflow(WRAPPER_WIDGET(child_wrapper));
 }

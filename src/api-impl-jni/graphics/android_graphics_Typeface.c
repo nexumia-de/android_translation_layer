@@ -37,7 +37,14 @@ JNIEXPORT jstring JNICALL Java_android_graphics_Typeface_nativeAddFontFile(JNIEn
 	FcChar8 *family = NULL;
 	if (pattern && FcPatternGetString(pattern, FC_FAMILY, 0, &family) == FcResultMatch &&
 	    add_font_file(path)) {
-		family_jstr = (*env)->NewStringUTF(env, (const char *)family);
+		/* the file's own weight and slant, as the first character: Typeface's style bits */
+		int weight = FC_WEIGHT_REGULAR;
+		int slant = FC_SLANT_ROMAN;
+		FcPatternGetInteger(pattern, FC_WEIGHT, 0, &weight);
+		FcPatternGetInteger(pattern, FC_SLANT, 0, &slant);
+		char *styled = g_strdup_printf("%d%s", (weight >= FC_WEIGHT_DEMIBOLD ? 1 : 0) | (slant != FC_SLANT_ROMAN ? 2 : 0), (const char *)family);
+		family_jstr = (*env)->NewStringUTF(env, styled);
+		g_free(styled);
 		atl_pango_fonts_changed(); // the font maps of the other threads
 		if (on_main_thread)
 			font_map_config_changed(NULL);

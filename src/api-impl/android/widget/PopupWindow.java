@@ -15,6 +15,10 @@ public class PopupWindow {
 
 	public PopupWindow(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) {
 		popover = native_constructor();
+		/* as AOSP: androidx leaves android:overlapAnchor to the platform from API 23 */
+		android.content.res.TypedArray a = context.obtainStyledAttributes(attrs, com.android.internal.R.styleable.PopupWindow, defStyleAttr, defStyleRes);
+		overlapAnchor = a.getBoolean(com.android.internal.R.styleable.PopupWindow_overlapAnchor, false);
+		a.recycle();
 	}
 
 	public PopupWindow(Context context) {
@@ -93,9 +97,26 @@ public class PopupWindow {
 		native_setContentView(popover, view == null ? 0 : view.widget);
 	}
 
-	public int getMaxAvailableHeight(View anchor, int yOffset) { return 500; }
+	public int getMaxAvailableHeight(View anchor, int yOffset) {
+		return getMaxAvailableHeight(anchor, yOffset, false);
+	}
 
-	public int getMaxAvailableHeight(View anchor, int yOffset, boolean ignoreKeyboard) { return 500; }
+	/* as AOSP: the larger of the space below and above the anchor, without the background's padding */
+	public int getMaxAvailableHeight(View anchor, int yOffset, boolean ignoreKeyboard) {
+		Rect displayFrame = new Rect();
+		anchor.getWindowVisibleDisplayFrame(displayFrame);
+		int[] anchorPos = new int[2];
+		anchor.getLocationOnScreen(anchorPos);
+		int distanceToBottom = displayFrame.bottom - (anchorPos[1] + anchor.getHeight()) - yOffset;
+		int distanceToTop = anchorPos[1] - displayFrame.top + yOffset;
+		int height = Math.max(distanceToBottom, distanceToTop);
+		if (background != null) {
+			Rect padding = new Rect();
+			background.getPadding(padding);
+			height -= padding.top + padding.bottom;
+		}
+		return height;
+	}
 
 	public void setOutsideTouchable(boolean touchable) {
 		native_setOutsideTouchable(popover, touchable);
@@ -103,8 +124,17 @@ public class PopupWindow {
 
 	public void setTouchInterceptor(View.OnTouchListener listener) {}
 
+	private boolean overlapAnchor;
+	private int gravity = Gravity.NO_GRAVITY;
+
+	/* setOverlapAnchor: the popup starts at the anchor's top instead of below it */
+	private int anchoredY(View anchor, int yoff) {
+		return overlapAnchor ? yoff - anchor.getHeight() : yoff;
+	}
+
 	public void showAsDropDown(View anchor, int xoff, int yoff, int gravity) {
-		native_showAsDropDown(popover, anchor.widget, xoff, yoff, gravity);
+		this.gravity = gravity;
+		native_showAsDropDown(popover, anchor.widget, xoff, anchoredY(anchor, yoff), gravity);
 	}
 
 	public View getContentView() {
@@ -120,7 +150,8 @@ public class PopupWindow {
 			Log.e("PopupWindow", "anchor is not attached to window");
 			return;
 		}
-		native_showAsDropDown(popover, anchor.widget, xoff, yoff, Gravity.NO_GRAVITY);
+		gravity = Gravity.NO_GRAVITY;
+		native_showAsDropDown(popover, anchor.widget, xoff, anchoredY(anchor, yoff), Gravity.NO_GRAVITY);
 	}
 
 	public void showAsDropDown(View anchor) {
@@ -128,7 +159,7 @@ public class PopupWindow {
 	}
 
 	public void showAtLocation(View parent, int gravity, int x, int y) {
-		native_showAsDropDown(popover, parent.widget, x, y, gravity);
+		native_showAsDropDown(popover, parent.widget, x, y, -1);
 	}
 
 	public void dismiss() {
@@ -145,7 +176,7 @@ public class PopupWindow {
 	public void setElevation(float elevation) {}
 
 	public void update(View anchor, int xoff, int yoff, int width, int height) {
-		native_update(popover, anchor.widget, xoff, yoff, width, height);
+		native_update(popover, anchor.widget, xoff, anchoredY(anchor, yoff), width, height, gravity);
 	}
 
 	public void setWindowLayoutType(int type) {}
@@ -188,6 +219,11 @@ public class PopupWindow {
 	}
 
 	public void setOverlapAnchor(boolean overlap) {
+		overlapAnchor = overlap;
+	}
+
+	public boolean getOverlapAnchor() {
+		return overlapAnchor;
 	}
 
 	public void setSoftInputMode(int mode) {}
@@ -219,7 +255,7 @@ public class PopupWindow {
 	protected native void native_setTouchModal(long widget, boolean touchable);
 	protected native void native_setOutsideTouchable(long widget, boolean touchable);
 	protected native void native_dismiss(long widget);
-	protected native void native_update(long widget, long anchor, int xoff, int yoff, int width, int height);
+	protected native void native_update(long widget, long anchor, int xoff, int yoff, int width, int height, int gravity);
 	public native void native_setWidth(long widget, int width);
 	public native void native_setHeight(long widget, int height);
 	public native int native_getWidth(long widget);
