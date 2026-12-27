@@ -182,6 +182,8 @@ subdir('tests/conformance')
 
 # android.atl.AppDefaults on a plain JVM, and res/app-defaults.txt itself
 test('app-defaults', find_program('tests/app-defaults/run.sh'), args: [meson.current_build_dir() / 'app-defaults-test'], suite: 'tools')
+# android.nfc.Type2Tag (NDEF from a Type 2 tag) on a plain JVM
+test('nfc-type2', find_program('tests/nfc-type2/run.sh'), args: [meson.current_build_dir() / 'nfc-type2-test'], suite: 'tools')
 
 # the app's locales from the host's locale variables (src/main-executable/host_locale.c)
 test('host-locale', executable('host-locale-test', ['tests/host-locale/test.c', 'src/main-executable/host_locale.c'],
