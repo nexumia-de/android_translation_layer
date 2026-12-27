@@ -2,6 +2,7 @@
 # Android and must pass in ATL (docs/conformance-tests.md). Built without the
 # Android SDK; the same APK installs on a phone.
 conformance_srcs = files(
+	'src/de/nexumia/atl/conformance/AccessibilityServiceTest.java',
 	'src/de/nexumia/atl/conformance/AnimatorSetTest.java',
 	'src/de/nexumia/atl/conformance/AppUpdateTest.java',
 	'src/de/nexumia/atl/conformance/AutofillTest.java',
