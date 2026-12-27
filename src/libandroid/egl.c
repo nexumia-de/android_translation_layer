@@ -99,10 +99,18 @@ EGLBoolean bionic_eglPresentationTimeANDROID(EGLDisplay dpy, EGLSurface surface,
 	return EGL_TRUE;
 }
 
+void bionic_glBindFramebuffer(GLenum target, GLuint framebuffer);
+
 void (*bionic_eglGetProcAddress(char const *procname))(void)
 {
 	if (__unlikely__(!strcmp(procname, "eglPresentationTimeANDROID")))
 		return (void (*)(void))bionic_eglPresentationTimeANDROID;
+
+	/* An app that takes its GL functions from here (Flutter's Impeller) must get the one that
+	 * knows the window surface's framebuffer: there is no default framebuffer on the offscreen
+	 * path, so every frame ended in GL_INVALID_FRAMEBUFFER_OPERATION and the view stayed black. */
+	if (__unlikely__(!strcmp(procname, "glBindFramebuffer")))
+		return (void (*)(void))bionic_glBindFramebuffer;
 
 	return eglGetProcAddress(procname);
 }
