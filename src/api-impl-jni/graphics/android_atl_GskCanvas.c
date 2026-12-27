@@ -94,6 +94,18 @@ static void append_path_uncached(GtkSnapshot *snapshot, GskPath *path, GskStroke
 		return;
 	graphene_rect_inset(&bounds, -1, -1);
 	cairo_t *cr = gtk_snapshot_append_cairo(snapshot, &bounds);
+	/* GTK (4.24) scales the context and then translates it by an offset that is already scaled,
+	 * so under a scaled and translated canvas the drawing missed the node: a vector icon with a
+	 * viewport of 960 and a group translation, drawn 13dp small, was not there at all. The node
+	 * itself is where it belongs, and its extents give the translation. */
+	cairo_matrix_t matrix;
+	cairo_rectangle_t extents;
+	cairo_get_matrix(cr, &matrix);
+	if (matrix.xy == 0 && matrix.yx == 0 && cairo_recording_surface_get_extents(cairo_get_target(cr), &extents)) {
+		matrix.x0 = extents.x - (matrix.xx > 0 ? bounds.origin.x : bounds.origin.x + bounds.size.width) * matrix.xx;
+		matrix.y0 = extents.y - (matrix.yy > 0 ? bounds.origin.y : bounds.origin.y + bounds.size.height) * matrix.yy;
+		cairo_set_matrix(cr, &matrix);
+	}
 	gdk_cairo_set_source_rgba(cr, color);
 	gsk_path_to_cairo(path, cr);
 	if (stroke) {
