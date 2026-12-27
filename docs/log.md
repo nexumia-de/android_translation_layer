@@ -3,6 +3,7 @@
 ## 2026-12-27 (c3nav)
 * **c3nav 4.7.0 (`de.c3nav.droid`) showed an empty window** (owner). Four things in `MainActivity.onCreate`, found in a hidden cage with empty data: (1) its layout has a `VideoView` (intro video), which did not exist: added as a stub that plays nothing and fails on `start()` the way an undecodable file does (error listener, then completion listener), so the app goes on; `MediaPlayer.OnErrorListener` had no `onError`. (2) AltBeacon checks its service with `queryIntentServices(new Intent(context, BeaconService.class))`: a service without an intent filter was never found, even by component (`ServiceNotDeclaredException`). (3) `getIntent().getAction()` was null at a start from the launcher; it is now `ACTION_MAIN` with `CATEGORY_LAUNCHER` as a launcher sends it. (4) `ShortcutInfo.getId()`: `ShortcutInfo` now keeps what its builder was given, `ShortcutManager` got the rest of its methods (no shortcuts are published).
 * Checked: map, drawer, level switch, location card, search. Not tried: login, routing, positioning (Wi-Fi/Bluetooth scans; location permission is denied in the test), the links that leave the app. Back with the drawer open ends the app instead of closing the drawer (not checked against Android).
+* With the location permission granted (the installed Flatpak), `onResume` threw `NoSuchMethodError WifiManager.startScan`: added with `getScanResults` and `ScanResult` as stubs (no scan, no results), so the app finds no position from Wi-Fi.
 * Tests: `ScheduleAppTest.testShortcutInfo`.
 
 ## 2026-12-27 (40C3 Schedule)
