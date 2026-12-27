@@ -1068,6 +1068,7 @@ srcs = [
 	'android/widget/Toast.java',
 	'android/widget/ToggleButton.java',
 	'android/widget/Toolbar.java',
+	'android/widget/VideoView.java',
 	'android/widget/ViewAnimator.java',
 	'android/widget/ViewFlipper.java',
 	'android/widget/ViewSwitcher.java',

@@ -2640,13 +2640,21 @@ public class PackageManager {
 		if (pkg == null) {
 			pkg = ATLLoadedApp.getPrimaryApplication().pkg;
 		}
+		/* an explicit intent names its service, which needs no intent filter for that (a library
+		 * that checks that its service is declared: new Intent(context, TheService.class));
+		 * otherwise a service is listed once if one of its filters has the action */
 		for (Service s : pkg.services) {
-			for (ServiceIntentInfo intentinfo : s.intents) {
-				if (s.getComponentName().equals(intent.getComponent()) || intentinfo.matchAction(intent.getAction())) {
-					ResolveInfo ri = new ResolveInfo();
-					ri.serviceInfo = s.info;
-					list.add(ri);
-				}
+			boolean matches = false;
+			if (intent.getComponent() != null) {
+				matches = s.getComponentName().equals(intent.getComponent());
+			} else {
+				for (ServiceIntentInfo intentinfo : s.intents)
+					matches |= intentinfo.matchAction(intent.getAction());
+			}
+			if (matches) {
+				ResolveInfo ri = new ResolveInfo();
+				ri.serviceInfo = s.info;
+				list.add(ri);
 			}
 		}
 		return list;

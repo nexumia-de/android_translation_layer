@@ -88,6 +88,7 @@ public class Activity extends ContextThemeWrapper implements Window.Callback, Ke
 	private static Activity createMainActivity(String className, long native_window, String uriString) throws ReflectiveOperationException {
 		Uri uri = uriString != null ? Uri.parse(uriString) : null;
 		int launchMode = ActivityInfo.LAUNCH_MULTIPLE;
+		boolean fromLauncher = className == null && uri == null;
 		if (className == null) {
 			// the launcher activity, or for a URI the activity whose filter matches it best (scheme, host, path)
 			int bestMatch = 0;
@@ -122,6 +123,9 @@ public class Activity extends ContextThemeWrapper implements Window.Callback, Ke
 			System.exit(1);
 		}
 		Intent intent = uri != null ? new Intent("android.intent.action.VIEW", uri) : new Intent();
+		/* what a launcher sends; apps compare getIntent().getAction() without a null check */
+		if (fromLauncher)
+			intent.setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
 		if (uri != null && launchMode != ActivityInfo.LAUNCH_MULTIPLE) {
 			// like Android, a singleTop/singleTask activity that is already open gets the URI in onNewIntent
 			// (a login page waiting for the browser's redirect); the caller then starts nothing

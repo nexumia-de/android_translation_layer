@@ -75,4 +75,18 @@ public class ScheduleAppTest extends AndroidTestCase {
 		popup.setContentView(null);
 		assertNull(popup.getContentView());
 	}
+
+	/** a shortcut keeps what its builder was given */
+	public void testShortcutInfo() {
+		android.content.Intent intent = new android.content.Intent("android.intent.action.VIEW");
+		android.content.pm.ShortcutInfo info = new android.content.pm.ShortcutInfo.Builder(getContext(), "an-id")
+			.setShortLabel("short").setLongLabel("long").setIntent(intent).setRank(2).build();
+		assertEquals("an-id", info.getId());
+		assertEquals(getContext().getPackageName(), info.getPackage());
+		assertEquals("short", info.getShortLabel().toString());
+		assertEquals("long", info.getLongLabel().toString());
+		assertEquals("android.intent.action.VIEW", info.getIntent().getAction());
+		assertEquals(2, info.getRank());
+		assertTrue(info.isEnabled());
+	}
 }
