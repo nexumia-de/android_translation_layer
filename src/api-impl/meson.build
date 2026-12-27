@@ -1,6 +1,8 @@
 srcs = [
 	'android/Manifest.java',
 	'android/R.java',
+	'android/accessibilityservice/AccessibilityService.java',
+	'android/accessibilityservice/AccessibilityServiceInfo.java',
 	'android/accounts/AbstractAccountAuthenticator.java',
 	'android/accounts/Account.java',
 	'android/accounts/AccountManager.java',
