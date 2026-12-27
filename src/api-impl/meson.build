@@ -524,6 +524,7 @@ srcs = [
 	'android/net/http/X509TrustManagerExtensions.java',
 	'android/net/nsd/NsdManager.java',
 	'android/net/ssl/SSLSockets.java',
+	'android/net/wifi/ScanResult.java',
 	'android/net/wifi/WifiInfo.java',
 	'android/net/wifi/WifiManager.java',
 	'android/net/wifi/p2p/WifiP2pManager.java',
