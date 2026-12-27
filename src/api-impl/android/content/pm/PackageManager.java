@@ -3393,6 +3393,13 @@ public class PackageManager {
 	}
 
 	public String getInstallerPackageName(String packageName) {
+		/* owner-configurable, off by default (docs/environment-disguise.md): the install source the
+		 * app is told for its own package, e.g. the store an APK came from when another client
+		 * downloaded it there */
+		String configured = System.getenv("ATL_INSTALLER_PACKAGE");
+		if (configured != null && !configured.isEmpty() && packageName != null
+		    && packageName.equals(ATLLoadedApp.getPrimaryApplication().pkg.packageName))
+			return configured;
 		// in its own Flatpak the installer service knows the app store that installed the package
 		if (ATLPaths.in_flatpak)
 			return PackageInstaller.getInstallerOf(packageName);

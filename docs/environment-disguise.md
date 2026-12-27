@@ -23,12 +23,15 @@ set per app**; with them unset the engine behaves exactly as before. Policy:
 | `ATL_FAKE_MAPS=<file>` | Serve `<file>` in place of this process's `/proc/self/maps` (covers `open` and `fopen`, and `/proc/<pid>/maps` for self). |
 | `ATL_FAKE_SYSROOT=<dir>` | Serve an Android-like `/system` and `/apex` tree from `<dir>`: any `/system/*` or `/apex/*` path the app opens is redirected to `<dir>/<path>` when that file exists, so a RASP that re-opens the modules it listed in the fake maps can read them. Redirect only; `<dir>/<path>` may be a symlink to the real mapped object. |
 | `ATL_DECOY_LIB=<path>[@<hexbase>]` | mmap a real Android library (e.g. a device `libc.so`) as an inert read+exec **decoy** at `<hexbase>` (default `0x5b0000000`), never relocated/initialised and not the libc the app uses. For a RASP that resolves a libc symbol from the on-disk libc and *calls* `<libc_base_from_maps> + <offset>` directly (bypassing its own PLT), name this base for `libc.so` in `ATL_FAKE_MAPS` so the computed call lands in genuine code. Pre-relocate the file for the base if its internal calls must work (see below). |
+| `ATL_INSTALLER_PACKAGE=<package>` | `PackageManager.getInstallerPackageName` and `getInstallSourceInfo` name `<package>` as the installer of the app's own package (unset: `null`, an app installed from a file). For an app whose licence library ends it when it was not installed by the store it came from, e.g. `com.android.vending` for an APK that another client downloaded from Google Play. Other packages are not affected. |
 
 Set them per app through the Flatpak run, e.g.
 
 ```
 flatpak run --env=ATL_TRACE_OPEN=1 --env=ATL_FAKE_MAPS=$HOME/fake-maps.txt <app-id>
 ```
+
+or for every start, `flatpak override --user --env=ATL_INSTALLER_PACKAGE=com.android.vending <app-id>`.
 
 `ATL_TRACE_OPEN` / `ATL_FAKE_MAPS` are implemented in `bionic_translation`
 (`libc/libc-open-overrides.c`, `bionic_open`/`bionic_fopen`), next to the
