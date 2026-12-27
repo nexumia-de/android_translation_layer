@@ -38,4 +38,9 @@ public class AccessibilityServiceTest extends AndroidTestCase {
 		for (AccessibilityServiceInfo info : enabled)
 			assertNotNull(info.getResolveInfo());
 	}
+
+	public void testComponentNameCreateRelative() {
+		assertEquals("a.b/a.b.C", android.content.ComponentName.createRelative("a.b", ".C").flattenToString());
+		assertEquals("a.b/x.y.C", android.content.ComponentName.createRelative("a.b", "x.y.C").flattenToString());
+	}
 }
