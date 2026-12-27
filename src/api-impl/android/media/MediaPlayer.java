@@ -31,11 +31,14 @@ public class MediaPlayer {
 	private long gtk_media_stream;
 	private String path;
 
+	public static final int MEDIA_ERROR_UNKNOWN = 1;
+
 	public interface OnCompletionListener {
 		@Export
 		void onCompletion(MediaPlayer media_player);
 	}
 	public interface OnErrorListener {
+		boolean onError(MediaPlayer mp, int what, int extra);
 	}
 	public interface OnPreparedListener {
 		void onPrepared(MediaPlayer mp);
