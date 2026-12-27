@@ -1,5 +1,9 @@
 # Directory Update Log
 
+## 2026-12-27 (Vulkan without a surface)
+* **Creature Journal still ended at start as an installed Flatpak** (SIGSEGV on Flutter's raster thread, "Could not create KHR Android Surface"). The meta-data of the entry "Flutter with Impeller" below did nothing: Flutter honours `io.flutter.embedding.android.ImpellerBackend` only in debug and profile builds. The host build had used OpenGL ES for another reason (Impeller found no usable Vulkan there), which hid it; the installed app was not tried before that change was merged. The quirk in `PackageParser` is removed.
+* What happens: Impeller picks Vulkan when the instance has `VK_KHR_surface` and any window system's surface extension, then needs `vkCreateAndroidSurfaceKHR`, which cannot work without `ATL_DIRECT_EGL` on Wayland. `vkEnumerateInstanceExtensionProperties` (also through `vkGetInstanceProcAddr`) now leaves out the surface extensions in that case, so a renderer sees up front that it cannot present with Vulkan; Impeller then takes OpenGL ES by itself. Vulkan without a surface is not affected.
+
 ## 2026-12-27 (NFC: Type 2 tags, NDEF)
 * **Creature Journal's "Scan" said NFC is unsupported, and would not have read a card anyway**: its cards are NFC Forum Type 2 tags (NTAG). It reads the NDEF message Android caches at discovery and sends one raw frame (`39 02`, READ_CNT) through `NfcA.transceive`. ATL's NFC only knew ISO-DEP cards. New: storage cards from PC/SC as Type 2 tags (`NfcA`, `MifareUltralight`, `Ndef`), raw frames through the reader's transparent exchange, the NDEF message read at discovery (`Type2Tag`), `NdefMessage`/`NdefRecord` as in AOSP, a presence check, and the other technology classes (`NfcF`, `NfcV`, `NfcBarcode`, `MifareClassic`, `NdefFormatable`) whose `get()` returns `null`. Read only. Details: [NFC](nfc.md).
 * `Intent.normalizeMimeType` returned its argument; now as in AOSP (found by the new test).
