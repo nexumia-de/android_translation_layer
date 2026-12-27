@@ -2245,6 +2245,16 @@ public class PackageParser {
 			}
 		}
 
+		/* QUIRK: Flutter's Impeller renderer picks Vulkan when the device has it, and dies when
+		 * vkCreateAndroidSurfaceKHR then fails ("Could not create KHR Android Surface", SIGSEGV on
+		 * the raster thread; seen with Flutter apps of December 2026). A SurfaceView has no
+		 * wl_surface of its own unless ATL_DIRECT_EGL is set, so there is no Vulkan surface to
+		 * give. The app is told what a manifest could say itself: use OpenGL ES. A manifest that
+		 * names a backend keeps it. */
+		if (System.getenv("ATL_DIRECT_EGL") == null && owner.mAppMetaData != null
+		    && owner.mAppMetaData.containsKey("flutterEmbedding")
+		    && !owner.mAppMetaData.containsKey("io.flutter.embedding.android.ImpellerBackend"))
+			owner.mAppMetaData.putString("io.flutter.embedding.android.ImpellerBackend", "opengles");
 		return true;
 	}
 
