@@ -2071,7 +2071,11 @@ static void open(GtkApplication *app, GFile **files, gint nfiles, const gchar *h
 	// libraries by libname from app_data_dir/lib
 	char *ld_path = getenv("BIONIC_LD_LIBRARY_PATH");
 	ld_path = (ld_path ? ld_path : "");
-	ld_path = g_strdup_printf("%s:%s**:%s", app_lib_dir, app_data_dir, ld_path);
+	// The cache directory (Context.getCacheDir) is outside of app_data_dir; libraries extracted there are loaded by absolute path as well
+	// (microG's maps backend extracts libmapbox-gl.so to <cache dir>/.gmscore).
+	char *app_cache_dirs = g_build_filename(g_get_user_cache_dir(), "android_translation_layer", NULL);
+	ld_path = g_strdup_printf("%s:%s**:%s/**:%s", app_lib_dir, app_data_dir, app_cache_dirs, ld_path);
+	g_free(app_cache_dirs);
 	// calling directly into the shim bionic linker to whitelist the app's lib dir as containing bionic-linked libraries
 	dl_parse_library_path(ld_path, ":");
 	g_free(ld_path);
