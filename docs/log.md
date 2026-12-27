@@ -1,5 +1,9 @@
 # Directory Update Log
 
+## 2026-12-28 (Spinner popup at density 3)
+* **The day dropdown of 40C3 Schedule did not open on the phone** (output scale 3), while it did in the test at scale 2. GtkDropDown asks for a popup as wide as itself, but its own width is in app pixels (it is inside the window's scaled box) and the popup's is in GTK's: at scale 3 the popup was asked to be wider than the screen, and the compositor did not show it. The request is now divided by the density scale.
+* Lesson: try popups at the phone's mode (1116x2484, scale 3), not only at the test default.
+
 ## 2026-12-27 (Vulkan without a surface)
 * **Creature Journal still ended at start as an installed Flatpak** (SIGSEGV on Flutter's raster thread, "Could not create KHR Android Surface"). The meta-data of the entry "Flutter with Impeller" below did nothing: Flutter honours `io.flutter.embedding.android.ImpellerBackend` only in debug and profile builds. The host build had used OpenGL ES for another reason (Impeller found no usable Vulkan there), which hid it; the installed app was not tried before that change was merged. The quirk in `PackageParser` is removed.
 * What happens: Impeller picks Vulkan when the instance has `VK_KHR_surface` and any window system's surface extension, then needs `vkCreateAndroidSurfaceKHR`, which cannot work without `ATL_DIRECT_EGL` on Wayland. `vkEnumerateInstanceExtensionProperties` (also through `vkGetInstanceProcAddr`) now leaves out the surface extensions in that case, so a renderer sees up front that it cannot present with Vulkan; Impeller then takes OpenGL ES by itself. Vulkan without a surface is not affected.

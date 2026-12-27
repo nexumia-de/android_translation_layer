@@ -1,4 +1,5 @@
 #include <gtk/gtk.h>
+#include <math.h>
 
 #include "../defines.h"
 #include "../util.h"
@@ -102,6 +103,17 @@ static void on_selected_changed(GtkDropDown *dropdown, GParamSpec *pspec, Wrappe
 		atl_callback_exception(env);
 }
 
+/* GtkDropDown asks for a popup as wide as itself, but its own width is in app pixels (it is in the
+ * window's scaled box) and the popup's is in GTK's: at density 3 the popup was wider than the
+ * screen, and the compositor did not show it */
+static void on_popup_width_request(GtkWidget *popup, GParamSpec *pspec, GtkWidget *dropdown)
+{
+	int width, wanted = ceil(gtk_widget_get_width(dropdown) / atl_display_scale());
+	gtk_widget_get_size_request(popup, &width, NULL);
+	if (width > wanted)
+		gtk_widget_set_size_request(popup, wanted, -1);
+}
+
 JNIEXPORT jlong JNICALL Java_android_widget_Spinner_native_1constructor(JNIEnv *env, jobject this, jobject context, jobject attrs)
 {
 	WrapperWidget *wrapper = g_object_ref(WRAPPER_WIDGET(wrapper_widget_new()));
@@ -114,6 +126,10 @@ JNIEXPORT jlong JNICALL Java_android_widget_Spinner_native_1constructor(JNIEnv *
 	GtkWidget *dropdown = gtk_drop_down_new(G_LIST_MODEL(model), NULL);
 	gtk_drop_down_set_factory(GTK_DROP_DOWN(dropdown), factory);
 	gtk_drop_down_set_list_factory(GTK_DROP_DOWN(dropdown), list_factory);
+	for (GtkWidget *child = gtk_widget_get_first_child(dropdown); child; child = gtk_widget_get_next_sibling(child)) {
+		if (GTK_IS_POPOVER(child))
+			g_signal_connect(child, "notify::width-request", G_CALLBACK(on_popup_width_request), dropdown);
+	}
 	model->list_view = dropdown;
 	model->jobject = _WEAK_REF(this);
 	wrapper_widget_set_child(WRAPPER_WIDGET(wrapper), dropdown);
