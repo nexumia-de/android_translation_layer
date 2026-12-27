@@ -89,4 +89,11 @@ public class ScheduleAppTest extends AndroidTestCase {
 		assertEquals(2, info.getRank());
 		assertTrue(info.isEnabled());
 	}
+
+	/** the constructor Flutter's embedding uses (API 28) */
+	public void testTaskDescription() {
+		android.app.ActivityManager.TaskDescription description = new android.app.ActivityManager.TaskDescription("label", 0, 0xff102030);
+		assertEquals("label", description.getLabel());
+		assertEquals(0xff102030, description.getPrimaryColor());
+	}
 }
