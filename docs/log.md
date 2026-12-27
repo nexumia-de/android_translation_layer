@@ -1,5 +1,8 @@
 # Directory Update Log
 
+## 2026-12-27 (ALPN through SSLParameters)
+* **DB Navigator 26.23.2 ended a few seconds after its start** (owner; exit status 10 five times in the journal since 2026-12-26 20:06). `NoSuchMethodError SSLParameters.setApplicationProtocols` on an OkHttp thread of the ticket client (`de.incloud.etmo.network.NetworkClient`); the app runs with `--sdk-int 32`, where OkHttp sets its ALPN protocols through the API 29 methods. libcore now has `SSLParameters.get/setApplicationProtocols` and `getApplicationProtocol`, `getHandshakeApplicationProtocol` and the selector methods on `SSLSocket` and `SSLEngine` (the base classes throw `UnsupportedOperationException`, as on Android); wolfJSSE takes the protocols from the parameters and `WolfSSLSocket` reports the negotiated one (nexumia-de/art_standalone#19). Checked with the CI engine in a hidden cage and a copy of the owner's data (allowed): the booking page comes, Journeys shows the season ticket ("Updated now"), no exception in 3 minutes. Not checked: which protocol the servers pick (HTTP/2 is now offered where it was not before); a server-side selector is not called.
+
 ## 2026-12-27 (Crunchyroll watch screen)
 * **Crunchyroll 3.132.2: opening an episode gave a black screen** (owner). The app update brought media3's `MediaSession`, which on SDK 29 calls `MediaSession(Context, String, Bundle)`; the `NoSuchMethodError` ended `WatchScreenActivity.onCreate`. Added with the rest that media3 calls on a session there: `getCurrentControllerInfo` (`MediaSessionManager.RemoteUserInfo`), `sendSessionEvent`, `setMediaButtonBroadcastReceiver`; `getSessionToken` returns the same token each time. Test: `MediaSessionTest`.
 
