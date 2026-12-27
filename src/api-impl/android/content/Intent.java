@@ -1089,8 +1089,15 @@ public class Intent implements Parcelable, Cloneable {
 		return categories != null && categories.contains(category);
 	}
 
-	public static String normalizeMimeType(String mimeType) {
-		return mimeType;
+	/** lower case, without parameters ("; charset=...") and surrounding space */
+	public static String normalizeMimeType(String type) {
+		if (type == null)
+			return null;
+		type = type.trim().toLowerCase(java.util.Locale.ROOT);
+		final int semicolonIndex = type.indexOf(';');
+		if (semicolonIndex != -1)
+			type = type.substring(0, semicolonIndex);
+		return type;
 	}
 
 	public CharSequence getCharSequenceExtra(String name) {

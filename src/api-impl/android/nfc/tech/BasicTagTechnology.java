@@ -42,9 +42,13 @@ abstract class BasicTagTechnology implements TagTechnology {
 
 	byte[] transceive(byte[] data, boolean raw) throws IOException {
 		checkConnected();
-		if (raw)
-			throw new IOException("raw frames are not available through PC/SC");
-		return tag.atlCard().transmit(data);
+		if (!raw)
+			return tag.atlCard().transmit(data);
+		/* raw frames: a storage card through the reader's transparent exchange; for an
+		 * ISO-DEP card PC/SC only carries APDUs */
+		if (!tag.atlCard().atlIsType2())
+			throw new IOException("raw frames are not available for this card through PC/SC");
+		return tag.atlCard().transceiveRaw(data);
 	}
 
 	public int getMaxTransceiveLength() {
