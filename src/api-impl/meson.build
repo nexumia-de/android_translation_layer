@@ -637,6 +637,7 @@ srcs = [
 	'android/provider/UserDictionary.java',
 	'android/security/KeyChainAliasCallback.java',
 	'android/security/KeyStoreException.java',
+	'android/security/NetworkSecurityPolicy.java',
 	'android/security/keystore/AndroidKeyStore.java',
 	'android/security/keystore/AndroidKeyStoreCertificate.java',
 	'android/security/keystore/AndroidKeyStoreCipher.java',
