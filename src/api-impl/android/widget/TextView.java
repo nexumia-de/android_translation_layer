@@ -1345,7 +1345,11 @@ public class TextView extends View {
 
 	public void setError(CharSequence error, Drawable icon) { setError(error); }
 
-	public void setFallbackLineSpacing(boolean enabled) {}
+	private boolean fallbackLineSpacing = true;
+
+	public void setFallbackLineSpacing(boolean enabled) { fallbackLineSpacing = enabled; }
+
+	public boolean isFallbackLineSpacing() { return fallbackLineSpacing; }
 
 	public void setLineHeight(int lineHeight) {}
 
