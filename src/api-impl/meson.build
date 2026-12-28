@@ -954,6 +954,7 @@ srcs = [
 	'android/view/autofill/AutofillManager.java',
 	'android/view/autofill/AutofillValue.java',
 	'android/view/contentcapture/ContentCaptureSession.java',
+	'android/view/inspector/WindowInspector.java',
 	'android/view/inputmethod/BaseInputConnection.java',
 	'android/view/inputmethod/CompletionInfo.java',
 	'android/view/inputmethod/CorrectionInfo.java',
