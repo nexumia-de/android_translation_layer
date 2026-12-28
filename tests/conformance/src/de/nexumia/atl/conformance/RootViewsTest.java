@@ -12,9 +12,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * WindowInspector.getGlobalWindowViews() (API 29) lists the root views of the process: the
  * decor view of a shown activity, and a view from WindowManager.addView() until it is
  * removed. Compose UI asks for the list, so a missing class ends the app.
+ *
+ * The name sorts before the WebView tests: on Android the main thread is never idle after
+ * them, and getActivity() waits for an idle main thread.
  */
-public class WindowInspectorTest extends ActivityInstrumentationTestCase2<DrawActivity> {
-	public WindowInspectorTest() {
+public class RootViewsTest extends ActivityInstrumentationTestCase2<DrawActivity> {
+	public RootViewsTest() {
 		super(DrawActivity.class);
 	}
 
@@ -26,7 +29,7 @@ public class WindowInspectorTest extends ActivityInstrumentationTestCase2<DrawAc
 	/* one test, so that one activity is started: see tearDown() */
 	public void testRootViews() throws Exception {
 		final DrawActivity activity = getActivity();
-		/* runs after the message that resumed the activity, which also adds its window */
+		getInstrumentation().waitForIdleSync();
 		final AtomicBoolean decor = new AtomicBoolean();
 		final AtomicBoolean added = new AtomicBoolean();
 		final AtomicBoolean removed = new AtomicBoolean();

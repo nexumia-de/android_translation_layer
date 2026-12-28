@@ -2,7 +2,7 @@
 
 ## 2026-12-28 (WindowInspector)
 * **Claude ended when the owner opened an image** (`--sdk-int 32`): `NoClassDefFoundError android.view.inspector.WindowInspector` from a Compose frame callback; the class (API 29) did not exist. New `WindowInspector.getGlobalWindowViews()`: the decor views of the shown windows (activities, dialogs) and the views from `WindowManager.addView()`. `PopupWindow` content views are not listed.
-* Checked: `WindowInspectorTest` passes in a hidden cage with the CI build (the `conformance` suite is skipped in CI, no display). **Opening an image was not tried**: in a hidden cage the items of Claude's attach menu ("+", a Compose popup) do not react to `wl-pointer` taps, with the installed engine either, and the owner's recent chats had no image.
+* Checked: `RootViewsTest` passes in a hidden cage with the CI build (the `conformance` suite is skipped in CI, no display). **Opening an image was not tried**: in a hidden cage the items of Claude's attach menu ("+", a Compose popup) do not react to `wl-pointer` taps, with the installed engine either, and the owner's recent chats had no image.
 
 ## 2026-12-28 (TextView.isFallbackLineSpacing)
 * **Duolingo 6.109.5 ended when a lesson opened** (owner; seen with a chess practice lesson and the daily puzzle, at `--sdk-int 32`): `NoSuchMethodError TextView.isFallbackLineSpacing()` while the speech bubble of the lesson screen was measured; ATL had only the setter. The setter now keeps its value and the getter returns it (default true).
