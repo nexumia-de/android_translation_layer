@@ -58,6 +58,23 @@ public class Window {
 	public long native_window;
 	private ViewGroup decorView;
 
+	/* every window of the process, for WindowInspector; a window is dropped when nothing else holds it */
+	private static final java.util.List<java.lang.ref.WeakReference<Window>> atlWindows = new java.util.ArrayList<java.lang.ref.WeakReference<Window>>();
+
+	/* adds the decor views of the windows that are shown, oldest window first */
+	public static void atlAddShownDecorViews(java.util.List<View> views) {
+		synchronized (atlWindows) {
+			java.util.Iterator<java.lang.ref.WeakReference<Window>> it = atlWindows.iterator();
+			while (it.hasNext()) {
+				Window window = it.next().get();
+				if (window == null)
+					it.remove();
+				else if (window.decorView.isAttachedToWindow())
+					views.add(window.decorView);
+			}
+		}
+	}
+
 	private Window.Callback callback;
 	private Context context;
 
@@ -68,6 +85,9 @@ public class Window {
 		// DecorView grabs all touch events and propagates them in Java
 		decorView.native_registerTouchEventPropagation(decorView.widget);
 		decorView.setId(android.R.id.content);
+		synchronized (atlWindows) {
+			atlWindows.add(new java.lang.ref.WeakReference<Window>(this));
+		}
 	}
 
 	public void set_native_window(long native_window) {
