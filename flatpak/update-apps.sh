@@ -160,6 +160,8 @@ for id in "$@"; do
 		mkdir -p "$(dirname "$build/files/$f")"
 		cp "$app_dir/files/$f" "$build/files/$f"
 	done
+	# launchers from before these schemes were left out: they took over every file on the system
+	sed -i -E '/^MimeType=/s,x-scheme-handler/(file|content|data);,,g' "$build/files/share/applications/$id.desktop"
 	for f in "$app_dir/files/share/icons/hicolor/"*/apps/"$id".*; do
 		[ -f "$f" ] || continue
 		rel=${f#"$app_dir/files/"}

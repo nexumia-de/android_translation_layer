@@ -1,5 +1,9 @@
 # Directory Update Log
 
+## 2026-12-28 (generic URL schemes in launchers)
+* **Opening a `.flatpak` file started CoMaps** instead of the software installer. CoMaps and komoot have intent filters for `file` (with a MIME type or path pattern), and the launcher claimed `x-scheme-handler/file` for them. GLib asks a URI's scheme handler before the file type's, so the app got every `file://` URI. Launchers no longer claim `file`, `content` and `data` (like `http`/`https` before); `update-apps.sh` removes them from installed apps when it moves them to a new engine.
+* Not covered: apps cannot be chosen for their file types (e.g. GPX) from a file manager; that would need the filters' MIME types in the launcher.
+
 ## 2026-12-28 (WindowInspector)
 * **Claude ended when the owner opened an image** (`--sdk-int 32`): `NoClassDefFoundError android.view.inspector.WindowInspector` from a Compose frame callback; the class (API 29) did not exist. New `WindowInspector.getGlobalWindowViews()`: the decor views of the shown windows (activities, dialogs) and the views from `WindowManager.addView()`. `PopupWindow` content views are not listed.
 * Checked: the new step of `ViewRedrawTest` passes in a hidden cage with the CI build (the `conformance` suite is skipped in CI, no display). **Opening an image was not tried**: in a hidden cage the items of Claude's attach menu ("+", a Compose popup) do not react to `wl-pointer` taps, with the installed engine either, and the owner's recent chats had no image.
