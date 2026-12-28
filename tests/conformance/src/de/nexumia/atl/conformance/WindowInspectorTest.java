@@ -26,7 +26,7 @@ public class WindowInspectorTest extends ActivityInstrumentationTestCase2<DrawAc
 	/* one test, so that one activity is started: see tearDown() */
 	public void testRootViews() throws Exception {
 		final DrawActivity activity = getActivity();
-		getInstrumentation().waitForIdleSync();
+		/* runs after the message that resumed the activity, which also adds its window */
 		final AtomicBoolean decor = new AtomicBoolean();
 		final AtomicBoolean added = new AtomicBoolean();
 		final AtomicBoolean removed = new AtomicBoolean();
