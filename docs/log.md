@@ -1,5 +1,9 @@
 # Directory Update Log
 
+## 2026-12-28 (TextView.isFallbackLineSpacing)
+* **Duolingo 6.109.5 ended when a lesson opened** (owner; seen with a chess practice lesson and the daily puzzle, at `--sdk-int 32`): `NoSuchMethodError TextView.isFallbackLineSpacing()` while the speech bubble of the lesson screen was measured; ATL had only the setter. The setter now keeps its value and the getter returns it (default true).
+* Checked in a hidden cage with a copy of the owner's data and the CI build: the chess practice lesson opens and shows its puzzle; nothing was completed. Not tried: language lessons, the daily puzzle.
+
 ## 2026-12-28 (Spinner popup at density 3)
 * **The day dropdown of 40C3 Schedule did not open on the phone** (output scale 3), while it did in the test at scale 2. GtkDropDown asks for a popup as wide as itself, but its own width is in app pixels (it is inside the window's scaled box) and the popup's is in GTK's: at scale 3 the popup was asked to be wider than the screen, and the compositor did not show it. The request is now divided by the density scale.
 * Lesson: try popups at the phone's mode (1116x2484, scale 3), not only at the test default.
