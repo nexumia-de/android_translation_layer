@@ -77,8 +77,9 @@ write: it is the app's own frame.
 
 The reader must do its part: show the storage card ATR, answer `FF CA`
 (UID) and carry the transparent exchange. USB readers for NFC tags do.
-ifdnlnfc as released polls only for ISO-DEP cards; the patch that adds
-Type 2 tags is in `nexumia-de/aports` (`ifdnlnfc`).
+ifdnlnfc as released polls only for ISO-DEP cards; the fork
+[nexumia-de/ifdnlnfc](https://github.com/nexumia-de/ifdnlnfc) (branch
+`phosh`) adds Type 2 tags.
 
 `libpcsclite` is loaded with `dlopen`, so ATL builds and runs without it. The
 engine Flatpak ships it (module `pcsc-lite`, client library only), and
@@ -101,7 +102,9 @@ Without hardware, the conformance tests cover `IntentFilter.addDataType`
 on a plain JVM. The path from reader mode to an app was tried with a stand-in
 for `libpcsclite` that plays a reader with an NTAG215 (2026-12-27, not in the
 repository): discovery, NDEF, a raw frame from the app, removal and a second
-tag. **Not tried with a real tag.** With a reader: `pcsc_scan -r` on the host lists it;
+tag. With a real tag: the owner scanned an NTAG card in Creature Journal on a
+Fairphone 6 with the patched ifdnlnfc (2026-12-28, owner's report; no log
+kept). With a reader: `pcsc_scan -r` on the host lists it;
 AusweisApp's "Check device and ID card" needs no PIN and checks detection,
 extended length and card access (2026-12-07 on a Fairphone 6 with the kernel
 NFC chip through ifdnlnfc: all checks passed).
