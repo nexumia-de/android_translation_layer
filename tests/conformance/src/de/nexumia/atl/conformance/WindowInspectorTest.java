@@ -18,27 +18,22 @@ public class WindowInspectorTest extends ActivityInstrumentationTestCase2<DrawAc
 		super(DrawActivity.class);
 	}
 
-	public void testActivityDecorView() throws Exception {
-		final DrawActivity activity = getActivity();
-		getInstrumentation().waitForIdleSync();
-		final AtomicBoolean listed = new AtomicBoolean();
-		getInstrumentation().runOnMainSync(new Runnable() {
-			@Override
-			public void run() {
-				listed.set(WindowInspector.getGlobalWindowViews().contains(activity.getWindow().getDecorView()));
-			}
-		});
-		assertTrue("decor view of the shown activity", listed.get());
+	/* ATL closes the app with its last activity, which would end the test run before its report */
+	@Override
+	protected void tearDown() throws Exception {
 	}
 
-	public void testAddedView() throws Exception {
+	/* one test, so that one activity is started: see tearDown() */
+	public void testRootViews() throws Exception {
 		final DrawActivity activity = getActivity();
 		getInstrumentation().waitForIdleSync();
+		final AtomicBoolean decor = new AtomicBoolean();
 		final AtomicBoolean added = new AtomicBoolean();
 		final AtomicBoolean removed = new AtomicBoolean();
 		getInstrumentation().runOnMainSync(new Runnable() {
 			@Override
 			public void run() {
+				decor.set(WindowInspector.getGlobalWindowViews().contains(activity.getWindow().getDecorView()));
 				View view = new View(activity);
 				/* 1000 = TYPE_APPLICATION_PANEL, a sub-window of the activity's window */
 				WindowManager.LayoutParams params = new WindowManager.LayoutParams(10, 10, 1000,
@@ -50,6 +45,7 @@ public class WindowInspectorTest extends ActivityInstrumentationTestCase2<DrawAc
 				removed.set(!WindowInspector.getGlobalWindowViews().contains(view));
 			}
 		});
+		assertTrue("decor view of the shown activity", decor.get());
 		assertTrue("view from addView() is listed", added.get());
 		assertTrue("view is gone after removeViewImmediate()", removed.get());
 	}
