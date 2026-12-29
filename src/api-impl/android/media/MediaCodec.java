@@ -90,7 +90,12 @@ public class MediaCodec {
 		if (callback != null) {
 			callbacksRunning = true;
 			if (callbackThread == null) {
-				callbackThread = new Thread(this::reportBuffers, "MediaCodec callbacks " + codecName);
+				callbackThread = new Thread(new Runnable() {
+					@Override
+					public void run() {
+						reportBuffers();
+					}
+				}, "MediaCodec callbacks " + codecName);
 				callbackThread.setDaemon(true);
 				callbackThread.start();
 			}
@@ -124,18 +129,33 @@ public class MediaCodec {
 					if (in >= 0) {
 						final int index = in;
 						idle = false;
-						callbackHandler.post(() -> cb.onInputBufferAvailable(this, index));
+						callbackHandler.post(new Runnable() {
+							@Override
+							public void run() {
+								cb.onInputBufferAvailable(MediaCodec.this, index);
+							}
+						});
 					}
 					final BufferInfo info = new BufferInfo();
 					int out = dequeueOutputBuffer(info, 0);
 					if (out == /*INFO_OUTPUT_FORMAT_CHANGED*/ -2) {
 						final MediaFormat format = mediaFormat;
 						idle = false;
-						callbackHandler.post(() -> cb.onOutputFormatChanged(this, format));
+						callbackHandler.post(new Runnable() {
+							@Override
+							public void run() {
+								cb.onOutputFormatChanged(MediaCodec.this, format);
+							}
+						});
 					} else if (out >= 0) {
 						final int index = out;
 						idle = false;
-						callbackHandler.post(() -> cb.onOutputBufferAvailable(this, index, info));
+						callbackHandler.post(new Runnable() {
+							@Override
+							public void run() {
+								cb.onOutputBufferAvailable(MediaCodec.this, index, info);
+							}
+						});
 					}
 				}
 			}
