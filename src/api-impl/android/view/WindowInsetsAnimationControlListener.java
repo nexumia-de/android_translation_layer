@@ -1,5 +1,7 @@
 package android.view;
 
-/* ATL never calls this; it exists so that app classes extending it load */
 public interface WindowInsetsAnimationControlListener {
+	void onReady(WindowInsetsAnimationController controller, @WindowInsets.Type.InsetsType int types);
+	void onFinished(WindowInsetsAnimationController controller);
+	void onCancelled(WindowInsetsAnimationController controller);
 }
