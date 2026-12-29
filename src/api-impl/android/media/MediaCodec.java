@@ -2,6 +2,8 @@ package android.media;
 
 import android.media.MediaCodec.BufferInfo;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.Surface;
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -27,6 +29,13 @@ public class MediaCodec {
 	private Queue<Integer> freeOutputBuffers;
 	private Queue<Integer> queuedInputBuffers;
 	private Queue<Integer> freeInputBuffers;
+
+	/* asynchronous mode (setCallback): a thread asks the synchronous calls for buffers and
+	 * reports them to the callback */
+	private Callback callback;
+	private Handler callbackHandler;
+	private Thread callbackThread;
+	private boolean callbacksRunning;
 
 	private MediaCodec(String codecName) throws IOException {
 		this.codecName = codecName;
@@ -75,9 +84,73 @@ public class MediaCodec {
 		}
 	}
 
-	public void start() {
+	public synchronized void start() {
 		if (DEBUG) System.out.println("MediaCodec.start(): codecName=" + codecName);
 		native_start(native_codec);
+		if (callback != null) {
+			callbacksRunning = true;
+			if (callbackThread == null) {
+				callbackThread = new Thread(this::reportBuffers, "MediaCodec callbacks " + codecName);
+				callbackThread.setDaemon(true);
+				callbackThread.start();
+			}
+		}
+	}
+
+	public void setCallback(Callback cb) {
+		setCallback(cb, null);
+	}
+
+	/* before configure(); null puts the codec back into synchronous mode */
+	public synchronized void setCallback(Callback cb, Handler handler) {
+		callback = cb;
+		if (cb == null) {
+			callbacksRunning = false;
+			callbackHandler = null;
+		} else {
+			callbackHandler = handler != null ? handler : new Handler(Looper.myLooper() != null ? Looper.myLooper() : Looper.getMainLooper());
+		}
+	}
+
+	private void reportBuffers() {
+		while (true) {
+			boolean idle = true;
+			synchronized (this) {
+				if (native_codec == 0 || callback == null)
+					break;
+				if (callbacksRunning) {
+					final Callback cb = callback;
+					int in = dequeueInputBuffer(0);
+					if (in >= 0) {
+						final int index = in;
+						idle = false;
+						callbackHandler.post(() -> cb.onInputBufferAvailable(this, index));
+					}
+					final BufferInfo info = new BufferInfo();
+					int out = dequeueOutputBuffer(info, 0);
+					if (out == /*INFO_OUTPUT_FORMAT_CHANGED*/ -2) {
+						final MediaFormat format = mediaFormat;
+						idle = false;
+						callbackHandler.post(() -> cb.onOutputFormatChanged(this, format));
+					} else if (out >= 0) {
+						final int index = out;
+						idle = false;
+						callbackHandler.post(() -> cb.onOutputBufferAvailable(this, index, info));
+					}
+				}
+			}
+			if (idle) {
+				try {
+					Thread.sleep(5);
+				} catch (InterruptedException e) {
+					break;
+				}
+			}
+		}
+		synchronized (this) {
+			if (callbackThread == Thread.currentThread())
+				callbackThread = null;
+		}
 	}
 
 	public ByteBuffer[] getInputBuffers() {
@@ -96,7 +169,7 @@ public class MediaCodec {
 		return outputBuffers[index];
 	}
 
-	public int dequeueOutputBuffer(BufferInfo info, long timeoutUs) {
+	public synchronized int dequeueOutputBuffer(BufferInfo info, long timeoutUs) {
 		if (!outputFormatSet) {
 			outputFormatSet = true;
 			return /*INFO_OUTPUT_FORMAT_CHANGED*/ -2;
@@ -116,13 +189,13 @@ public class MediaCodec {
 		return ret;
 	}
 
-	public void releaseOutputBuffer(int index, boolean render) {
+	public synchronized void releaseOutputBuffer(int index, boolean render) {
 		native_releaseOutputBuffer(native_codec, outputBuffers[index], render, 0);
 		freeOutputBuffers.add(index);
 	}
 
 	// AOSP calls the parameter `presentationTimeUs`, but actually it is nanoseconds
-	public void releaseOutputBuffer(int index, long releaseTimeNs) {
+	public synchronized void releaseOutputBuffer(int index, long releaseTimeNs) {
 		native_releaseOutputBuffer(native_codec, outputBuffers[index], true, releaseTimeNs);
 		freeOutputBuffers.add(index);
 	}
@@ -131,7 +204,8 @@ public class MediaCodec {
 		return mediaFormat;
 	}
 
-	public void flush() {
+	public synchronized void flush() {
+		callbacksRunning = false; // asynchronous mode: Android reports buffers again after start()
 		native_flush(native_codec);
 		freeInputBuffers.clear();
 		for (int i = 0; i < inputBuffers.length; i++)
@@ -160,7 +234,7 @@ public class MediaCodec {
 		}
 	}
 
-	public int dequeueInputBuffer(long timeoutUs) {
+	public synchronized int dequeueInputBuffer(long timeoutUs) {
 		tryProcessInputBuffer();
 		Integer index = freeInputBuffers.poll();
 		if (index == null) {
@@ -170,7 +244,7 @@ public class MediaCodec {
 		}
 	}
 
-	public void queueInputBuffer(int index, int offset, int size, long presentationTimeUs, int flags) {
+	public synchronized void queueInputBuffer(int index, int offset, int size, long presentationTimeUs, int flags) {
 		/* clear samples of a protected video stream go to the CDM's decoder too, so one decoder sees the whole stream */
 		if (crypto != null && isVideo() && (flags & BUFFER_FLAG_END_OF_STREAM) == 0 && inputBuffers[index] != null) {
 			queueSecureInputBuffer(index, offset, new CryptoInfo(), presentationTimeUs, flags);
@@ -187,7 +261,7 @@ public class MediaCodec {
 	}
 
 	/* decrypts the sample in place with the keys of the MediaCrypto's session, then queues it */
-	public void queueSecureInputBuffer(int index, int offset, CryptoInfo info, long presentationTimeUs, int flags) {
+	public synchronized void queueSecureInputBuffer(int index, int offset, CryptoInfo info, long presentationTimeUs, int flags) {
 		boolean cdmVideo = crypto != null && isVideo();
 		if ((flags & BUFFER_FLAG_END_OF_STREAM) == 0 && info != null && (info.mode != CRYPTO_MODE_UNENCRYPTED || cdmVideo)) {
 			if (crypto == null)
@@ -245,9 +319,11 @@ public class MediaCodec {
 		if (DEBUG) System.out.println("MediaCodec.setVideoScalingMode(" + mode + "): codecName=" + codecName);
 	}
 
-	public void stop() {}
+	public synchronized void stop() {
+		callbacksRunning = false;
+	}
 
-	public void release() {
+	public synchronized void release() {
 		if (DEBUG) System.out.println("MediaCodec.release(): codecName=" + codecName);
 		if (native_codec != 0) {
 			if (outputBuffers != null) {
