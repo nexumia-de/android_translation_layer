@@ -18,6 +18,7 @@ Change history is in [log.md](log.md).
 * [Base cost of ATL apps](performance.md) - Plan to lower memory and idle cost of every ATL app (Gadgetbridge first): measures, order of work, the code analysis of the base cost, the measured fixes, and the evaluation of all measurements with what can still be implemented (GPU memory, app image, anonymous memory), with what apps can share in per-app Flatpaks.
 * [Apps at the output's resolution (HiDPI)](hidpi.md) - The output's scale as the apps' density, the scaled window box, app versus GTK pixels, GTK-styled widgets, popups, `ATL_SCALE`, checks and gaps.
 * [Environment variables of this fork](environment-variables.md) - Every `ATL_*` variable this fork adds, its effect, default and the page that explains it; checked against the source by `tools/check-env-docs.sh`.
+* [App smoke test in CI](ci-smoke-test.md) - The CI job that starts F-Droid, CoMaps and an own test app (a `SurfaceView` in Compose) with the engine Flatpak, without a GPU, and fails on a crash, a blank picture or stalled frames.
 * [Checks only the phone can do](owner-checks.md) - Measurements and tests cloud sessions left for the phone, with what to run, what to look at and which change waits for each.
 
 # Apps

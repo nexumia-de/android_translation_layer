@@ -48,3 +48,17 @@ Setup and how to run long series without the login being killed:
 4. **Reference on Android (stretch goal)**: if Waydroid is still
    installed, `dumpsys meminfo nodomain.freeyourgadget.gadgetbridge`
    in it.
+
+## PR #384: SurfaceView buffers without dmabufs
+
+The CI smoke test ([ci-smoke-test.md](ci-smoke-test.md)) made two changes
+in `src/libandroid/egl.c` for the path without dmabufs, which the phone
+should not take. CI has no GPU, so the phone's path was not run.
+
+1. Install the engine of the PR's CI run (or of `phosh` once merged) and
+   start CoMaps and DB Navigator's "Nearby" map: the map appears and
+   follows a pan, as before.
+2. In the app's output there must be no line `ATL: SurfaceView buffers go
+   to GTK as GL textures` (that would mean the phone takes the changed
+   path after all; then compare the CPU load of a moving map with the
+   engine before the PR).
