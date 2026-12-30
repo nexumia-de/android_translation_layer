@@ -17,7 +17,10 @@ G_DEFINE_TYPE(ListEntry, list_entry, G_TYPE_OBJECT)
 
 static void setup_listitem_cb(GtkListItemFactory *factory, GtkListItem *list_item)
 {
-	gtk_list_item_set_child(list_item, gtk_label_new(""));
+	GtkWidget *label = gtk_label_new("");
+	gtk_label_set_xalign(GTK_LABEL(label), 0);
+	gtk_label_set_wrap(GTK_LABEL(label), TRUE);
+	gtk_list_item_set_child(list_item, label);
 }
 
 static void bind_listitem_cb(GtkListItemFactory *factory, GtkListItem *list_item)
@@ -67,6 +70,7 @@ JNIEXPORT void JNICALL Java_android_app_AlertDialog_nativeConstruct(JNIEnv *env,
 	g_signal_connect(factory, "bind", G_CALLBACK(bind_listitem_cb), NULL);
 	GtkListView *list = GTK_LIST_VIEW(gtk_list_view_new(NULL, factory));
 	gtk_list_view_set_single_click_activate(list, TRUE);
+	gtk_widget_add_css_class(GTK_WIDGET(list), "ATL-dialog-list");
 	g_signal_connect(list, "activate", G_CALLBACK(activate_cb), NULL);
 	gtk_box_append(content_area, GTK_WIDGET(list));
 	g_object_set_data_full(G_OBJECT(dialog), "list", g_object_ref(list), g_object_unref);
@@ -105,7 +109,8 @@ JNIEXPORT void JNICALL Java_android_app_AlertDialog_nativeSetItems(JNIEnv *env, 
 		entry->text = _CSTRING((*env)->GetObjectArrayElement(env, items, i));
 		g_list_store_append(store, entry);
 	}
-	GtkSelectionModel *model = GTK_SELECTION_MODEL(gtk_single_selection_new(G_LIST_MODEL(store)));
+	/* a tap chooses an item, none is marked before */
+	GtkSelectionModel *model = GTK_SELECTION_MODEL(gtk_no_selection_new(G_LIST_MODEL(store)));
 	gtk_list_view_set_model(list, model);
 
 	g_object_set_data(G_OBJECT(list), "this", _REF(this));
