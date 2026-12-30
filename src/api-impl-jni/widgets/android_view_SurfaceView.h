@@ -11,9 +11,11 @@ struct _SurfaceViewWidget {
 	void (*frame_callback)(SurfaceViewWidget *surface_view_widget);
 	/* a GAsyncQueue the widget holds a reference to */
 	gpointer frame_callback_data;
-	/* called on the main thread for every new texture (a TextureView tells its Java side) */
+	/* called on the main thread for every new texture (the view tells its Java side) */
 	void (*texture_callback)(SurfaceViewWidget *surface_view_widget, gpointer data);
 	gpointer texture_callback_data;
+	/* a TextureView: the app never waits for a free buffer, see bionic_eglSwapBuffers */
+	gboolean never_blocks;
 	/* when a redraw was last asked for with a new texture (monotonic time) */
 	gint64 last_redraw;
 	/* when GTK last drew the widget, and when it got its texture (monotonic time, main thread) */
@@ -30,7 +32,7 @@ struct _SurfaceViewWidgetClass {
 
 /* redraw: also call surface_view_widget_redraw */
 void surface_view_widget_set_texture(SurfaceViewWidget *surface_view_widget, GdkTexture *texture, gboolean needs_flip, gboolean redraw);
-/* draw the widget again and tell a TextureView about the new frame */
+/* draw the widget again and tell the view about the new frame */
 void surface_view_widget_redraw(SurfaceViewWidget *surface_view_widget);
 /* the frame shown, as ARGB colors (Bitmap.setPixels): the texture's rectangle src_x, src_y, src_width x src_height
  * (texture pixels, top-down) scaled to width x height; FALSE when there is no frame or the rectangle is outside it */

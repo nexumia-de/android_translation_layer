@@ -407,7 +407,7 @@ EGLSurface bionic_eglCreateWindowSurface(EGLDisplay display, EGLConfig config, s
 			atl_surface->renderbuffer_format = GL_STENCIL_INDEX8;
 			atl_surface->renderbuffer_attachment = GL_STENCIL_ATTACHMENT;
 		}
-		atl_surface->blocks = !atl_surface->surface_view_widget->texture_callback;
+		atl_surface->blocks = !atl_surface->surface_view_widget->never_blocks;
 		atl_surface->egl_display = display;
 		for (int i = 0; i < MAX_BUFFERS + 1; i++) {
 			for (int j = 0; j < MAX_PLANES; j++)
