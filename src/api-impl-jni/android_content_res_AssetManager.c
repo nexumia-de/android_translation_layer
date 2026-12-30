@@ -214,7 +214,7 @@ JNIEXPORT jint JNICALL Java_android_content_res_AssetManager_loadResourceValue(J
 	uint32_t resId = ident;
 	struct Res_value value;
 	uint32_t outSpecFlags;
-	struct ResTable_config outConfig;
+	struct ResTable_config outConfig = {0};
 	uint32_t ref;
 	ApkAssetsCookie cookie = AssetManager_getResource(asset_manager, resId, false, density,
 	                                                  &value, &outConfig, &outSpecFlags);
@@ -228,6 +228,10 @@ JNIEXPORT jint JNICALL Java_android_content_res_AssetManager_loadResourceValue(J
 		_SET_INT_FIELD(outValue, "data", value.data);
 		_SET_INT_FIELD(outValue, "resourceId", resId);
 		_SET_INT_FIELD(outValue, "assetCookie", JAVA_COOKIE(cookie));
+		/* the density of the configuration the value was taken from (an image of the xxhdpi split),
+		 * as AOSP's CopyValue: without it Resources.getDrawable() took every image for mdpi and
+		 * showed it enlarged by the density scale */
+		_SET_INT_FIELD(outValue, "density", outConfig.density);
 		if (value.dataType == TYPE_STRING) {
 			const struct ResStringPool *string_pool = AssetManager_getStringPoolForCookie(asset_manager, cookie);
 			size_t len;
@@ -249,7 +253,7 @@ JNIEXPORT jobjectArray JNICALL Java_android_content_res_AssetManager_getArrayStr
 	for (int i = 0; i < bag->entry_count; i++) {
 		const struct ResolvedBag_Entry entry = bag->entries[i];
 		struct Res_value value = entry.value;
-		struct ResTable_config outConfig;
+		struct ResTable_config outConfig = {0};
 		uint32_t outSpecFlags;
 		uint32_t ref;
 		ApkAssetsCookie cookie = AssetManager_resolveReference(asset_manager, entry.cookie,
@@ -335,7 +339,7 @@ JNIEXPORT jint JNICALL Java_android_content_res_AssetManager_loadThemeAttributeV
 	struct Theme *theme = _PTR(theme_ptr);
 	struct Res_value value;
 	uint32_t outSpecFlags;
-	struct ResTable_config outConfig;
+	struct ResTable_config outConfig = {0};
 	uint32_t ref;
 	int cookie = Theme_getAttribute(theme, ident, &value, &outSpecFlags);
 	if (resolve) {
@@ -348,6 +352,7 @@ JNIEXPORT jint JNICALL Java_android_content_res_AssetManager_loadThemeAttributeV
 		_SET_INT_FIELD(outValue, "data", value.data);
 		_SET_INT_FIELD(outValue, "resourceId", ref);
 		_SET_INT_FIELD(outValue, "assetCookie", JAVA_COOKIE(cookie));
+		_SET_INT_FIELD(outValue, "density", outConfig.density);
 		if (value.dataType == TYPE_STRING) {
 			const struct ResStringPool *string_pool = AssetManager_getStringPoolForCookie(asset_manager, cookie);
 			size_t len;
@@ -489,7 +494,7 @@ JNIEXPORT jint JNICALL Java_android_content_res_AssetManager_retrieveArray(JNIEn
 	for (int i = 0; i < bag->entry_count; i++) {
 		const struct ResolvedBag_Entry entry = bag->entries[i];
 		struct Res_value value = entry.value;
-		struct ResTable_config outConfig;
+		struct ResTable_config outConfig = {0};
 		uint32_t outSpecFlags;
 		uint32_t ref;
 		ApkAssetsCookie cookie = AssetManager_resolveReference(asset_manager, entry.cookie,
@@ -500,6 +505,7 @@ JNIEXPORT jint JNICALL Java_android_content_res_AssetManager_retrieveArray(JNIEn
 		array[i * STYLE_NUM_ENTRIES + STYLE_DATA] = value.data;
 		array[i * STYLE_NUM_ENTRIES + STYLE_ASSET_COOKIE] = JAVA_COOKIE(cookie);
 		array[i * STYLE_NUM_ENTRIES + STYLE_RESOURCE_ID] = ref;
+		array[i * STYLE_NUM_ENTRIES + STYLE_DENSITY] = outConfig.density;
 	}
 	(*env)->ReleaseIntArrayElements(env, outArray, array, 0);
 	return bag->entry_count;
@@ -585,7 +591,7 @@ JNIEXPORT jint JNICALL Java_android_content_res_AssetManager_loadResourceBagValu
 		const struct ResolvedBag_Entry entry = bag->entries[i];
 		if (entry.key == bagEntryId) {
 			struct Res_value value = entry.value;
-			struct ResTable_config outConfig;
+			struct ResTable_config outConfig = {0};
 			uint32_t outSpecFlags;
 			uint32_t ref;
 			cookie = AssetManager_resolveReference(asset_manager, entry.cookie,
@@ -596,6 +602,7 @@ JNIEXPORT jint JNICALL Java_android_content_res_AssetManager_loadResourceBagValu
 			_SET_INT_FIELD(outValue, "data", value.data);
 			_SET_INT_FIELD(outValue, "resourceId", ref);
 			_SET_INT_FIELD(outValue, "assetCookie", JAVA_COOKIE(cookie));
+			_SET_INT_FIELD(outValue, "density", outConfig.density);
 			if (value.dataType == TYPE_STRING) {
 				const struct ResStringPool *string_pool = AssetManager_getStringPoolForCookie(asset_manager, cookie);
 				size_t len;

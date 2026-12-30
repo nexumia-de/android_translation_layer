@@ -89,6 +89,12 @@ public class ApplicationInfo extends PackageItemInfo {
 	public String backupAgentName;
 
 	/**
+	 * The factory of this package, as defined by the "appComponentFactory"
+	 * manifest attribute, or null.
+	 */
+	public String appComponentFactory;
+
+	/**
 	 * The default extra UI options for activities in this application.
 	 * Set from the {@link android.R.attr#uiOptions} attribute in the
 	 * activity's manifest.
@@ -377,6 +383,17 @@ public class ApplicationInfo extends PackageItemInfo {
 	 */
 	public int privateFlags;
 
+	/** {@hide} android:enableOnBackInvokedCallback */
+	public static final int PRIVATE_FLAG_EXT_ENABLE_ON_BACK_INVOKED_CALLBACK = 1 << 3;
+
+	/** {@hide} */
+	public int privateFlagsExt;
+
+	/** {@hide} */
+	public boolean isOnBackInvokedCallbackEnabled() {
+		return (privateFlagsExt & PRIVATE_FLAG_EXT_ENABLE_ON_BACK_INVOKED_CALLBACK) != 0;
+	}
+
 	/**
 	 * The required smallest screen width the application can run on.  If 0,
 	 * nothing has been specified.  Comes from
@@ -563,6 +580,11 @@ public class ApplicationInfo extends PackageItemInfo {
 		return (flags & FLAG_SUPPORTS_RTL) == FLAG_SUPPORTS_RTL;
 	}
 
+	/** Whether the package is a runtime resource overlay; ATL has none. */
+	public boolean isResourceOverlay() {
+		return false;
+	}
+
 	public static class DisplayNameComparator
 	    implements Comparator<ApplicationInfo> {
 		public DisplayNameComparator(PackageManager pm) {
@@ -603,6 +625,7 @@ public class ApplicationInfo extends PackageItemInfo {
 		theme = orig.theme;
 		flags = orig.flags;
 		privateFlags = orig.privateFlags;
+		privateFlagsExt = orig.privateFlagsExt;
 		requiresSmallestWidthDp = orig.requiresSmallestWidthDp;
 		compatibleWidthLimitDp = orig.compatibleWidthLimitDp;
 		largestWidthLimitDp = orig.largestWidthLimitDp;
@@ -628,6 +651,7 @@ public class ApplicationInfo extends PackageItemInfo {
 		descriptionRes = orig.descriptionRes;
 		uiOptions = orig.uiOptions;
 		backupAgentName = orig.backupAgentName;
+		appComponentFactory = orig.appComponentFactory;
 	}
 
 	public String toString() {

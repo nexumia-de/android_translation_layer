@@ -1051,14 +1051,9 @@ public class AnimatorInflater {
 		parseAnimatorFromTypeArray(anim, arrayAnimator, arrayObjectAnimator, pathErrorScale);
 
 		final int resID = arrayAnimator.getResourceId(R.styleable.Animator_interpolator, 0);
-		/*if (resID > 0) {
-			final Interpolator interpolator = AnimationUtils.loadInterpolator(res, theme, resID);
-			if (interpolator instanceof BaseInterpolator) {
-				anim.appendChangingConfigurations(
-				    ((BaseInterpolator)interpolator).getChangingConfiguration());
-			}
-			anim.setInterpolator(interpolator);
-		}*/
+		if (resID > 0) {
+			anim.setInterpolator(AnimationUtils.loadInterpolator(res, theme, resID));
+		}
 
 		arrayAnimator.recycle();
 		if (arrayObjectAnimator != null) {

@@ -45,4 +45,8 @@ public class UserManager {
 	public boolean isDemoUser() {
 		return false;
 	}
+
+	public boolean isProfile() {
+		return false;
+	}
 }

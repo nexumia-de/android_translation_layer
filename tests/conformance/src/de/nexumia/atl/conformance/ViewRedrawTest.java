@@ -11,7 +11,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * Which views draw again after an invalidation: the invalidated one, and no other
  * (a view's drawing is recorded and kept until that view is invalidated). Also checks,
- * in the same activity, that a translation set during layout moves the view at once.
+ * in the same activity, that a translation set during layout moves the view at once, and
+ * that the location in the window follows a parent's scrollTo at once, and that
+ * WindowInspector lists the root views.
  */
 public class ViewRedrawTest extends ActivityInstrumentationTestCase2<DrawActivity> {
 	public ViewRedrawTest() {
@@ -109,6 +111,55 @@ public class ViewRedrawTest extends ActivityInstrumentationTestCase2<DrawActivit
 		addedChildIsDrawn();
 		translationSetDuringLayout();
 		scrollDrawsTheScrolledView();
+		locationFollowsScrollAtOnce();
+		rootViewsAreListed();
+	}
+
+	/* WindowInspector.getGlobalWindowViews() (API 29) lists the root views of the process: the decor
+	 * view of the shown activity, and a view from WindowManager.addView() until it is removed
+	 * (Compose UI asks for the list). Here and not in an own test: on Android a third activity
+	 * that is left open (see tearDown()) kept the next test waiting forever. */
+	private void rootViewsAreListed() throws Exception {
+		final DrawActivity activity = getActivity();
+		final boolean[] decor = new boolean[1];
+		final boolean[] added = new boolean[1];
+		final boolean[] removed = new boolean[1];
+		getInstrumentation().runOnMainSync(new Runnable() {
+			@Override
+			public void run() {
+				decor[0] = android.view.inspector.WindowInspector.getGlobalWindowViews().contains(activity.getWindow().getDecorView());
+				View view = new View(activity);
+				/* 1000 = TYPE_APPLICATION_PANEL, a sub-window of the activity's window */
+				android.view.WindowManager.LayoutParams params = new android.view.WindowManager.LayoutParams(
+					10, 10, 1000, android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, android.graphics.PixelFormat.TRANSLUCENT);
+				activity.getWindowManager().addView(view, params);
+				added[0] = android.view.inspector.WindowInspector.getGlobalWindowViews().contains(view);
+				activity.getWindowManager().removeViewImmediate(view);
+				removed[0] = !android.view.inspector.WindowInspector.getGlobalWindowViews().contains(view);
+			}
+		});
+		assertTrue("decor view of the shown activity is a root view", decor[0]);
+		assertTrue("view from addView() is a root view", added[0]);
+		assertTrue("view is no root view after removeViewImmediate()", removed[0]);
+	}
+
+	/* the location in the window follows the parent's scrollTo at once, before the next frame
+	 * (nested scrolling compares the location before and after the parent scrolled) */
+	private void locationFollowsScrollAtOnce() throws Exception {
+		final int[] before = new int[2];
+		final int[] after = new int[2];
+		getInstrumentation().runOnMainSync(new Runnable() {
+			@Override
+			public void run() {
+				int scroll = grandparent.getScrollY();
+				child.getLocationInWindow(before);
+				grandparent.scrollTo(grandparent.getScrollX(), scroll + 30);
+				child.getLocationInWindow(after);
+				grandparent.scrollTo(grandparent.getScrollX(), scroll);
+			}
+		});
+		assertEquals("location x", before[0], after[0]);
+		assertEquals("location y", before[1] - 30, after[1]);
 	}
 
 	private void invalidateChild() throws Exception {

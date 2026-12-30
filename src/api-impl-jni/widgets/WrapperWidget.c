@@ -562,6 +562,12 @@ static void wrapper_widget_snapshot(GtkWidget *widget, GdkSnapshot *snapshot)
 	} else if (clip) {
 		gtk_snapshot_push_clip(snapshot, &GRAPHENE_RECT_INIT(0, 0, wrapper->real_width, wrapper->real_height));
 	}
+	/* View.setRenderEffect(): the view's drawing is collected into a node, which the effect replaces */
+	GtkSnapshot *effect_outer = NULL;
+	if (wrapper->render_effect && !wrapper->alpha_zero && wrapper->real_width > 0 && wrapper->real_height > 0) {
+		effect_outer = snapshot;
+		snapshot = gtk_snapshot_new();
+	}
 	if (wrapper->have_custom_draw_method) {
 		static int display_lists = -1;
 		if (display_lists < 0)
@@ -601,6 +607,22 @@ static void wrapper_widget_snapshot(GtkWidget *widget, GdkSnapshot *snapshot)
 		while (child) {
 			gtk_widget_snapshot_child(widget, child, snapshot);
 			child = gtk_widget_get_next_sibling(child);
+		}
+	}
+	if (effect_outer) {
+		GskRenderNode *node = gtk_snapshot_free_to_node(snapshot);
+		snapshot = effect_outer;
+		if (node) {
+			/* the method takes the node and returns one to append */
+			jlong result = J__View__atlApplyRenderEffect(frame_env, wrapper->jobj, _INTPTR(node), wrapper->real_width, wrapper->real_height);
+			if ((*frame_env)->ExceptionCheck(frame_env)) {
+				atl_callback_exception(frame_env);
+				result = 0;
+			}
+			if (result) {
+				gtk_snapshot_append_node(snapshot, _PTR(result));
+				gsk_render_node_unref(_PTR(result));
+			}
 		}
 	}
 	if (clip) {

@@ -42,10 +42,6 @@ public class RenderNode extends android.view.RenderNode {
 		return false;
 	}
 
-	public boolean setRenderEffect(RenderEffect renderEffect) {
-		return false;
-	}
-
 	public boolean setAmbientShadowColor(int color) {
 		return false;
 	}

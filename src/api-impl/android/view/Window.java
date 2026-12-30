@@ -34,6 +34,18 @@ public class Window {
 		public void onWindowAttributesChanged(WindowManager.LayoutParams attrs);
 
 		public boolean dispatchPopulateAccessibilityEvent(android.view.accessibility.AccessibilityEvent event);
+
+		public default ActionMode onWindowStartingActionMode(ActionMode.Callback callback) {
+			return null;
+		}
+
+		public default ActionMode onWindowStartingActionMode(ActionMode.Callback callback, int type) {
+			return null;
+		}
+
+		public default void onActionModeStarted(ActionMode mode) {}
+
+		public default void onActionModeFinished(ActionMode mode) {}
 	}
 
 	public static interface OnFrameMetricsAvailableListener {}
@@ -46,6 +58,23 @@ public class Window {
 	public long native_window;
 	private ViewGroup decorView;
 
+	/* every window of the process, for WindowInspector; a window is dropped when nothing else holds it */
+	private static final java.util.List<java.lang.ref.WeakReference<Window>> atlWindows = new java.util.ArrayList<java.lang.ref.WeakReference<Window>>();
+
+	/* adds the decor views of the windows that are shown, oldest window first */
+	public static void atlAddShownDecorViews(java.util.List<View> views) {
+		synchronized (atlWindows) {
+			java.util.Iterator<java.lang.ref.WeakReference<Window>> it = atlWindows.iterator();
+			while (it.hasNext()) {
+				Window window = it.next().get();
+				if (window == null)
+					it.remove();
+				else if (window.decorView.isAttachedToWindow())
+					views.add(window.decorView);
+			}
+		}
+	}
+
 	private Window.Callback callback;
 	private Context context;
 
@@ -56,6 +85,9 @@ public class Window {
 		// DecorView grabs all touch events and propagates them in Java
 		decorView.native_registerTouchEventPropagation(decorView.widget);
 		decorView.setId(android.R.id.content);
+		synchronized (atlWindows) {
+			atlWindows.add(new java.lang.ref.WeakReference<Window>(this));
+		}
 	}
 
 	public void set_native_window(long native_window) {
@@ -301,4 +333,16 @@ public class Window {
 	private native void set_dim_amount(long native_window, float dim_amount);
 	private native void set_gravity(long native_window, int gravity);
 	private native void set_screen_brightness(float brightness);
+
+	/* API 31: there are no overlay windows of other apps */
+	public void setHideOverlayWindows(boolean hide) {}
+
+	/* API 31: the windows of ATL have no blur behind them */
+	public void setBackgroundBlurRadius(int blurRadius) {}
+
+	public boolean isNavigationBarContrastEnforced() {
+		return false;
+	}
+
+	public void setElevation(float elevation) {}
 }

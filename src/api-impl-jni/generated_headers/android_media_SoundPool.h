@@ -7,6 +7,8 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+#undef android_media_SoundPool_MAX_SOUND_BYTES
+#define android_media_SoundPool_MAX_SOUND_BYTES 1048576LL
 #undef android_media_SoundPool_LOAD_FAILED
 #define android_media_SoundPool_LOAD_FAILED -2147483648L
 #undef android_media_SoundPool_SAMPLE_LOADED

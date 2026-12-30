@@ -16,6 +16,8 @@
 
 package android.content;
 
+import android.text.TextUtils;
+
 import android.os.Parcelable;
 import java.io.PrintWriter;
 import java.lang.Comparable;
@@ -77,6 +79,30 @@ public final class ComponentName implements Cloneable, Comparable<ComponentName>
 	public ComponentName(Context pkg, Class<?> cls) {
 		mPackage = pkg.getPackageName();
 		mClass = cls.getName();
+	}
+
+	/**
+	 * Create a new component identifier where the class name may be specified
+	 * as either absolute or relative to the containing package (API 23).
+	 */
+	public static ComponentName createRelative(String pkg, String cls) {
+		if (TextUtils.isEmpty(cls)) {
+			throw new IllegalArgumentException("class name cannot be empty");
+		}
+
+		final String fullName;
+		if (cls.charAt(0) == '.') {
+			// Relative to the package. Prepend the package name.
+			fullName = pkg + cls;
+		} else {
+			// Fully qualified package name.
+			fullName = cls;
+		}
+		return new ComponentName(pkg, fullName);
+	}
+
+	public static ComponentName createRelative(Context pkg, String cls) {
+		return createRelative(pkg.getPackageName(), cls);
 	}
 
 	public ComponentName clone() {

@@ -45,6 +45,31 @@
 	background-color: black;
 }
 
+/* android.widget.PopupWindow: no frame of GTK's around the content view */
+.ATL-popup-window > contents,
+.ATL-spinner > popover > contents {
+	padding: 0;
+	border: none;
+	border-radius: 0;
+	background: none;
+	box-shadow: none;
+}
+
+/* the rows of a Spinner's popup are the adapter's drop down views, nothing else */
+.ATL-spinner > popover listview,
+.ATL-spinner > popover scrolledwindow {
+	background: none;
+	padding: 0;
+	margin: 0;
+}
+
+.ATL-spinner > popover listview > row {
+	padding: 0;
+	margin: 0;
+	min-height: 0;
+	border-radius: 0;
+}
+
 .ATL-spinner > button {
 	background: none;
 	border: unset;
@@ -58,7 +83,15 @@
 	-gtk-icon-size: 0;
 	min-height: 0;
 	min-width: 0;
+	margin: 0;
+	padding: 0;
 }
+
+/* no room for the hidden arrow: the selected item gets the whole width it was measured for */
+.ATL-spinner > button > box {
+	border-spacing: 0;
+}
+
 
 .ATL-dialog-buttons {
 	margin-top: 12px;
@@ -69,4 +102,36 @@
 	padding: 18px;
 	margin: 24px;
 	box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+}
+
+/* AlertDialog's own labels and items in Android's sizes: GTK's are not multiplied by the density
+ * scale (a third of their size at scale 3). An app's view in the dialog is not a direct child. */
+.ATL-dialog-card {
+	min-width: 280px;
+}
+
+.ATL-dialog-card > label {
+	font-size: 16px;
+}
+
+.ATL-dialog-card > label.title-4 {
+	font-size: 20px;
+}
+
+.ATL-dialog-list {
+	background: none;
+	font-size: 16px;
+}
+
+.ATL-dialog-list > row {
+	min-height: 48px;
+	padding: 0 8px;
+	border-radius: 8px;
+}
+
+.ATL-dialog-buttons button {
+	font-size: 14px;
+	min-height: 40px;
+	padding: 0 12px;
+	border-radius: 8px;
 }

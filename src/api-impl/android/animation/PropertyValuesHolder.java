@@ -264,6 +264,12 @@ public class PropertyValuesHolder {
 			}
 			return;
 		}
+		/* an animator without a property name (e.g. one that only has propertyXName/propertyYName
+		 * and a path in XML) has nothing to set */
+		if (property_name == null || property_name.isEmpty()) {
+			setter = null;
+			return;
+		}
 		try {
 			Class<?> clazz;
 			if (values_keyframe != null) {
@@ -297,6 +303,8 @@ public class PropertyValuesHolder {
 	public void setupEndValue(Object target) {
 	}
 
+	private boolean warnedNoSetter;
+
 	public void setAnimatedValue(Object target) {
 		if (property != null) {
 			property.set(target, value);
@@ -307,8 +315,10 @@ public class PropertyValuesHolder {
 			} catch (ReflectiveOperationException e) {
 				Log.e("PropertyValuesHolder", "failed to invoke setter", e);
 			}
-		} else {
-			Log.e("PropertyValuesHolder", "no setter or value set");
+		} else if (!warnedNoSetter) {
+			/* once: an animator runs this in every frame */
+			warnedNoSetter = true;
+			Log.e("PropertyValuesHolder", "no setter or value set for " + property_name);
 		}
 	}
 }

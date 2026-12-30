@@ -66,6 +66,8 @@ JNIEXPORT jlong JNICALL Java_android_text_Layout_native_1constructor(JNIEnv *env
 	char *str = jstring_to_utf8(env, text);
 	pango_layout_set_text(layout, str, -1);
 	g_free(str);
+	/* Android breaks a word that is wider than the line (a long path or id) */
+	pango_layout_set_wrap(layout, PANGO_WRAP_WORD_CHAR);
 	pango_layout_set_width(layout, width == -1 ? -1 : width * PANGO_SCALE);
 	return _INTPTR(layout);
 }
@@ -262,6 +264,13 @@ JNIEXPORT void JNICALL Java_android_text_Layout_native_1set_1replacement(JNIEnv 
 		attr->start_index = second - text;
 		attr->end_index = last - text;
 		pango_attr_list_insert(attrs, attr);
+		/* QUIRK: on Android the span is one piece, a line does not end inside it: Minikin
+		 * measures it as a ReplacementRun without break points (AOSP minikin
+		 * MeasuredText.h). Compose does not place inline content that a line cut. */
+		attr = pango_attr_allow_breaks_new(FALSE);
+		attr->start_index = first - text;
+		attr->end_index = last - text;
+		pango_attr_list_insert(attrs, attr);
 	}
 	pango_layout_set_attributes(pango_layout, attrs);
 	pango_attr_list_unref(attrs);
@@ -396,9 +405,13 @@ JNIEXPORT void JNICALL Java_android_text_Layout_native_1draw_1custom_1canvas(JNI
 	const gchar *text = pango_layout_get_text(pango_layout);
 	PangoLayoutIter *pango_iter = pango_layout_get_iter(pango_layout);
 
-	/* The only attributes are the shapes of replacement spans: their text is not drawn
-	 * and the text after them starts behind their width, so draw run by run. */
+	/* With attributes (the shapes of replacement spans, the styles of other spans) the
+	 * text is drawn run by run: replacement text is not drawn, the text after it starts
+	 * behind its width, and Layout.drawRun gives each run the paint of its spans. */
 	if (pango_layout_get_attributes(pango_layout)) {
+		jclass layout_class = (*env)->FindClass(env, "android/text/Layout");
+		jmethodID draw_run = _METHOD(layout_class, "drawRun", "(Landroid/graphics/Canvas;Ljava/lang/String;IFFFFF)V");
+		(*env)->DeleteLocalRef(env, layout_class);
 		do {
 			PangoLayoutRun *run = pango_layout_iter_get_run_readonly(pango_iter);
 			if (!run) // the end of a line
@@ -409,18 +422,17 @@ JNIEXPORT void JNICALL Java_android_text_Layout_native_1draw_1custom_1canvas(JNI
 					is_shape = TRUE;
 			if (is_shape)
 				continue;
-			gchar *run_text = g_strndup(text + run->item->offset, run->item->length);
-			jstring text_jstr = utf8_to_jstring(env, run_text, -1);
-			jint end = 0;
-			for (const gchar *p = run_text; *p; p = g_utf8_next_char(p))
-				end += g_utf8_get_char(p) > 0xFFFF ? 2 : 1;
+			jstring text_jstr = utf8_to_jstring(env, text + run->item->offset, run->item->length);
 			PangoRectangle logical_rect;
 			pango_layout_iter_get_run_extents(pango_iter, NULL, &logical_rect);
-			jfloat x = (float)logical_rect.x / PANGO_SCALE;
-			jfloat y = (float)pango_layout_iter_get_baseline(pango_iter) / PANGO_SCALE;
-			J__Canvas__drawText(env, canvas, text_jstr, (jint)0, end, x, y, paint);
+			int top, bottom;
+			pango_layout_iter_get_line_yrange(pango_iter, &top, &bottom);
+			(*env)->CallVoidMethod(env, object, draw_run, canvas, text_jstr, index_to_utf16_offset(text, run->item->offset),
+			                       (jfloat)logical_rect.x / PANGO_SCALE, (jfloat)pango_layout_iter_get_baseline(pango_iter) / PANGO_SCALE,
+			                       (jfloat)top / PANGO_SCALE, (jfloat)bottom / PANGO_SCALE, (jfloat)logical_rect.width / PANGO_SCALE);
+			if ((*env)->ExceptionCheck(env))
+				(*env)->ExceptionDescribe(env);
 			(*env)->DeleteLocalRef(env, text_jstr);
-			g_free(run_text);
 		} while (pango_layout_iter_next_run(pango_iter));
 		pango_layout_iter_free(pango_iter);
 		return;

@@ -24,6 +24,7 @@ ATTRS = {
     "versionCode": (0x0101021b, INT),
     "versionName": (0x0101021c, STRING),
     "targetSdkVersion": (0x01010270, INT),
+    "appComponentFactory": (0x0101057a, STRING),
 }
 NONE = 0xFFFFFFFF
 

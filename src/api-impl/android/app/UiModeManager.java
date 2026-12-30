@@ -12,4 +12,7 @@ public class UiModeManager {
 	public int getNightMode() {
 		return Context.sys_config.uiMode & Configuration.UI_MODE_NIGHT_MASK;
 	}
+
+	/* API 31; the app's own night mode is AppCompat's (AppCompatDelegate.setDefaultNightMode) */
+	public void setApplicationNightMode(int mode) {}
 }

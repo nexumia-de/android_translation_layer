@@ -257,6 +257,21 @@ public class GskCanvas extends RecordingCanvas {
 				concat(local);
 			drawBitmap(bitmap, null, new Rect(0, 0, bitmap.getWidth(), bitmap.getHeight()), paint);
 			restore();
+		} else if (shader instanceof RuntimeShader) {
+			/* the shader's output for the path's bounds, clipped to the path; the paint's alpha
+			 * and the shader's local matrix are not applied */
+			if (paint.getStyle() != Paint.Style.FILL)
+				return;
+			RectF bounds = new RectF();
+			path.computeBounds(bounds, true);
+			long node = ((RuntimeShader)shader).atlRender(null, 0, bounds.left, bounds.top, bounds.width(), bounds.height());
+			if (node == 0)
+				return;
+			save();
+			clipPath(path);
+			native_drawRenderNode(snapshot, node);
+			restore();
+			RuntimeShader.atlUnref(node);
 		} else if (gradient != Shader.GRADIENT_NONE)
 			native_drawPathGradient(snapshot, path.getGskPath(), path.getFillType().fill_rule, paint.paint, gradient, geometry,
 			                        shader.getGradientColors(), shader.getGradientOffsets(), shader.isGradientRepeating());
@@ -294,7 +309,7 @@ public class GskCanvas extends RecordingCanvas {
 	/* the native rect calls only use the paint's colour; gradients and bitmaps go through drawPath */
 	private static boolean hasGradient(Paint paint) {
 		Shader shader = paint != null ? paint.getShader() : null;
-		return shader != null && (shader instanceof BitmapShader || shader.getGradient(new float[4]) != Shader.GRADIENT_NONE);
+		return shader != null && (shader instanceof BitmapShader || shader instanceof RuntimeShader || shader.getGradient(new float[4]) != Shader.GRADIENT_NONE);
 	}
 
 	@Override
