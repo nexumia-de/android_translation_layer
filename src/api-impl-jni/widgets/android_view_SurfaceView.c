@@ -288,6 +288,19 @@ static void on_unrealize(GtkWidget *self, struct jni_callback_data *d)
 	callback_done(env, view);
 }
 
+/* a new frame: Compose draws the widget into its own layer, which only a Java invalidation redraws */
+static void surface_view_on_texture(SurfaceViewWidget *surface_view_widget, gpointer data)
+{
+	struct jni_callback_data *d = data;
+	JNIEnv *env;
+	jobject view = callback_data_view(&env, d);
+	if (!view)
+		return;
+
+	J__SurfaceView__frameUpdated(env, view);
+	callback_done(env, view);
+}
+
 JNIEXPORT jlong JNICALL Java_android_view_SurfaceView_native_1constructor(JNIEnv *env, jobject this, jobject context, jobject attrs)
 {
 	GtkWidget *wrapper = g_object_ref(wrapper_widget_new());
@@ -305,6 +318,8 @@ JNIEXPORT jlong JNICALL Java_android_view_SurfaceView_native_1constructor(JNIEnv
 	g_signal_connect(dummy, "resize", G_CALLBACK(on_resize), callback_data);
 	g_signal_connect(dummy, "realize", G_CALLBACK(on_realize), callback_data);
 	g_signal_connect(dummy, "unrealize", G_CALLBACK(on_unrealize), callback_data);
+	SURFACE_VIEW_WIDGET(dummy)->texture_callback = surface_view_on_texture;
+	SURFACE_VIEW_WIDGET(dummy)->texture_callback_data = callback_data;
 
 	return _INTPTR(graphics_offload);
 }
@@ -432,6 +447,7 @@ JNIEXPORT jlong JNICALL Java_android_view_TextureView_native_1constructor(JNIEnv
 
 	g_signal_connect(dummy, "resize", G_CALLBACK(texture_view_on_resize), callback_data);
 	g_signal_connect(dummy, "unrealize", G_CALLBACK(texture_view_on_unrealize), callback_data);
+	SURFACE_VIEW_WIDGET(dummy)->never_blocks = TRUE;
 	SURFACE_VIEW_WIDGET(dummy)->texture_callback = texture_view_on_texture;
 	SURFACE_VIEW_WIDGET(dummy)->texture_callback_data = callback_data;
 

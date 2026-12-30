@@ -407,7 +407,7 @@ EGLSurface bionic_eglCreateWindowSurface(EGLDisplay display, EGLConfig config, s
 			atl_surface->renderbuffer_format = GL_STENCIL_INDEX8;
 			atl_surface->renderbuffer_attachment = GL_STENCIL_ATTACHMENT;
 		}
-		atl_surface->blocks = !atl_surface->surface_view_widget->texture_callback;
+		atl_surface->blocks = !atl_surface->surface_view_widget->never_blocks;
 		atl_surface->egl_display = display;
 		for (int i = 0; i < MAX_BUFFERS + 1; i++) {
 			for (int j = 0; j < MAX_PLANES; j++)
@@ -697,6 +697,17 @@ EGLBoolean bionic_eglMakeCurrent(EGLDisplay display, EGLSurface draw, EGLSurface
 		acquire_back_buffer(atl_surface, native_window, 100000); // 100ms
 	else
 		glBindFramebuffer(GL_FRAMEBUFFER, atl_surface->back_buffer->gl_framebuffer);
+	if (ret) {
+		/* The first time a context is made current, its viewport and scissor rectangle are set to the size of the
+		 * draw surface (EGL 1.5, section 3.7.3). Apps count on it: MapLibre assumes that viewport and never sets
+		 * it itself. The context is made current without a surface here, which leaves both at 0x0. */
+		GLint viewport[4] = {0, 0, 0, 0};
+		glGetIntegerv(GL_VIEWPORT, viewport);
+		if (viewport[2] == 0 && viewport[3] == 0) {
+			glViewport(0, 0, native_window->width, native_window->height);
+			glScissor(0, 0, native_window->width, native_window->height);
+		}
+	}
 	return ret;
 }
 

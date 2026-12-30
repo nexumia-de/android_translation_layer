@@ -802,15 +802,17 @@ public class Parcel {
 	}
 
 	public IBinder readStrongBinder() {
-		int index = readInt();
-		if (index != -1)
-			return binders.get(index);
-		else
+		/* past the end Android reads a null binder (readInt gives 0 there, which is a valid index) */
+		if (pos >= size)
 			return null;
+		int index = readInt();
+		if (index < 0 || binders == null || index >= binders.size())
+			return null;
+		return binders.get(index);
 	}
 
-	public void writeStrongInterface(IInterface binder) {
-		writeInt(binder == null ? -1 : 0);
+	public void writeStrongInterface(IInterface val) {
+		writeStrongBinder(val == null ? null : val.asBinder());
 	}
 
 	public void writeBinderArray(IBinder[] array) {
