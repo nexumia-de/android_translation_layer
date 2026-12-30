@@ -543,7 +543,9 @@ static void buffer_export_dmabuf(struct atl_surface_buffer *buffer)
 	if (!export_query(display, buffer->egl_image, &fourcc, &n_planes, &modifier) || n_planes < 1 || n_planes > MAX_PLANES)
 		return;
 	int fds[MAX_PLANES] = {-1, -1, -1, -1};
-	if (!export(display, buffer->egl_image, fds, buffer->dmabuf.strides, buffer->dmabuf.offsets)) {
+	/* Mesa's software renderer (llvmpipe) reports success without a file descriptor; a texture made
+	 * of that aborted in GTK (gdk_dmabuf_do_download_mmap) when the first frame was drawn */
+	if (!export(display, buffer->egl_image, fds, buffer->dmabuf.strides, buffer->dmabuf.offsets) || fds[0] < 0) {
 		for (int i = 0; i < MAX_PLANES; i++) {
 			if (fds[i] >= 0)
 				close(fds[i]);
