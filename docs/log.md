@@ -1,5 +1,10 @@
 # Directory Update Log
 
+## 2026-12-30 (Linkify filters)
+* **DB Navigator 26.23.2 ended on a tap on a train's message** in "Journey information" (owner, three times): `NullPointerException` in a composable that reads `Linkify.sPhoneNumberMatchFilter` (was null) and `sPhoneNumberTransformFilter` (did not exist) and calls `addLinks(Spannable, Pattern, String, MatchFilter, TransformFilter)` (did not exist). `Linkify` now has the three public filters, the filter interfaces with their methods, and `addLinks` with a pattern, which sets `URLSpan`s like Android. Still nothing: `addLinks` with a mask.
+* Checked in a hidden cage with empty data, Hamburg Hbf to München Hbf: with the installed engine the tap on the message ended the app with the same exception; with the CI build the "Notifications" page shows both messages. `LinkifyTest` passes on Android (CI) and in ATL with the CI build (5 of 5, run as a single class). F-Droid and DHL start.
+* Lesson: `wl-pointer key` takes one key per `key` word (`key h key a ...`); typing a station works that way after a tap into the search field.
+
 ## 2026-12-30 (NumberPicker, AlertDialog sizes)
 * **DB Navigator: the departure time could not be changed** (owner): `NoSuchMethodError NumberPicker.setMinValue(int)` on every tap on the time; the class was an empty layout. `NumberPicker` is now a selector wheel drawn in Java (drag, fling, tap on the value above or below, wrapping, displayed values, formatter, listeners) in the sizes of Android's Material style. Not there: typing a number after a tap on the selected value.
 * **The share dialog was far too small** (owner): `AlertDialog`'s title, message, list and buttons are GTK's own widgets in the window's scaled box, so at scale 3 they had a third of their size. The style sheet now gives them Android's sizes in `px`, which are multiplied by the scale. The first item of a list is no longer shown as selected. This concerns every dialog made with `android.app.AlertDialog`.
