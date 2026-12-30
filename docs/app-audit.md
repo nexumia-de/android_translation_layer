@@ -139,7 +139,7 @@ Result: the store works. Its own code has only a handful of entries.
 | Journey search | `phone` | Owner, 2026-10-29. This walk stopped at "The process is taking longer than usual" and did not reach the form, not compared |
 | Login | `untested` | Fixed 2026-10-30, a real login not confirmed on record |
 | Tickets | `phone` | Visible, owner, 2026-10-30 |
-| Date and time picker | `works` | `NumberPicker` since 2026-12-30 (hidden cage, empty data) |
+| Date and time picker | `headless` | `NumberPicker` since 2026-12-30 (hidden cage, empty data) |
 | Nearby stations, map | `untested` | Problem 2; location off by default |
 | Whatever needs the camera | `missing` | Manifest asks for it; what uses it was not traced |
 | Whatever needs NFC | `partly` | ISO-DEP cards through PC/SC ([nfc](nfc.md)); no NDEF, MIFARE, raw frames, card emulation |
