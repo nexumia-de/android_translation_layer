@@ -96,8 +96,11 @@ the first try; the test app did not:
 | The `SurfaceView` alternated between its first two frames: without dmabufs a buffer is a GL texture, kept per buffer, and GTK's Vulkan renderer copies a GL texture once per texture object | fixed: a GL texture is made again for every frame (`buffer_texture`); dmabuf textures stay as they are |
 | An exception out of `Activity.onCreate` does not end the app: ATL prints "uncaught Java exception in activity_start" and shows an empty window | not changed; the smoke test counts the line as a crash |
 
-Both fixes are in the path without dmabufs, which the phone does not
-take (its buffers are dmabufs).
+Both fixes are in the path without dmabufs. ATL says once per process
+when it takes it (`ATL: SurfaceView buffers go to GTK as GL textures`;
+`run.sh` prints ATL's own lines for every start). The phone's buffers
+should be dmabufs ([decision](decisions/surface-textures.md)); that was
+not run with this engine, see [owner-checks.md](owner-checks.md).
 
 # Not covered
 

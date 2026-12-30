@@ -64,6 +64,8 @@ start() {
 	flatpak kill "$engine" 2>/dev/null
 	detail=$(tr -d '\000' <"$out/$name.log" 2>/dev/null | grep -a -m1 -E "$crash" | cut -c1-160)
 	[ -n "$detail" ] && result=crash
+	# what ATL itself reported, e.g. that SurfaceView buffers are GL textures here (no dmabufs)
+	tr -d '\000' <"$out/$name.log" 2>/dev/null | grep -a '^ATL: ' | sort | uniq -c
 	if [ "$result" = ok ] && ! "$tools/ci-smoke/check-shot.py" blank "$out/$name-3.png"; then
 		result=blank
 	fi

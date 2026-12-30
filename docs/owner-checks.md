@@ -51,14 +51,32 @@ Setup and how to run long series without the login being killed:
 
 ## PR #384: SurfaceView buffers without dmabufs
 
-The CI smoke test ([ci-smoke-test.md](ci-smoke-test.md)) made two changes
-in `src/libandroid/egl.c` for the path without dmabufs, which the phone
-should not take. CI has no GPU, so the phone's path was not run.
+The CI smoke test ([ci-smoke-test.md](ci-smoke-test.md)) changed
+`src/libandroid/egl.c` for buffers that reach GTK as GL textures instead
+of dmabufs. CI has no GPU and only runs that path; that the phone takes
+the dmabuf path is known from
+[the decision record](decisions/surface-textures.md), not from a run with
+this engine. The PR waits for this check before the engine goes to the
+phone for daily use.
 
-1. Install the engine of the PR's CI run (or of `phosh` once merged) and
-   start CoMaps and DB Navigator's "Nearby" map: the map appears and
-   follows a pan, as before.
-2. In the app's output there must be no line `ATL: SurfaceView buffers go
-   to GTK as GL textures` (that would mean the phone takes the changed
-   path after all; then compare the CPU load of a moving map with the
-   engine before the PR).
+Since the PR, ATL prints `ATL: SurfaceView buffers go to GTK as GL
+textures` once per process whenever a buffer takes the GL texture path,
+for every reason (no export extension, an export without a file
+descriptor, GTK refusing the dmabuf). In CI the line is in the test
+app's log and in the job's output.
+
+1. Install the engine of the PR's CI run (or of `phosh` once merged).
+   Start CoMaps with a downloaded map, hidden cage, and keep the log:
+   `tools/headless-shot.sh -d 60 -l comaps.log -x 'swipe 180 400 100 300'
+   -- flatpak run --env=GDK_DEBUG=dmabuf de.nexumia.atl.app.comaps.fdroid`
+2. Dmabuf path (expected): `tr -d '\000' < comaps.log | grep -a 'as GL'`
+   prints nothing, **and** `grep -a -i dmabuf comaps.log` shows GTK
+   importing the map's buffers (lines like "Vulkan uploaded ... dmabuf").
+   Both together: the first alone would also be empty if no frame was
+   drawn at all.
+3. Fallback (not expected): the `as GL textures` line is there. Then the PR
+   changed what the phone runs: compare the CPU load of a panned map
+   (`tools/perf-run.sh`) with the engine before the PR and write the
+   result into [performance.md](performance.md).
+4. Either way the map appears and follows the swipe in the screenshot;
+   the same for DB Navigator's "Nearby".
