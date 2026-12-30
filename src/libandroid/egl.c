@@ -825,8 +825,8 @@ static GdkTexture *buffer_gl_texture(struct atl_surface_buffer *buffer, gboolean
 }
 
 /*
- * Main thread. The texture of the buffer's current allocation, made the first time
- * the allocation is shown and kept: GTK's renderer imports it once, and the
+ * Main thread. The texture of the buffer's current allocation, for a dmabuf made the
+ * first time the allocation is shown and kept: GTK's renderer imports it once, and the
  * compositor can be given the dmabuf (graphics offload). GTK treats a texture as
  * immutable; that holds here in the sense that matters: GTK never reads the buffer
  * while the app renders into it (the buffer is not free while GTK holds the texture),
@@ -836,7 +836,12 @@ static GdkTexture *buffer_gl_texture(struct atl_surface_buffer *buffer, gboolean
 static GdkTexture *buffer_texture(struct atl_surface_buffer *buffer, SurfaceViewWidget *surface_view_widget)
 {
 	gboolean opaque = surface_view_widget->opaque;
-	if (buffer->texture && (buffer->texture_allocation != buffer->allocation || buffer->texture_opaque != opaque)) {
+	/* A GL texture is made again for every frame: only a renderer that draws with GL takes it as it
+	 * is. GTK's Vulkan renderer (also the default without a GPU, on lavapipe) and everything else
+	 * that downloads a texture copy it once and keep the copy for the texture object, so each buffer
+	 * showed its first frame for good and a view rendering on alternated between two old pictures. */
+	if (buffer->texture && (buffer->texture_allocation != buffer->allocation || buffer->texture_opaque != opaque ||
+	                        !GDK_IS_DMABUF_TEXTURE(buffer->texture))) {
 		/* no one else holds it (the buffer was free), so this frees it */
 		g_object_remove_toggle_ref(G_OBJECT(buffer->texture), buffer_texture_toggled, buffer);
 		buffer->texture = NULL;
