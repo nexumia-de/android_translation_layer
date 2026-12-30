@@ -780,7 +780,7 @@ static GdkTexture *buffer_dmabuf_texture(struct atl_surface_buffer *buffer, gboo
 	if (!texture) {
 		static gboolean warned = FALSE;
 		if (!warned)
-			fprintf(stderr, "ATL: SurfaceView buffers go to GTK as GL textures: %s\n", error->message);
+			fprintf(stderr, "ATL: GTK made no dmabuf texture of a SurfaceView buffer: %s\n", error->message);
 		warned = TRUE;
 		g_error_free(error);
 		dmabuf_texture_free(fds);
@@ -850,8 +850,15 @@ static GdkTexture *buffer_texture(struct atl_surface_buffer *buffer, SurfaceView
 		GdkTexture *texture = NULL;
 		if (!buffer->surface->no_dmabuf)
 			texture = buffer_dmabuf_texture(buffer, opaque, gtk_widget_get_display(GTK_WIDGET(surface_view_widget)));
-		if (!texture)
+		if (!texture) {
+			/* said once, whatever the reason (no export, an export without a file descriptor, GTK refused
+			 * it): this path costs an import per frame and cannot be offloaded */
+			static gboolean warned = FALSE;
+			if (!warned)
+				fprintf(stderr, "ATL: SurfaceView buffers go to GTK as GL textures\n");
+			warned = TRUE;
 			texture = buffer_gl_texture(buffer, opaque, GTK_WIDGET(surface_view_widget));
+		}
 		g_object_add_toggle_ref(G_OBJECT(texture), buffer_texture_toggled, buffer);
 		g_object_unref(texture);
 		buffer->texture = texture;
