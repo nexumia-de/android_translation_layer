@@ -1,5 +1,28 @@
 # Directory Update Log
 
+## 2026-12-30 (Linkify filters)
+* **DB Navigator 26.23.2 ended on a tap on a train's message** in "Journey information" (owner, three times): `NullPointerException` in a composable that reads `Linkify.sPhoneNumberMatchFilter` (was null) and `sPhoneNumberTransformFilter` (did not exist) and calls `addLinks(Spannable, Pattern, String, MatchFilter, TransformFilter)` (did not exist). `Linkify` now has the three public filters, the filter interfaces with their methods, and `addLinks` with a pattern, which sets `URLSpan`s like Android. Still nothing: `addLinks` with a mask.
+* Checked in a hidden cage with empty data, Hamburg Hbf to München Hbf: with the installed engine the tap on the message ended the app with the same exception; with the CI build the "Notifications" page shows both messages. `LinkifyTest` passes on Android (CI) and in ATL with the CI build (5 of 5, run as a single class). F-Droid and DHL start.
+* Lesson: `wl-pointer key` takes one key per `key` word (`key h key a ...`); typing a station works that way after a tap into the search field.
+
+## 2026-12-30 (NumberPicker, AlertDialog sizes)
+* **DB Navigator: the departure time could not be changed** (owner): `NoSuchMethodError NumberPicker.setMinValue(int)` on every tap on the time; the class was an empty layout. `NumberPicker` is now a selector wheel drawn in Java (drag, fling, tap on the value above or below, wrapping, displayed values, formatter, listeners) in the sizes of Android's Material style. Not there: typing a number after a tap on the selected value.
+* **The share dialog was far too small** (owner): `AlertDialog`'s title, message, list and buttons are GTK's own widgets in the window's scaled box, so at scale 3 they had a third of their size. The style sheet now gives them Android's sizes in `px`, which are multiplied by the scale. The first item of a list is no longer shown as selected. This concerns every dialog made with `android.app.AlertDialog`.
+* Checked in a hidden cage at the phone's mode (1116x2484, scale 3), host build, empty data: the time picker opens, drag, tap and fling turn the wheels, "Done" takes the time over; the share dialog before and after through an `ACTION_SEND` chooser from a test activity, a tap on Copy closes it. Not tried: sharing a connection in DB Navigator itself (typing a station does not work in the cage). Conformance `NumberPickerTest`.
+* Seen, not changed: the time field next to Departure/Arrival breaks "03 : 15" into two lines.
+
+## 2026-12-28 (generic URL schemes in launchers)
+* **Opening a `.flatpak` file started CoMaps** instead of the software installer. CoMaps and komoot have intent filters for `file` (with a MIME type or path pattern), and the launcher claimed `x-scheme-handler/file` for them. GLib asks a URI's scheme handler before the file type's, so the app got every `file://` URI. Launchers no longer claim `file`, `content` and `data` (like `http`/`https` before); `update-apps.sh` removes them from installed apps when it moves them to a new engine.
+* Not covered: apps cannot be chosen for their file types (e.g. GPX) from a file manager; that would need the filters' MIME types in the launcher.
+
+## 2026-12-28 (WindowInspector)
+* **Claude ended when the owner opened an image** (`--sdk-int 32`): `NoClassDefFoundError android.view.inspector.WindowInspector` from a Compose frame callback; the class (API 29) did not exist. New `WindowInspector.getGlobalWindowViews()`: the decor views of the shown windows (activities, dialogs) and the views from `WindowManager.addView()`. `PopupWindow` content views are not listed.
+* Checked: the new step of `ViewRedrawTest` passes in a hidden cage with the CI build (the `conformance` suite is skipped in CI, no display). **Opening an image was not tried**: in a hidden cage the items of Claude's attach menu ("+", a Compose popup) do not react to `wl-pointer` taps, with the installed engine either, and the owner's recent chats had no image.
+
+## 2026-12-28 (TextView.isFallbackLineSpacing)
+* **Duolingo 6.109.5 ended when a lesson opened** (owner; seen with a chess practice lesson and the daily puzzle, at `--sdk-int 32`): `NoSuchMethodError TextView.isFallbackLineSpacing()` while the speech bubble of the lesson screen was measured; ATL had only the setter. The setter now keeps its value and the getter returns it (default true).
+* Checked in a hidden cage with a copy of the owner's data and the CI build: the chess practice lesson opens and shows its puzzle; nothing was completed. Not tried: language lessons, the daily puzzle.
+
 ## 2026-12-28 (Spinner popup at density 3)
 * **The day dropdown of 40C3 Schedule did not open on the phone** (output scale 3), while it did in the test at scale 2. GtkDropDown asks for a popup as wide as itself, but its own width is in app pixels (it is inside the window's scaled box) and the popup's is in GTK's: at scale 3 the popup was asked to be wider than the screen, and the compositor did not show it. The request is now divided by the density scale.
 * Lesson: try popups at the phone's mode (1116x2484, scale 3), not only at the test default.
