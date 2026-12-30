@@ -1,5 +1,11 @@
 # Directory Update Log
 
+## 2026-12-30 (NumberPicker, AlertDialog sizes)
+* **DB Navigator: the departure time could not be changed** (owner): `NoSuchMethodError NumberPicker.setMinValue(int)` on every tap on the time; the class was an empty layout. `NumberPicker` is now a selector wheel drawn in Java (drag, fling, tap on the value above or below, wrapping, displayed values, formatter, listeners) in the sizes of Android's Material style. Not there: typing a number after a tap on the selected value.
+* **The share dialog was far too small** (owner): `AlertDialog`'s title, message, list and buttons are GTK's own widgets in the window's scaled box, so at scale 3 they had a third of their size. The style sheet now gives them Android's sizes in `px`, which are multiplied by the scale. The first item of a list is no longer shown as selected. This concerns every dialog made with `android.app.AlertDialog`.
+* Checked in a hidden cage at the phone's mode (1116x2484, scale 3), host build, empty data: the time picker opens, drag, tap and fling turn the wheels, "Done" takes the time over; the share dialog before and after through an `ACTION_SEND` chooser from a test activity, a tap on Copy closes it. Not tried: sharing a connection in DB Navigator itself (typing a station does not work in the cage). Conformance `NumberPickerTest`.
+* Seen, not changed: the time field next to Departure/Arrival breaks "03 : 15" into two lines.
+
 ## 2026-12-28 (generic URL schemes in launchers)
 * **Opening a `.flatpak` file started CoMaps** instead of the software installer. CoMaps and komoot have intent filters for `file` (with a MIME type or path pattern), and the launcher claimed `x-scheme-handler/file` for them. GLib asks a URI's scheme handler before the file type's, so the app got every `file://` URI. Launchers no longer claim `file`, `content` and `data` (like `http`/`https` before); `update-apps.sh` removes them from installed apps when it moves them to a new engine.
 * Not covered: apps cannot be chosen for their file types (e.g. GPX) from a file manager; that would need the filters' MIME types in the launcher.

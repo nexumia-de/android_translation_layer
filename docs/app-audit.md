@@ -139,7 +139,7 @@ Result: the store works. Its own code has only a handful of entries.
 | Journey search | `phone` | Owner, 2026-10-29. This walk stopped at "The process is taking longer than usual" and did not reach the form, not compared |
 | Login | `untested` | Fixed 2026-10-30, a real login not confirmed on record |
 | Tickets | `phone` | Visible, owner, 2026-10-30 |
-| Date and time picker | `untested` | `NumberPicker` absent (63 obfuscated call sites). Would crash if the app's picker uses it. **Test first** |
+| Date and time picker | `works` | `NumberPicker` since 2026-12-30 (hidden cage, empty data) |
 | Nearby stations, map | `untested` | Problem 2; location off by default |
 | Whatever needs the camera | `missing` | Manifest asks for it; what uses it was not traced |
 | Whatever needs NFC | `partly` | ISO-DEP cards through PC/SC ([nfc](nfc.md)); no NDEF, MIFARE, raw frames, card emulation |
@@ -193,7 +193,7 @@ cause.
 | Background jobs | `headless` | `TourUploadJobService` asks for a reschedule each run; ATL reran it at once (backoff 0), about 5000 runs in 30 s on the owner's phone. Fixed with Android's backoff, 2026-11-15 |
 | HTTPS | `wrong` | On the owner's phone 2026-11-15, for 2 s at start, 66 requests failed with `Hostname … not verified (no certificates)` while many connections opened at once; later requests worked. Not reproduced with 64 parallel handshakes under `dalvikvm`. Suspect: wolfJSSE shares one session object per host between connections (`WolfSSLAuthStore.getSession` resumes the cached object with the new `WolfSSLSession`); upstream wolfssljni removes the entry on lookup |
 | Watches and sensors (Bluetooth LE) | `untested` | `BluetoothLeAdvertiser` and others missing |
-| Number pickers | `missing` | `NumberPicker` (51 own calls) |
+| Number pickers | `untested` | `NumberPicker` (51 own calls), implemented 2026-12-30 |
 | Drag and drop | `missing` | `DragEvent` |
 | Web pages in the app | `missing` | `WebResourceError`, `WebViewClient.onReceivedError` and more (23 own calls) |
 | Premium purchases | `out of scope` | Google Play billing |
@@ -219,7 +219,7 @@ Result (2026-11-15, owner's account): home, Routes tab, map, location and route 
 | Picture in picture | `missing` | `PictureInPictureParams$Builder` |
 | Calendar reminders | `missing` | `CalendarContract`, `ContentProviderOperation` |
 | Dialogs with lists | `missing` | `AlertDialog.Builder.setSingleChoiceItems` (11 own calls), `setMultiChoiceItems`, `setAdapter` |
-| Screens with a number picker | `missing` | `NumberPicker` (12 own calls) |
+| Screens with a number picker | `untested` | `NumberPicker` (12 own calls), implemented 2026-12-30 |
 | Purchases | `out of scope` | Google Play billing |
 
 Result: not usable yet, but sign-in and the first steps are open to testing. The look of buttons and text is the next visible problem.
@@ -260,7 +260,7 @@ No stub log yet.
 | Calls on the watch | `missing` | No telephony state on the phone side |
 | Music control | `missing` | `MediaController$TransportControls`, `AudioManager.dispatchMediaKeyEvent` |
 | Do not disturb | `missing` | Reported as not granted, the desktop owns it |
-| Settings with number pickers | `missing` | `NumberPicker` (170 own calls) |
+| Settings with number pickers | `untested` | `NumberPicker` (170 own calls), implemented 2026-12-30 |
 | Quick settings tiles | `out of scope` | No Android quick settings on Phosh |
 | Background sync, alarms | `untested` | Needs the watch |
 
