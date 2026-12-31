@@ -40,13 +40,6 @@ public class LayoutBarrierTest extends ActivityInstrumentationTestCase2<DrawActi
 		Thread.sleep(500);
 	}
 
-	/*
-	 * The activity is not finished (no super.tearDown()): ATL ends the process when the last
-	 * activity finishes, also under instrumentation, and the result would never be reported.
-	 */
-	@Override
-	protected void tearDown() {}
-
 	public void testViewPostAfterAddViewSeesTheLaidOutChild() throws Exception {
 		final CountDownLatch ran = new CountDownLatch(1);
 		final AtomicInteger width = new AtomicInteger(-1);
