@@ -1,5 +1,8 @@
 # Directory Update Log
 
+## 2026-12-31 (Duolingo: end of lesson page stood still)
+* **The page after a lesson showed nothing for seconds, then parts of it jumped in** (owner): its picture is a Rive `TextureView` of 2574x1584 in a 744 px wide window. With 4x MSAA freedreno splits it into 1353 bins on the Adreno 810, above the 1024 its binning pass covers: 170 to 242 ms of GPU per frame. `ATL_TEXTURE_VIEW_MAX_PIXELS` ([variables](environment-variables.md)) gives larger views smaller buffers, scaled up when drawn; 2.2 million for Duolingo in [app-defaults.txt](app-defaults.md). Measured on the phone (hidden window, same lesson): 1890x1163, 750 bins, 2 to 3 ms per frame; the "Perfect lesson!" banner, missing before, is shown. Limit: the app is told the smaller size, so touches in a view above the limit are off for apps that map them with it; Duolingo's chess board (2.1 million at scale 3) stays below.
+
 ## 2026-12-31 (CoMaps: native heap leak)
 * **CoMaps grew by about 36 MB/s and made the phone stutter** (owner): `setPadding`, `setBackgroundColor`, `setBackgroundDrawable`, `setTextColor` and the TextView font made a new `GtkCssProvider` on every call; the old one was removed from the style context, but ATL's own reference was never dropped. CoMaps with a downloaded map sets the same padding and background thousands of times a second. `widget_set_css()` (`util.c`) now keeps one provider per widget and purpose and returns when the rules did not change. Found by sampling the heap of a test instance (it was full of the rules' text).
 
