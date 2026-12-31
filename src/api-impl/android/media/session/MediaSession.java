@@ -4,6 +4,7 @@ import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.app.PendingIntent;
 import android.atl.annotation.Export;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.media.AudioAttributes;
@@ -12,11 +13,14 @@ import android.media.MediaMetadata;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.Process;
 import android.os.ResultReceiver;
 import java.util.List;
 
 public class MediaSession {
 
+	private final Context context;
+	private final Token token = new Token();
 	private List<QueueItem> queue;
 
 	public static final class Token {}
@@ -31,10 +35,36 @@ public class MediaSession {
 		}
 	}
 
-	public MediaSession(Context context, String tag) {}
+	public MediaSession(@NonNull Context context, @NonNull String tag) {
+		this(context, tag, null);
+	}
+
+	/* sessionInfo is for controllers in other apps, which ATL does not have */
+	public MediaSession(@NonNull Context context, @NonNull String tag, @Nullable Bundle sessionInfo) {
+		if (context == null)
+			throw new IllegalArgumentException("context cannot be null.");
+		if (tag == null || tag.isEmpty())
+			throw new IllegalArgumentException("tag cannot be null or empty");
+		this.context = context;
+	}
 
 	public Token getSessionToken() {
-		return new Token();
+		return token;
+	}
+
+	/**
+	 * Commands only come from the desktop (MPRIS), which has no package; name the app itself, so that
+	 * libraries trust the sender. Android throws when this is called outside of a callback, ATL does not.
+	 */
+	@NonNull
+	public MediaSessionManager.RemoteUserInfo getCurrentControllerInfo() {
+		return new MediaSessionManager.RemoteUserInfo(context.getPackageName(), Process.myPid(), Process.myUid());
+	}
+
+	/* events go to controllers in other apps, which ATL does not have */
+	public void sendSessionEvent(@NonNull String event, @Nullable Bundle extras) {
+		if (event == null || event.isEmpty())
+			throw new IllegalArgumentException("event cannot be null or empty");
 	}
 
 	public void setFlags(int flags) {}
@@ -48,6 +78,8 @@ public class MediaSession {
 	}
 
 	public void setMediaButtonReceiver(PendingIntent pendingIntent) {}
+
+	public void setMediaButtonBroadcastReceiver(@Nullable ComponentName broadcastReceiver) {}
 
 	public void setActive(boolean active) {}
 

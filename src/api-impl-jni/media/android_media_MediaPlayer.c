@@ -8,11 +8,14 @@
 /* A MediaPlayer is an ATLPlayer (audio only). Its GStreamer pipeline (and
  * the threads that come with it) exists from the first call that needs it,
  * the Java side creates the player then, until a few seconds after playback
- * has ended. start() builds it again when it was released. */
+ * has ended. start() builds it again when it was released.
+ * The app may call from any thread while the completion arrives on the main
+ * thread: the struct lives until the player has dropped it (media_player_free). */
 
 struct media_player {
 	ATLPlayer *player;
 	jobject media_player; // global ref
+	GMutex lock;          // listener
 	jobject listener;     // global ref or NULL
 };
 
@@ -20,9 +23,27 @@ static void on_ended(ATLPlayer *player, gpointer user_data)
 {
 	struct media_player *mp = user_data;
 	JNIEnv *env = get_jni_env();
+	jobject listener;
+
+	g_mutex_lock(&mp->lock);
+	listener = mp->listener ? (*env)->NewLocalRef(env, mp->listener) : NULL;
+	g_mutex_unlock(&mp->lock);
+	if (listener) {
+		J__MediaPlayer__OnCompletionListener__onCompletion(env, listener, mp->media_player);
+		(*env)->DeleteLocalRef(env, listener);
+	}
+}
+
+static void media_player_free(gpointer data)
+{
+	struct media_player *mp = data;
+	JNIEnv *env = get_jni_env();
 
 	if (mp->listener)
-		J__MediaPlayer__OnCompletionListener__onCompletion(env, mp->listener, mp->media_player);
+		_UNREF(mp->listener);
+	_UNREF(mp->media_player);
+	g_mutex_clear(&mp->lock);
+	g_free(mp);
 }
 
 JNIEXPORT jlong JNICALL Java_android_media_MediaPlayer_native_1create(JNIEnv *env, jobject this, jstring path_jstr)
@@ -32,7 +53,8 @@ JNIEXPORT jlong JNICALL Java_android_media_MediaPlayer_native_1create(JNIEnv *en
 
 	mp->player = atl_player_new(path);
 	mp->media_player = _REF(this);
-	atl_player_set_ended_func(mp->player, on_ended, mp);
+	g_mutex_init(&mp->lock);
+	atl_player_set_ended_func(mp->player, on_ended, mp, media_player_free);
 	(*env)->ReleaseStringUTFChars(env, path_jstr, path);
 	return _INTPTR(mp);
 }
@@ -40,10 +62,14 @@ JNIEXPORT jlong JNICALL Java_android_media_MediaPlayer_native_1create(JNIEnv *en
 JNIEXPORT void JNICALL Java_android_media_MediaPlayer_native_1setOnCompletionListener(JNIEnv *env, jclass this, jlong ptr, jobject listener)
 {
 	struct media_player *mp = _PTR(ptr);
+	jobject old;
 
-	if (mp->listener)
-		_UNREF(mp->listener);
+	g_mutex_lock(&mp->lock);
+	old = mp->listener;
 	mp->listener = listener ? _REF(listener) : NULL;
+	g_mutex_unlock(&mp->lock);
+	if (old)
+		_UNREF(old);
 }
 
 JNIEXPORT void JNICALL Java_android_media_MediaPlayer_native_1start(JNIEnv *env, jclass this, jlong ptr, jfloat volume)
@@ -89,11 +115,7 @@ JNIEXPORT void JNICALL Java_android_media_MediaPlayer_native_1release(JNIEnv *en
 {
 	struct media_player *mp = _PTR(ptr);
 
-	atl_player_free(mp->player);
-	if (mp->listener)
-		_UNREF(mp->listener);
-	_UNREF(mp->media_player);
-	g_free(mp);
+	atl_player_free(mp->player); // frees mp, now or when a completion call that is running has returned
 }
 
 JNIEXPORT jint JNICALL Java_android_media_MediaPlayer_native_1getDuration(JNIEnv *env, jclass this, jlong ptr)

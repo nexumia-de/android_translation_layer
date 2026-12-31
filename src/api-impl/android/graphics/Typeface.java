@@ -56,6 +56,7 @@ public class Typeface {
 		this.style = style;
 	}
 
+	/* returns the style bits (BOLD, ITALIC) as a digit, then the fontconfig family */
 	private static native String nativeAddFontFile(String path, boolean onMainThread);
 
 	/* fontconfig needs a file, and the bytes of an app's font are often not one */
@@ -89,8 +90,11 @@ public class Typeface {
 	}
 
 	private static Typeface fromFile(String path) {
+		/* a bold or italic font file gives a bold or italic typeface, as on Android: an app
+		 * that loads the files of a family one by one (Compose's FontFamily) got the
+		 * regular face for each of them */
 		String family = nativeAddFontFile(path, Looper.myLooper() == Looper.getMainLooper());
-		return family != null ? new Typeface(family, NORMAL) : DEFAULT;
+		return family != null ? new Typeface(family.substring(1), family.charAt(0) - '0') : DEFAULT;
 	}
 
 	public static Typeface createFromAsset(AssetManager mgr, String path) {

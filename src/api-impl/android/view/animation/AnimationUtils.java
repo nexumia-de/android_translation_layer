@@ -1,6 +1,7 @@
 package android.view.animation;
 
 import android.content.Context;
+import android.content.res.Resources;
 import android.content.res.XmlResourceParser;
 import android.util.AttributeSet;
 import android.util.Xml;
@@ -13,9 +14,13 @@ public class AnimationUtils {
 		return System.currentTimeMillis();
 	}
 
-	/* PathInterpolator still runs linear, but callers must never get null */
 	public static Interpolator loadInterpolator(Context context, int id) {
-		try (XmlResourceParser parser = context.getResources().getXml(id)) {
+		return loadInterpolator(context.getResources(), context.getTheme(), id);
+	}
+
+	/* the interpolators ATL has; callers must never get null */
+	public static Interpolator loadInterpolator(Resources res, Resources.Theme theme, int id) {
+		try (XmlResourceParser parser = res.getXml(id)) {
 			int type;
 			while ((type = parser.next()) != XmlPullParser.START_TAG && type != XmlPullParser.END_DOCUMENT) {}
 			AttributeSet attrs = Xml.asAttributeSet(parser);
@@ -28,14 +33,12 @@ public class AnimationUtils {
 				case "accelerateDecelerateInterpolator":
 					return new AccelerateDecelerateInterpolator();
 				case "pathInterpolator":
-					return new PathInterpolator(attrs.getAttributeFloatValue(ns, "controlX1", 0f),
-					                            attrs.getAttributeFloatValue(ns, "controlY1", 0f),
-					                            attrs.getAttributeFloatValue(ns, "controlX2", 1f),
-					                            attrs.getAttributeFloatValue(ns, "controlY2", 1f));
+					return new PathInterpolator(res, theme, attrs);
 				default:
 					return new LinearInterpolator();
 			}
 		} catch (Exception e) {
+			android.util.Log.w("AnimationUtils", "interpolator " + Integer.toHexString(id) + " not loaded", e);
 			return new LinearInterpolator();
 		}
 	}

@@ -20,6 +20,9 @@
 #             wl-pointer (tools/phone-setup.sh tools); "wl-pointer -s WxH
 #             ..." does more, and wlrctl can type text and keys
 #   -w SEC    seconds to wait after each step (default: 2)
+#   -c NAME   compositor: cage (default) or sway. cage 0.1.5 (Ubuntu 24.04)
+#             aborts when the output's mode is set; sway takes the mode from
+#             its configuration and shows the app's window without borders
 #
 # cage shows the app maximized, like Phosh. It renders on the GPU through
 # the render node; set WLR_RENDERER=pixman to render in software. The app
@@ -35,10 +38,11 @@ scale=2
 
 steps=
 step_wait=2
+compositor=cage
 
 usage() { awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit "${1:-0}"; }
 
-while getopts "o:d:l:m:s:x:w:h" opt; do
+while getopts "o:d:l:m:s:x:w:c:h" opt; do
 	case $opt in
 	o) out=$OPTARG ;;
 	d) delay=$OPTARG ;;
@@ -48,6 +52,7 @@ while getopts "o:d:l:m:s:x:w:h" opt; do
 	x) steps="$steps$OPTARG
 " ;;
 	w) step_wait=$OPTARG ;;
+	c) compositor=$OPTARG ;;
 	h) usage 0 ;;
 	*) usage 1 ;;
 	esac
@@ -56,8 +61,13 @@ shift $((OPTIND - 1))
 [ "${1:-}" = "--" ] && shift
 [ $# -gt 0 ] || usage 1
 
-tools="cage wlr-randr grim dbus-run-session"
-[ -n "$steps" ] && tools="$tools wl-pointer"
+case $compositor in
+cage) tools="cage wlr-randr grim dbus-run-session" ;;
+sway) tools="sway grim dbus-run-session" ;;
+*) usage 1 ;;
+esac
+# only the steps that click need wl-pointer
+case $steps in *tap*|*swipe*|*wl-pointer*) tools="$tools wl-pointer" ;; esac
 for tool in $tools; do
 	command -v "$tool" >/dev/null || { echo "$tool not found" >&2; exit 1; }
 done
@@ -82,28 +92,36 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 # cage's own client only reports the socket name and keeps cage running;
-# the app connects as a second client.
+# the app connects as a second client. sway is stopped itself.
 export XDG_RUNTIME_DIR="$run"
-unset WAYLAND_DISPLAY DISPLAY
-WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 \
-	cage -- sh -c 'echo $$ >"$XDG_RUNTIME_DIR/client.pid"
-		echo "$WAYLAND_DISPLAY" >"$XDG_RUNTIME_DIR/display"
-		exec sleep infinity' \
-	>"$run/cage.log" 2>&1 &
+unset WAYLAND_DISPLAY DISPLAY SWAYSOCK
+if [ "$compositor" = sway ]; then
+	printf '%s\n' "output HEADLESS-1 mode $mode scale $scale" "default_border none" "default_floating_border none" \
+		"exec echo \$WAYLAND_DISPLAY >$run/display" >"$run/sway.conf"
+	WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 \
+		sh -c 'echo $$ >"$XDG_RUNTIME_DIR/client.pid"; exec sway -c "$XDG_RUNTIME_DIR/sway.conf"' \
+		>"$run/cage.log" 2>&1 &
+else
+	WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 \
+		cage -- sh -c 'echo $$ >"$XDG_RUNTIME_DIR/client.pid"
+			echo "$WAYLAND_DISPLAY" >"$XDG_RUNTIME_DIR/display"
+			exec sleep infinity' \
+		>"$run/cage.log" 2>&1 &
+fi
 cage_pid=$!
 i=0
 until [ -s "$run/display" ]; do
 	i=$((i + 1))
 	[ $i -le 100 ] && kill -0 "$cage_pid" 2>/dev/null || {
 		cat "$run/cage.log" >&2
-		echo "cage did not start" >&2
+		echo "$compositor did not start" >&2
 		exit 1
 	}
 	sleep 0.1
 done
 WAYLAND_DISPLAY=$(cat "$run/display")
 export WAYLAND_DISPLAY
-wlr-randr --output HEADLESS-1 --custom-mode "$mode" --scale "$scale"
+[ "$compositor" = sway ] || wlr-randr --output HEADLESS-1 --custom-mode "$mode" --scale "$scale"
 
 dbus-run-session -- sh -c 'echo $$ >"$0/app.pid"; exec "$@"' "$run" "$@" >"$run/app.log" 2>&1 &
 app_pid=$!
@@ -140,5 +158,7 @@ $step" || { echo "Step failed: $step" >&2; exit 1; }
 	wait_alive "$step_wait"
 done <"$run/steps"
 if [ -n "$applog" ]; then cp "$run/app.log" "$applog"; fi
+# the compositor ended (the app then has no display)
+kill -0 "$cage_pid" 2>/dev/null || { cat "$run/cage.log" >&2; echo "$compositor ended" >&2; exit 1; }
 grim "$out"
 echo "Saved $out ($mode, scale $scale)"

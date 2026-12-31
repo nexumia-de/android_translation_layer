@@ -19,7 +19,8 @@ package android.app;
 import android.content.SharedPreferences;
 import android.system.ErrnoException;
 // import android.os.FileUtils;
-// import android.os.Looper;
+import android.os.Handler;
+import android.os.Looper;
 import android.system.Os;
 import android.system.StructStat;
 import android.util.Log;
@@ -467,29 +468,29 @@ public final class SharedPreferencesImpl implements SharedPreferences {
 			return mcr.writeToDiskResult;
 		}
 
-		private void notifyListeners(final MemoryCommitResult mcr) { /*
-		     if (mcr.listeners == null || mcr.keysModified == null
-|| mcr.keysModified.size() == 0) {
-			 return;
-		     }
-		     if (Looper.myLooper() == Looper.getMainLooper()) {
-			 for (int i = mcr.keysModified.size() - 1; i >= 0; i--) {
-			     final String key = mcr.keysModified.get(i);
-			     for (OnSharedPreferenceChangeListener listener : mcr.listeners) {
-				 if (listener != null) {
-				     listener.onSharedPreferenceChanged(SharedPreferencesImpl.this, key);
-				 }
-			     }
-			 }
-		     } else {
-			 // Run this function on the main thread.
-			 ActivityThread.sMainThreadHandler.post(new Runnable() {
-				 public void run() {
-				     notifyListeners(mcr);
-				 }
-			     });
-		     }
-		 */
+		/* the listeners hear of every key that changed, on the main thread, as on Android
+		 * (androidx.preference's fragments learn of a switch that was turned this way) */
+		private void notifyListeners(final MemoryCommitResult mcr) {
+			if (mcr.listeners == null || mcr.keysModified == null || mcr.keysModified.size() == 0) {
+				return;
+			}
+			if (Looper.myLooper() == Looper.getMainLooper()) {
+				for (int i = mcr.keysModified.size() - 1; i >= 0; i--) {
+					final String key = mcr.keysModified.get(i);
+					for (OnSharedPreferenceChangeListener listener : mcr.listeners) {
+						if (listener != null) {
+							listener.onSharedPreferenceChanged(SharedPreferencesImpl.this, key);
+						}
+					}
+				}
+			} else {
+				// Run this function on the main thread.
+				new Handler(Looper.getMainLooper()).post(new Runnable() {
+					public void run() {
+						notifyListeners(mcr);
+					}
+				});
+			}
 		}
 	}
 

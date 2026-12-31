@@ -72,8 +72,8 @@ public class JobScheduler {
 					                                      .loadClass(className)
 					                                      .asSubclass(JobService.class);
 					if (!runningServices.containsKey(cls)) {
-						JobService service = cls.getConstructor().newInstance();
 						ATLLoadedApp atlLoadedApp = context.get_atl_loaded_app();
+						JobService service = (JobService)atlLoadedApp.getComponentFactory().instantiateService(atlLoadedApp.class_loader, className, null);
 						service.attachBaseContext(atlLoadedApp.createContext(null, null,
 						                                                     atlLoadedApp.pkg.applicationInfo.theme));
 						service.onCreate();

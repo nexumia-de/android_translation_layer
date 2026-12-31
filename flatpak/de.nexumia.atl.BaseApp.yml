@@ -120,7 +120,7 @@ modules:
     sources:
       - type: git
         url: https://github.com/nexumia-de/art_standalone.git
-        commit: 9d73c1c2bfe35ccf7c4e4d1a3b3006bf48482a83
+        commit: 726860e0026668fefd0fa4fed81e1a2f419fe200
 
   - name: libopensles-standalone
     buildsystem: meson
@@ -218,6 +218,20 @@ modules:
     sources:
       - type: dir
         path: gms-maps/out
+
+  # The font Android apps expect as the system's default (res/fonts.xml). An app that draws its
+  # own text (Flutter) opens /system/fonts/Roboto-*.ttf; without them it took the first font
+  # file it could open, a monospace one.
+  - name: roboto
+    buildsystem: simple
+    build-commands:
+      - install -Dm644 -t /app/share/fonts/roboto Roboto*.ttf
+      - install -Dm644 LICENSE /app/share/licenses/roboto/LICENSE
+    sources:
+      - type: archive
+        url: https://github.com/googlefonts/roboto/releases/download/v2.138/roboto-android.zip
+        sha256: c825453253f590cfe62557733e7173f9a421fff103b00f57d33c4ad28ae53baf
+        strip-components: 0
 
   - name: cacerts
     buildsystem: simple

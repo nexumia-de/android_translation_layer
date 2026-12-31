@@ -199,10 +199,36 @@ public class NfcAdapter {
 					continue;
 				}
 				cards.put(reader, card);
-				/* PC/SC hands out ISO-DEP cards; whether one is NFC-A or NFC-B cannot be told
+				if (card.atlIsType2()) {
+					deliver(type2Tag(card));
+					continue;
+				}
+				/* otherwise an ISO-DEP card; whether it is NFC-A or NFC-B cannot be told
 				 * from the ATR, and NFC-A is by far the more common */
 				deliver(new Tag(readId(card), new String[] {"android.nfc.tech.IsoDep", "android.nfc.tech.NfcA"}, card));
 			}
+		}
+
+		/* A Type 2 tag (MIFARE Ultralight, NTAG): its NDEF message is read now, as Android
+		 * does, and kept with the tag */
+		private static Tag type2Tag(final PcscBackend.Card card) {
+			Type2Tag.Ndef ndef = null;
+			try {
+				ndef = Type2Tag.readNdef(new Type2Tag.Io() {
+					@Override
+					public byte[] transceive(byte[] command) throws IOException {
+						return card.transceiveRaw(command);
+					}
+				});
+			} catch (IOException e) {
+				Slog.w(TAG, "reading NDEF from the Type 2 tag: " + e);
+			}
+			String[] techs = ndef != null
+			    ? new String[] {"android.nfc.tech.NfcA", "android.nfc.tech.MifareUltralight", "android.nfc.tech.Ndef"}
+			    : new String[] {"android.nfc.tech.NfcA", "android.nfc.tech.MifareUltralight"};
+			Tag tag = new Tag(readId(card), techs, card);
+			tag.ndef = ndef;
+			return tag;
 		}
 
 		/* PC/SC part 3 GET DATA (UID) where the reader supports it; otherwise a random UID,

@@ -56,7 +56,8 @@ public class NotificationManager {
 			return;
 		}
 
-		System.out.println("notify(" + tag + ", " + id + ", " + notification + ") called");
+		// title, text and intent extras are the user's messages: they do not belong in the journal
+		System.out.println("notify(" + tag + ", " + id + ", " + notification.actions.size() + " actions) called");
 		long builder = nativeInitBuilder();
 		for (Notification.Action action : notification.actions) {
 			int intentType = -1;

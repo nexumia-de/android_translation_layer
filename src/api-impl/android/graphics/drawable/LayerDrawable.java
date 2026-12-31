@@ -127,6 +127,19 @@ public class LayerDrawable extends Drawable implements Drawable.Callback {
 
 		//setAutoMirrored(a.getBoolean(com.android.internal.R.styleable.LayerDrawable_autoMirrored, false));
 
+		/* API 23: padding of the whole layer list, overriding what the layers have */
+		mPaddingOverride[0] = a.getDimensionPixelOffset(com.android.internal.R.styleable.LayerDrawable_paddingLeft, -1);
+		mPaddingOverride[1] = a.getDimensionPixelOffset(com.android.internal.R.styleable.LayerDrawable_paddingTop, -1);
+		mPaddingOverride[2] = a.getDimensionPixelOffset(com.android.internal.R.styleable.LayerDrawable_paddingRight, -1);
+		mPaddingOverride[3] = a.getDimensionPixelOffset(com.android.internal.R.styleable.LayerDrawable_paddingBottom, -1);
+		/* layouts are left to right here: start is left */
+		int paddingStart = a.getDimensionPixelOffset(com.android.internal.R.styleable.LayerDrawable_paddingStart, -1);
+		int paddingEnd = a.getDimensionPixelOffset(com.android.internal.R.styleable.LayerDrawable_paddingEnd, -1);
+		if (paddingStart >= 0)
+			mPaddingOverride[0] = paddingStart;
+		if (paddingEnd >= 0)
+			mPaddingOverride[2] = paddingEnd;
+
 		a.recycle();
 
 		final int innerDepth = parser.getDepth() + 1;
@@ -420,8 +433,19 @@ public class LayerDrawable extends Drawable implements Drawable.Callback {
 			padding.right += mPaddingR[i];
 			padding.bottom += mPaddingB[i];
 		}
+		if (mPaddingOverride[0] >= 0)
+			padding.left = mPaddingOverride[0];
+		if (mPaddingOverride[1] >= 0)
+			padding.top = mPaddingOverride[1];
+		if (mPaddingOverride[2] >= 0)
+			padding.right = mPaddingOverride[2];
+		if (mPaddingOverride[3] >= 0)
+			padding.bottom = mPaddingOverride[3];
 		return true;
 	}
+
+	/* left, top, right, bottom of <layer-list android:paddingLeft=...>; -1: not set */
+	private final int[] mPaddingOverride = {-1, -1, -1, -1};
 
 	@Override
 	public boolean setVisible(boolean visible, boolean restart) {

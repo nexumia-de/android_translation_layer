@@ -562,6 +562,12 @@ static void wrapper_widget_snapshot(GtkWidget *widget, GdkSnapshot *snapshot)
 	} else if (clip) {
 		gtk_snapshot_push_clip(snapshot, &GRAPHENE_RECT_INIT(0, 0, wrapper->real_width, wrapper->real_height));
 	}
+	/* View.setRenderEffect(): the view's drawing is collected into a node, which the effect replaces */
+	GtkSnapshot *effect_outer = NULL;
+	if (wrapper->render_effect && !wrapper->alpha_zero && wrapper->real_width > 0 && wrapper->real_height > 0) {
+		effect_outer = snapshot;
+		snapshot = gtk_snapshot_new();
+	}
 	if (wrapper->have_custom_draw_method) {
 		static int display_lists = -1;
 		if (display_lists < 0)
@@ -603,6 +609,22 @@ static void wrapper_widget_snapshot(GtkWidget *widget, GdkSnapshot *snapshot)
 			child = gtk_widget_get_next_sibling(child);
 		}
 	}
+	if (effect_outer) {
+		GskRenderNode *node = gtk_snapshot_free_to_node(snapshot);
+		snapshot = effect_outer;
+		if (node) {
+			/* the method takes the node and returns one to append */
+			jlong result = J__View__atlApplyRenderEffect(frame_env, wrapper->jobj, _INTPTR(node), wrapper->real_width, wrapper->real_height);
+			if ((*frame_env)->ExceptionCheck(frame_env)) {
+				atl_callback_exception(frame_env);
+				result = 0;
+			}
+			if (result) {
+				gtk_snapshot_append_node(snapshot, _PTR(result));
+				gsk_render_node_unref(_PTR(result));
+			}
+		}
+	}
 	if (clip) {
 		gtk_snapshot_pop(snapshot);
 	}
@@ -611,6 +633,17 @@ static void wrapper_widget_snapshot(GtkWidget *widget, GdkSnapshot *snapshot)
 	snapshot_in_progress--;
 	if (draw_stats > 0 && !snapshot_in_progress)
 		draw_stats_print();
+}
+
+/*
+ * A view that left the window keeps no recording: its nodes held the textures of what it drew
+ * (the last frames of its TextureViews and SurfaceViews, with their buffers) until the view was
+ * collected, and a view that is shown again records itself anew anyway.
+ */
+static void wrapper_widget_unrealize(GtkWidget *widget)
+{
+	wrapper_widget_clear_recording(WRAPPER_WIDGET(widget));
+	GTK_WIDGET_CLASS(wrapper_widget_parent_class)->unrealize(widget);
 }
 
 static void wrapper_widget_class_init(WrapperWidgetClass *class)
@@ -624,6 +657,7 @@ static void wrapper_widget_class_init(WrapperWidgetClass *class)
 	widget_class->measure = wrapper_widget_measure;
 	widget_class->size_allocate = wrapper_widget_allocate;
 	widget_class->snapshot = wrapper_widget_snapshot;
+	widget_class->unrealize = wrapper_widget_unrealize;
 
 	object_class->set_property = wrapper_widget_set_property;
 	object_class->get_property = wrapper_widget_get_property;

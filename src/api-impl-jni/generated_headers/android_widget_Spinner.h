@@ -311,27 +311,11 @@ JNIEXPORT void JNICALL Java_android_widget_Spinner_native_1setAdapter
 
 /*
  * Class:     android_widget_Spinner
- * Method:    native_setBackgroundDrawable
- * Signature: (JJ)V
- */
-JNIEXPORT void JNICALL Java_android_widget_Spinner_native_1setBackgroundDrawable
-  (JNIEnv *, jobject, jlong, jlong);
-
-/*
- * Class:     android_widget_Spinner
- * Method:    native_setBackgroundColor
+ * Method:    native_setSelected
  * Signature: (JI)V
  */
-JNIEXPORT void JNICALL Java_android_widget_Spinner_native_1setBackgroundColor
+JNIEXPORT void JNICALL Java_android_widget_Spinner_native_1setSelected
   (JNIEnv *, jobject, jlong, jint);
-
-/*
- * Class:     android_widget_Spinner
- * Method:    setOnItemSelectedListener
- * Signature: (Landroid/widget/AdapterView/OnItemSelectedListener;)V
- */
-JNIEXPORT void JNICALL Java_android_widget_Spinner_setOnItemSelectedListener
-  (JNIEnv *, jobject, jobject);
 
 #ifdef __cplusplus
 }

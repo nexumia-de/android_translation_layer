@@ -35,6 +35,24 @@ public class Layout {
 				span.getSize(paint, text, spanned.getSpanStart(span), spanned.getSpanEnd(span), paint.getFontMetricsInt());
 		}
 		String str = text != null ? text.toString() : "";
+		if (text instanceof Spanned) {
+			/* Pango gets an object replacement character for each UTF-16 unit of a
+			 * ReplacementSpan (the offsets stay the same): a line may break before and
+			 * after the span, as before an image, also when its text starts with a space */
+			Spanned spanned = (Spanned)text;
+			char[] chars = null;
+			for (ReplacementSpan span : spanned.getSpans(0, spanned.length(), ReplacementSpan.class)) {
+				int start = spanned.getSpanStart(span);
+				int end = spanned.getSpanEnd(span);
+				if (start < 0 || end <= start || end > str.length())
+					continue;
+				if (chars == null)
+					chars = str.toCharArray();
+				java.util.Arrays.fill(chars, start, end, '\uFFFC');
+			}
+			if (chars != null)
+				str = new String(chars);
+		}
 		/* getText() returns the text as given, with its spans (AOSP; React Native casts it to Spanned) */
 		this.text = text != null ? text : "";
 		this.paint = paint;
@@ -72,11 +90,15 @@ public class Layout {
 		}
 	};
 
+	/* Like Android's TextLine, all spans over a stretch of text change one paint, in their
+	 * order: a stretch with a TypefaceSpan (monospace) and a size span is monospace in that
+	 * size. Applied one by one from the text's paint, the last span's whole font won, and
+	 * the Claude app's inline code was drawn in the body font next to its monospace box. */
 	private void applyCharacterStyles(Spanned spanned, TextPaint paint) {
 		CharacterStyle[] spans = spanned.getSpans(0, spanned.length(), CharacterStyle.class);
 		if (spans == null || spans.length == 0)
 			return;
-		TextPaint span_paint = SPAN_PAINT.get();
+		java.util.TreeSet<Integer> bounds = new java.util.TreeSet<>();
 		for (CharacterStyle span : spans) {
 			if (span instanceof ReplacementSpan)
 				continue;
@@ -84,18 +106,35 @@ public class Layout {
 			int end = spanned.getSpanEnd(span);
 			if (start < 0 || end <= start)
 				continue;
+			bounds.add(start);
+			bounds.add(end);
+		}
+		if (bounds.isEmpty())
+			return;
+		TextPaint span_paint = SPAN_PAINT.get();
+		int from = bounds.first();
+		for (Integer to : bounds.tailSet(from, false)) {
+			boolean any = false;
 			span_paint.set((android.graphics.Paint)paint);
 			span_paint.bgColor = 0;
 			span_paint.linkColor = paint.linkColor;
 			span_paint.density = paint.density;
-			try {
-				span.updateDrawState(span_paint);
-			} catch (RuntimeException e) {
-				continue;
+			for (CharacterStyle span : spans) {
+				if (span instanceof ReplacementSpan)
+					continue;
+				if (spanned.getSpanStart(span) > from || spanned.getSpanEnd(span) < to)
+					continue;
+				try {
+					span.updateDrawState(span_paint);
+					any = true;
+				} catch (RuntimeException e) {
+				}
 			}
-			native_apply_style(layout, start, end, paint.paint, span_paint.paint, span_paint.bgColor,
-			                   span_paint.isUnderlineText() && !paint.isUnderlineText(),
-			                   span_paint.isStrikeThruText() && !paint.isStrikeThruText());
+			if (any)
+				native_apply_style(layout, from, to, paint.paint, span_paint.paint, span_paint.bgColor,
+				                   span_paint.isUnderlineText() && !paint.isUnderlineText(),
+				                   span_paint.isStrikeThruText() && !paint.isStrikeThruText());
+			from = to;
 		}
 	}
 
@@ -151,6 +190,34 @@ public class Layout {
 				native_draw(layout, ((GskCanvas)canvas).snapshot, paint.paint);
 		} else
 			native_draw_custom_canvas(layout, canvas, paint);
+	}
+
+	/* A run of text for a Canvas other than GskCanvas (e.g. of a Bitmap), in the paint of
+	 * the spans over it: their colors, fonts and sizes, as Pango laid it out. */
+	private void drawRun(Canvas canvas, String run, int offset, float x, float baseline, float top, float bottom, float width) {
+		TextPaint run_paint = paint;
+		if (text instanceof Spanned) {
+			Spanned spanned = (Spanned)text;
+			run_paint = SPAN_PAINT.get();
+			run_paint.set((android.graphics.Paint)paint);
+			run_paint.bgColor = 0;
+			run_paint.linkColor = paint.linkColor;
+			run_paint.density = paint.density;
+			for (CharacterStyle span : spanned.getSpans(offset, offset + 1, CharacterStyle.class)) {
+				if (span instanceof ReplacementSpan || spanned.getSpanStart(span) > offset || spanned.getSpanEnd(span) <= offset)
+					continue;
+				try {
+					span.updateDrawState(run_paint);
+				} catch (RuntimeException e) {
+				}
+			}
+			if ((run_paint.bgColor >>> 24) != 0) {
+				Paint bg = new Paint();
+				bg.setColor(run_paint.bgColor);
+				canvas.drawRect(x, top, x + width, bottom, bg);
+			}
+		}
+		canvas.drawText(run, 0, run.length(), x, baseline, run_paint);
 	}
 
 	public void draw(Canvas canvas, Path selectionHighlight, Paint paint, int selectionOffset) {

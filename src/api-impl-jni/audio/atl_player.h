@@ -10,15 +10,18 @@
  * aborts in decodebin3 for mp3 files since GTK 4.22,
  * "mq_slot_handle_stream_start: assertion failed: (collection)").
  * The decoded clip or the pipeline exists from the first call that needs it
- * until a few seconds after playback has ended. All functions are for the
- * main thread; the ended function is called on it.
+ * until a few seconds after playback has ended. The functions may be called
+ * from any thread (apps stop and release a MediaPlayer on worker threads);
+ * the ended function is called on the default main context, without a lock.
  */
 typedef struct _ATLPlayer ATLPlayer;
 typedef void (*ATLPlayerEndedFunc)(ATLPlayer *player, gpointer user_data);
 
 ATLPlayer *atl_player_new(const char *path);
+/* the ended function is not called after this, except for a call that has already begun */
 void atl_player_free(ATLPlayer *player);
-void atl_player_set_ended_func(ATLPlayer *player, ATLPlayerEndedFunc func, gpointer user_data);
+/* destroy: called for user_data once no call of func can be running or follow, on any thread */
+void atl_player_set_ended_func(ATLPlayer *player, ATLPlayerEndedFunc func, gpointer user_data, GDestroyNotify destroy);
 /* restart: from the beginning, also when it is playing or paused */
 void atl_player_play(ATLPlayer *player, gboolean restart);
 void atl_player_pause(ATLPlayer *player);

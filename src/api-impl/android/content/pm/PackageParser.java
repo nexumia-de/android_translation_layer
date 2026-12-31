@@ -464,6 +464,8 @@ public class PackageParser {
 				pi.signatures = new Signature[0];
 			}
 		}
+		if ((flags & PackageManager.GET_SIGNING_CERTIFICATES) != 0)
+			pi.signingInfo = new SigningInfo(p.mSignatures);
 		return pi;
 	}
 
@@ -1900,6 +1902,14 @@ public class PackageParser {
 			ai.manageSpaceActivityName = buildClassName(pkgName, manageSpaceActivity,
 			                                            outError);
 		}
+
+		String factory = sa.getNonConfigurationString(
+		    com.android.internal.R.styleable.AndroidManifestApplication_appComponentFactory, 0);
+		if (factory != null)
+			ai.appComponentFactory = buildClassName(pkgName, factory, outError);
+
+		if (sa.getBoolean(com.android.internal.R.styleable.AndroidManifestApplication_enableOnBackInvokedCallback, false))
+			ai.privateFlagsExt |= ApplicationInfo.PRIVATE_FLAG_EXT_ENABLE_ON_BACK_INVOKED_CALLBACK;
 
 		boolean allowBackup = sa.getBoolean(
 		    com.android.internal.R.styleable.AndroidManifestApplication_allowBackup, true);

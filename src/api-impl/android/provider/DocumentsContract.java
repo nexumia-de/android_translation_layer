@@ -78,7 +78,8 @@ public final class DocumentsContract {
 	}
 
 	private static boolean isDocumentsProvider(Context context, String authority) {
-		return false;
+		/* the only one in ATL: the files picked in its file dialog */
+		return android.atl.ATLDocumentsProvider.AUTHORITY.equals(authority);
 	}
 
 	public static boolean isDocumentUri(Context context, Uri uri) {

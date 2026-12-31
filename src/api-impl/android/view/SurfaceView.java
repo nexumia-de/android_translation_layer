@@ -79,6 +79,14 @@ public class SurfaceView extends View {
 		}
 	}
 
+	/* A new frame arrived. On Android the surface is composited by the system and the view need not
+	 * be drawn again; here the frame is drawn with the view, and Compose records the view into its
+	 * own layer and redraws that only when the view is invalidated. */
+	@Export
+	private void frameUpdated() {
+		invalidate();
+	}
+
 	@Override
 	protected native long native_constructor(Context context, AttributeSet attrs);
 

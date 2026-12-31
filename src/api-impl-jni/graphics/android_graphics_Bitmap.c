@@ -7,6 +7,7 @@
 #include "glib.h"
 
 #include "../generated_headers/android_graphics_Bitmap.h"
+#include "off_screen_renderer.h"
 
 JNIEXPORT jlong JNICALL Java_android_graphics_Bitmap_native_1create_1snapshot(JNIEnv *env, jclass class, jlong texture_ptr)
 {
@@ -23,12 +24,35 @@ extern GThread *main_thread_id;
 
 #define SMALL_BITMAP_PIXELS (512 * 512)
 
-JNIEXPORT jlong JNICALL Java_android_graphics_Bitmap_native_1create_1texture(JNIEnv *env, jclass class, jlong snapshot_ptr, jint width, jint height, jint stride, jint format)
+/*
+ * The GPU renderer of a second connection to the display, for drawing nodes into textures on the
+ * main thread; made at the first call and kept: a new renderer per bitmap allocated and freed its
+ * GPU device state, command and staging buffers every time.
+ */
+GskRenderer *atl_off_screen_renderer(void)
 {
 	static GdkDisplay *off_screen_display;
-	/* realised once and kept: a new renderer per bitmap allocated and freed
-	 * its GPU device state, command and staging buffers every time */
 	static GskRenderer *off_screen_renderer;
+	GObject *default_display = G_OBJECT(gdk_display_get_default());
+	while (default_display->ref_count < 100)
+		g_object_ref(default_display); // workaround for https://gitlab.gnome.org/GNOME/gtk/-/issues/7848
+	if (!off_screen_display) {
+		off_screen_display = gdk_display_open(NULL);
+		// Create and destroy a dummy surface to get the renderer type
+		GdkSurface *surface = gdk_surface_new_toplevel(off_screen_display);
+		GskRenderer *dummy = gsk_renderer_new_for_surface(surface);
+		GType renderer_type = G_OBJECT_TYPE(dummy);
+		gsk_renderer_unrealize(dummy);
+		g_object_unref(dummy);
+		gdk_surface_destroy(surface);
+		off_screen_renderer = g_object_new(renderer_type, NULL);
+		gsk_renderer_realize_for_display(off_screen_renderer, off_screen_display, NULL);
+	}
+	return off_screen_renderer;
+}
+
+JNIEXPORT jlong JNICALL Java_android_graphics_Bitmap_native_1create_1texture(JNIEnv *env, jclass class, jlong snapshot_ptr, jint width, jint height, jint stride, jint format)
+{
 	GtkSnapshot *snapshot = _PTR(snapshot_ptr);
 	GskRenderNode *node = snapshot ? gtk_snapshot_free_to_node(snapshot) : NULL;
 	GdkTexture *texture = NULL;
@@ -42,22 +66,7 @@ JNIEXPORT jlong JNICALL Java_android_graphics_Bitmap_native_1create_1texture(JNI
 		 * Duolingo's home screen draws into in every frame).
 		 */
 		if (g_thread_self() == main_thread_id && width * height > SMALL_BITMAP_PIXELS) {
-			GObject *default_display = G_OBJECT(gdk_display_get_default());
-			while (default_display->ref_count < 100)
-				g_object_ref(default_display); // workaround for https://gitlab.gnome.org/GNOME/gtk/-/issues/7848
-			if (!off_screen_display) {
-				off_screen_display = gdk_display_open(NULL);
-				// Create and destroy a dummy surface to get the renderer type
-				GdkSurface *surface = gdk_surface_new_toplevel(off_screen_display);
-				GskRenderer *dummy = gsk_renderer_new_for_surface(surface);
-				GType renderer_type = G_OBJECT_TYPE(dummy);
-				gsk_renderer_unrealize(dummy);
-				g_object_unref(dummy);
-				gdk_surface_destroy(surface);
-				off_screen_renderer = g_object_new(renderer_type, NULL);
-				gsk_renderer_realize_for_display(off_screen_renderer, off_screen_display, NULL);
-			}
-			texture = gsk_renderer_render_texture(off_screen_renderer, node, &bounds);
+			texture = gsk_renderer_render_texture(atl_off_screen_renderer(), node, &bounds);
 		} else {
 			renderer = gsk_cairo_renderer_new();
 			gsk_renderer_realize(renderer, NULL, NULL);
@@ -162,6 +171,36 @@ JNIEXPORT jbyteArray JNICALL Java_android_graphics_Bitmap_native_1save_1to_1png(
 	return result;
 }
 
+/* the bitmap as a JPEG (format 0) or WebP (format 1) file, or NULL if gdk-pixbuf cannot write it */
+JNIEXPORT jbyteArray JNICALL Java_android_graphics_Bitmap_native_1compress(JNIEnv *env, jclass class, jlong texture_ptr, jint format, jint quality)
+{
+	GdkTexture *texture = GDK_TEXTURE(_PTR(texture_ptr));
+	int width = gdk_texture_get_width(texture);
+	int height = gdk_texture_get_height(texture);
+	gboolean alpha = format != 0; /* JPEG has none: transparent pixels come out black, as on Android */
+	int channels = alpha ? 4 : 3;
+	gsize stride = (gsize)width * channels;
+	guchar *pixels = g_malloc(stride * height);
+	GdkTextureDownloader *downloader = gdk_texture_downloader_new(texture);
+	gdk_texture_downloader_set_format(downloader, alpha ? GDK_MEMORY_R8G8B8A8 : GDK_MEMORY_R8G8B8);
+	gdk_texture_downloader_download_into(downloader, pixels, stride);
+	gdk_texture_downloader_free(downloader);
+	GdkPixbuf *pixbuf = gdk_pixbuf_new_from_data(pixels, GDK_COLORSPACE_RGB, alpha, 8, width, height, stride, NULL, NULL);
+	gchar *buffer = NULL;
+	gsize size = 0;
+	char quality_str[8];
+	snprintf(quality_str, sizeof(quality_str), "%d", quality);
+	gboolean ok = gdk_pixbuf_save_to_buffer(pixbuf, &buffer, &size, format == 0 ? "jpeg" : "webp", NULL, "quality", quality_str, NULL);
+	g_object_unref(pixbuf);
+	g_free(pixels);
+	if (!ok || !buffer)
+		return NULL;
+	jbyteArray result = (*env)->NewByteArray(env, size);
+	(*env)->SetByteArrayRegion(env, result, 0, size, (jbyte *)buffer);
+	g_free(buffer);
+	return result;
+}
+
 JNIEXPORT void JNICALL Java_android_graphics_Bitmap_native_1set_1pixels(JNIEnv *env, jclass class, jlong snapshot_ptr, jintArray pixels, jint offset, jint stride, jint x, jint y, jint width, jint height)
 {
 	GtkSnapshot *snapshot = GTK_SNAPSHOT(_PTR(snapshot_ptr));
@@ -170,7 +209,8 @@ JNIEXPORT void JNICALL Java_android_graphics_Bitmap_native_1set_1pixels(JNIEnv *
 	memcpy(data, array + offset, height * stride * 4);
 	(*env)->ReleaseIntArrayElements(env, pixels, array, 0);
 	GBytes *bytes = g_bytes_new_take(data, height * stride * 4);
-	GdkTexture *texture = gdk_memory_texture_new(width, height, GDK_MEMORY_R8G8B8A8, bytes, stride * 4);
+	/* Android colour ints (0xAARRGGBB, not premultiplied) are B, G, R, A bytes in memory */
+	GdkTexture *texture = gdk_memory_texture_new(width, height, GDK_MEMORY_B8G8R8A8, bytes, stride * 4);
 	g_bytes_unref(bytes);
 	gtk_snapshot_append_texture(snapshot, texture, &GRAPHENE_RECT_INIT(x, y, width, height));
 	g_object_unref(texture);

@@ -251,6 +251,14 @@ extern "C" {
 #define android_widget_ProgressBar_IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS 8L
 /*
  * Class:     android_widget_ProgressBar
+ * Method:    native_setDrawnInJava
+ * Signature: (JZ)V
+ */
+JNIEXPORT void JNICALL Java_android_widget_ProgressBar_native_1setDrawnInJava
+  (JNIEnv *, jobject, jlong, jboolean);
+
+/*
+ * Class:     android_widget_ProgressBar
  * Method:    native_constructor
  * Signature: (Landroid/content/Context;Landroid/util/AttributeSet;)J
  */

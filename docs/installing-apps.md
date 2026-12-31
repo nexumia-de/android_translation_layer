@@ -429,7 +429,8 @@ system asks the user:
   service. Installed apps appear in `_installed_apks_view_/` as links to
   the APK fds the service handed over (`/proc/self/fd/<n>`), refreshed
   at most every two seconds and after every change, so the rest of ATL
-  reads them as outside a sandbox.
+  reads them as outside a sandbox. A refresh removes the links of
+  apps the service does not list, also those left by an earlier run.
 
 ## Updates without asking
 
