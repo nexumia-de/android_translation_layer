@@ -39,6 +39,16 @@ public class WifiManager {
 		return false;
 	}
 
+	/* ATL-STUB: no Wi-Fi scans (an app that finds its position from access points gets none);
+	 * false is what Android returns when a scan could not be started */
+	public boolean startScan() {
+		return false;
+	}
+
+	public java.util.List<ScanResult> getScanResults() {
+		return new java.util.ArrayList<ScanResult>();
+	}
+
 	/* AOSP's fixed range for the static helpers */
 	private static final int MIN_RSSI = -100;
 	private static final int MAX_RSSI = -55;

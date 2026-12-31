@@ -498,8 +498,58 @@ VkResult bionic_vkGetPhysicalDeviceSurfaceCapabilitiesKHR(VkPhysicalDevice physi
 	return res;
 }
 
+/* true when vkCreateAndroidSurfaceKHR cannot work: on Wayland only the ATL_DIRECT_EGL path gives a
+ * SurfaceView a wl_surface of its own */
+static bool no_vulkan_surface(void)
+{
+	return !getenv("ATL_DIRECT_EGL") && GDK_IS_WAYLAND_DISPLAY(gdk_display_get_default());
+}
+
+/* An app that cannot get a Vulkan surface is told so before it builds on Vulkan: the instance then
+ * has no surface extensions (VK_KHR_surface, VK_KHR_wayland_surface, ...). A renderer that checks
+ * them (Flutter's Impeller takes any window system's) falls back to OpenGL ES; one that only
+ * finds out when vkCreateAndroidSurfaceKHR fails may not survive it (Impeller: SIGSEGV on the
+ * raster thread). Vulkan without a surface (compute, offscreen) is not affected. */
+VkResult bionic_vkEnumerateInstanceExtensionProperties(const char *pLayerName, uint32_t *pPropertyCount, VkExtensionProperties *pProperties)
+{
+	if (!no_vulkan_surface())
+		return vkEnumerateInstanceExtensionProperties(pLayerName, pPropertyCount, pProperties);
+
+	uint32_t count = 0;
+	VkResult res = vkEnumerateInstanceExtensionProperties(pLayerName, &count, NULL);
+	if (res != VK_SUCCESS)
+		return res;
+	VkExtensionProperties *all = calloc(count ? count : 1, sizeof(*all));
+	res = vkEnumerateInstanceExtensionProperties(pLayerName, &count, all);
+	if (res != VK_SUCCESS && res != VK_INCOMPLETE) {
+		free(all);
+		return res;
+	}
+	uint32_t kept = 0;
+	for (uint32_t i = 0; i < count; i++) {
+		size_t len = strlen(all[i].extensionName);
+		if (len >= 8 && !strcmp(all[i].extensionName + len - 8, "_surface"))
+			continue;
+		all[kept++] = all[i];
+	}
+	res = VK_SUCCESS;
+	if (pProperties) {
+		if (*pPropertyCount < kept) {
+			kept = *pPropertyCount;
+			res = VK_INCOMPLETE;
+		}
+		memcpy(pProperties, all, kept * sizeof(*all));
+	}
+	*pPropertyCount = kept;
+	free(all);
+	return res;
+}
+
 PFN_vkVoidFunction bionic_vkGetInstanceProcAddr(VkInstance instance, const char *pName)
 {
+	if (__unlikely__(!strcmp(pName, "vkEnumerateInstanceExtensionProperties")))
+		return (PFN_vkVoidFunction)bionic_vkEnumerateInstanceExtensionProperties;
+
 	if (__unlikely__(!strcmp(pName, "vkCreateInstance")))
 		return (PFN_vkVoidFunction)bionic_vkCreateInstance;
 

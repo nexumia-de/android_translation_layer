@@ -55,7 +55,7 @@ Ordered by how much they broke. All were found in this audit; fixed rows say so.
 | 4 | **Drawable states are ignored.** `View.onCreateDrawableState`, `setSelected`/`isSelected` and `isPressed` are empty, so `selected`, `checked` and `pressed` variants never show. | Stub log; code | Post & DHL tabs, Duolingo buttons, ripple and press feedback | small to medium |
 | 5 | **View transforms do nothing.** `setScaleX/Y`, `setRotation`, `setPivotX/Y` are empty, as are `setClipToOutline` and `setForeground`. | Stub log: `setForeground` in 5 apps, `setScaleX` in DHL; Duolingo's own code calls them often | Animations, rounded corners, overlays | medium |
 | 6 | **Restarting an app closes it.** ATL runs everything in one process, so ProcessPhoenix's helper activity kills the app and nothing starts it again. | Aurora headless, log `the app called killProcess on itself` | Aurora ends after onboarding and must be reopened | small |
-| 7 | **Mostly fixed.** `MediaPlayer` has pause, stop, seek, loop, volume, release, `isPlaying`, the prepared callback and descriptors as sources; `SoundPool` reports loads. Error, buffering and info listeners stay empty, `PlaybackParams` and video surfaces are missing. | Duolingo runs through this code; **sound itself is unheard headless, owner test** | Audio in apps using `MediaPlayer` | small |
+| 7 | **Mostly fixed.** `MediaPlayer` has pause, stop, seek, loop, volume, release, `isPlaying`, the prepared callback and descriptors as sources; `SoundPool` works as on Android (decoded at load, mixed into one ALSA stream, priorities, `maxStreams`, loop, rate, volume, pause/resume, autoPause; #290), and `MediaPlayer` plays clips up to 10 s through the same mixer. Error, buffering and info listeners stay empty, `PlaybackParams` and video surfaces are missing; streams have no PipeWire media role (all land in Multimedia). | Duolingo runs through this code; its lesson sounds reach a null sink (2026-12-15); **loudness and timing by ear are an owner test** | Audio in apps using `MediaPlayer` | small |
 | 8 | **No camera.** `CameraManager.getCameraIdList` is empty, the `camera2` classes are absent and `Camera` is a stub. | Lists, code | QR and barcode scanning | large: weeks, needs a libcamera or portal backend |
 | 9 | **`TextView.setEllipsize` is empty**, so long text is cut instead of ending in "...". | Stub log: DB Navigator, Post & DHL | Toolbars, lists | small |
 | 10 | **WebView has gaps.** `loadUrl` with headers is absent, `CookieManager` was a stub until 2026-11-22, and all `WebSettings` setters but JavaScript do nothing, as do `stopLoading`, `clearHistory`, `clearCache` and `destroy`. | Lists; `WebSettings` and clear calls in DB Navigator's stub log | Hybrid pages in Post & DHL and DB Navigator; a login that sets cookies may fail | medium |
@@ -139,7 +139,7 @@ Result: the store works. Its own code has only a handful of entries.
 | Journey search | `phone` | Owner, 2026-10-29. This walk stopped at "The process is taking longer than usual" and did not reach the form, not compared |
 | Login | `untested` | Fixed 2026-10-30, a real login not confirmed on record |
 | Tickets | `phone` | Visible, owner, 2026-10-30 |
-| Date and time picker | `untested` | `NumberPicker` absent (63 obfuscated call sites). Would crash if the app's picker uses it. **Test first** |
+| Date and time picker | `headless` | `NumberPicker` since 2026-12-30 (hidden cage, empty data) |
 | Nearby stations, map | `untested` | Problem 2; location off by default |
 | Whatever needs the camera | `missing` | Manifest asks for it; what uses it was not traced |
 | Whatever needs NFC | `partly` | ISO-DEP cards through PC/SC ([nfc](nfc.md)); no NDEF, MIFARE, raw frames, card emulation |
@@ -193,7 +193,7 @@ cause.
 | Background jobs | `headless` | `TourUploadJobService` asks for a reschedule each run; ATL reran it at once (backoff 0), about 5000 runs in 30 s on the owner's phone. Fixed with Android's backoff, 2026-11-15 |
 | HTTPS | `wrong` | On the owner's phone 2026-11-15, for 2 s at start, 66 requests failed with `Hostname … not verified (no certificates)` while many connections opened at once; later requests worked. Not reproduced with 64 parallel handshakes under `dalvikvm`. Suspect: wolfJSSE shares one session object per host between connections (`WolfSSLAuthStore.getSession` resumes the cached object with the new `WolfSSLSession`); upstream wolfssljni removes the entry on lookup |
 | Watches and sensors (Bluetooth LE) | `untested` | `BluetoothLeAdvertiser` and others missing |
-| Number pickers | `missing` | `NumberPicker` (51 own calls) |
+| Number pickers | `untested` | `NumberPicker` (51 own calls), implemented 2026-12-30 |
 | Drag and drop | `missing` | `DragEvent` |
 | Web pages in the app | `missing` | `WebResourceError`, `WebViewClient.onReceivedError` and more (23 own calls) |
 | Premium purchases | `out of scope` | Google Play billing |
@@ -219,7 +219,7 @@ Result (2026-11-15, owner's account): home, Routes tab, map, location and route 
 | Picture in picture | `missing` | `PictureInPictureParams$Builder` |
 | Calendar reminders | `missing` | `CalendarContract`, `ContentProviderOperation` |
 | Dialogs with lists | `missing` | `AlertDialog.Builder.setSingleChoiceItems` (11 own calls), `setMultiChoiceItems`, `setAdapter` |
-| Screens with a number picker | `missing` | `NumberPicker` (12 own calls) |
+| Screens with a number picker | `untested` | `NumberPicker` (12 own calls), implemented 2026-12-30 |
 | Purchases | `out of scope` | Google Play billing |
 
 Result: not usable yet, but sign-in and the first steps are open to testing. The look of buttons and text is the next visible problem.
@@ -260,7 +260,7 @@ No stub log yet.
 | Calls on the watch | `missing` | No telephony state on the phone side |
 | Music control | `missing` | `MediaController$TransportControls`, `AudioManager.dispatchMediaKeyEvent` |
 | Do not disturb | `missing` | Reported as not granted, the desktop owns it |
-| Settings with number pickers | `missing` | `NumberPicker` (170 own calls) |
+| Settings with number pickers | `untested` | `NumberPicker` (170 own calls), implemented 2026-12-30 |
 | Quick settings tiles | `out of scope` | No Android quick settings on Phosh |
 | Background sync, alarms | `untested` | Needs the watch |
 

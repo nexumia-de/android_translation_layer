@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include <string.h>
 #include <gtk/gtk.h>
 
@@ -7,6 +8,7 @@
 #include "glib.h"
 
 #include "../generated_headers/android_graphics_Bitmap.h"
+#include "off_screen_renderer.h"
 
 JNIEXPORT jlong JNICALL Java_android_graphics_Bitmap_native_1create_1snapshot(JNIEnv *env, jclass class, jlong texture_ptr)
 {
@@ -24,24 +26,24 @@ extern GThread *main_thread_id;
 #define SMALL_BITMAP_PIXELS (512 * 512)
 
 /*
- * The GPU renderer for bitmaps: one renderer, realised once for the default
- * display. GTK keeps one GPU device per display, so this renderer shares the
- * device of the windows' renderers: the texture it returns is already on the
- * device that draws the window (no download, no upload), and no second Vulkan
- * device is created. The first dmabuf texture of a display makes GTK set up
- * that display's GL context; WebKit, GStreamer and SurfaceView use the same
- * one. NULL if the display has no GPU renderer.
+ * The GPU renderer for drawing nodes into textures on the main thread (large bitmaps, the content
+ * of a RuntimeShader effect): one renderer, realised once for the default display and kept. GTK
+ * keeps one GPU device per display, so it shares the device of the windows' renderers: the texture
+ * it returns is already on the device that draws the window (no download, no upload), and no second
+ * Vulkan device is created. The first dmabuf texture of a display makes GTK set up that display's
+ * GL context; WebKit, GStreamer and SurfaceView use the same one. NULL if GTK has no renderer for
+ * the display.
  */
-static GskRenderer *bitmap_gpu_renderer(void)
+GskRenderer *atl_off_screen_renderer(void)
 {
 	static GskRenderer *renderer;
 	static gboolean tried;
 	if (tried)
 		return renderer;
-	tried = TRUE;
 	GdkDisplay *display = gdk_display_get_default();
 	if (!display)
 		return NULL;
+	tried = TRUE;
 	/* the renderer type GTK picks for a window on this display (GSK_RENDERER, Vulkan, GL, cairo) */
 	GdkSurface *surface = gdk_surface_new_toplevel(display);
 	GskRenderer *for_surface = gsk_renderer_new_for_surface(surface);
@@ -51,11 +53,13 @@ static GskRenderer *bitmap_gpu_renderer(void)
 		g_object_unref(for_surface);
 	}
 	gdk_surface_destroy(surface);
-	if (type == G_TYPE_INVALID || type == GSK_TYPE_CAIRO_RENDERER)
+	if (type == G_TYPE_INVALID)
 		return NULL;
 	renderer = g_object_new(type, NULL);
 	if (!gsk_renderer_realize_for_display(renderer, display, NULL))
 		g_clear_object(&renderer);
+	if (renderer)
+		fprintf(stderr, "ATL: off-screen drawing uses %s on the default display\n", G_OBJECT_TYPE_NAME(renderer));
 	return renderer;
 }
 
@@ -75,7 +79,7 @@ JNIEXPORT jlong JNICALL Java_android_graphics_Bitmap_native_1create_1texture(JNI
 		 * dmabuf texture of a display (12 MB of GPU memory).
 		 */
 		if (g_thread_self() == main_thread_id && width * height > SMALL_BITMAP_PIXELS)
-			renderer = bitmap_gpu_renderer();
+			renderer = atl_off_screen_renderer();
 		if (renderer) {
 			texture = gsk_renderer_render_texture(renderer, node, &bounds);
 		} else {
@@ -182,6 +186,36 @@ JNIEXPORT jbyteArray JNICALL Java_android_graphics_Bitmap_native_1save_1to_1png(
 	return result;
 }
 
+/* the bitmap as a JPEG (format 0) or WebP (format 1) file, or NULL if gdk-pixbuf cannot write it */
+JNIEXPORT jbyteArray JNICALL Java_android_graphics_Bitmap_native_1compress(JNIEnv *env, jclass class, jlong texture_ptr, jint format, jint quality)
+{
+	GdkTexture *texture = GDK_TEXTURE(_PTR(texture_ptr));
+	int width = gdk_texture_get_width(texture);
+	int height = gdk_texture_get_height(texture);
+	gboolean alpha = format != 0; /* JPEG has none: transparent pixels come out black, as on Android */
+	int channels = alpha ? 4 : 3;
+	gsize stride = (gsize)width * channels;
+	guchar *pixels = g_malloc(stride * height);
+	GdkTextureDownloader *downloader = gdk_texture_downloader_new(texture);
+	gdk_texture_downloader_set_format(downloader, alpha ? GDK_MEMORY_R8G8B8A8 : GDK_MEMORY_R8G8B8);
+	gdk_texture_downloader_download_into(downloader, pixels, stride);
+	gdk_texture_downloader_free(downloader);
+	GdkPixbuf *pixbuf = gdk_pixbuf_new_from_data(pixels, GDK_COLORSPACE_RGB, alpha, 8, width, height, stride, NULL, NULL);
+	gchar *buffer = NULL;
+	gsize size = 0;
+	char quality_str[8];
+	snprintf(quality_str, sizeof(quality_str), "%d", quality);
+	gboolean ok = gdk_pixbuf_save_to_buffer(pixbuf, &buffer, &size, format == 0 ? "jpeg" : "webp", NULL, "quality", quality_str, NULL);
+	g_object_unref(pixbuf);
+	g_free(pixels);
+	if (!ok || !buffer)
+		return NULL;
+	jbyteArray result = (*env)->NewByteArray(env, size);
+	(*env)->SetByteArrayRegion(env, result, 0, size, (jbyte *)buffer);
+	g_free(buffer);
+	return result;
+}
+
 JNIEXPORT void JNICALL Java_android_graphics_Bitmap_native_1set_1pixels(JNIEnv *env, jclass class, jlong snapshot_ptr, jintArray pixels, jint offset, jint stride, jint x, jint y, jint width, jint height)
 {
 	GtkSnapshot *snapshot = GTK_SNAPSHOT(_PTR(snapshot_ptr));
@@ -190,7 +224,8 @@ JNIEXPORT void JNICALL Java_android_graphics_Bitmap_native_1set_1pixels(JNIEnv *
 	memcpy(data, array + offset, height * stride * 4);
 	(*env)->ReleaseIntArrayElements(env, pixels, array, 0);
 	GBytes *bytes = g_bytes_new_take(data, height * stride * 4);
-	GdkTexture *texture = gdk_memory_texture_new(width, height, GDK_MEMORY_R8G8B8A8, bytes, stride * 4);
+	/* Android colour ints (0xAARRGGBB, not premultiplied) are B, G, R, A bytes in memory */
+	GdkTexture *texture = gdk_memory_texture_new(width, height, GDK_MEMORY_B8G8R8A8, bytes, stride * 4);
 	g_bytes_unref(bytes);
 	gtk_snapshot_append_texture(snapshot, texture, &GRAPHENE_RECT_INIT(x, y, width, height));
 	g_object_unref(texture);

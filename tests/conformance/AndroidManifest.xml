@@ -7,8 +7,10 @@
 	<instrumentation android:name="android.test.InstrumentationTestRunner"
 	                 android:targetPackage="de.nexumia.atl.conformance"
 	                 android:label="ATL conformance tests"/>
-	<application android:label="ATL conformance tests" android:hasCode="true" android:debuggable="true">
+	<application android:label="ATL conformance tests" android:hasCode="true" android:debuggable="true"
+	             android:appComponentFactory="de.nexumia.atl.conformance.TestComponentFactory">
 		<uses-library android:name="android.test.runner"/>
 		<activity android:name="de.nexumia.atl.conformance.DrawActivity"/>
+		<activity android:name="de.nexumia.atl.conformance.FactoryActivity"/>
 	</application>
 </manifest>

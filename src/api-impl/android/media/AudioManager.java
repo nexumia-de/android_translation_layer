@@ -211,4 +211,8 @@ public class AudioManager {
 	public void adjustStreamVolume(int streamType, int direction, int flags) {}
 	public boolean isVolumeFixed() { return false; }
 	public void startBluetoothSco() {}
+
+	public Spatializer getSpatializer() {
+		return new Spatializer();
+	}
 }

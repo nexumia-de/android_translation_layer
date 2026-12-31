@@ -1,0 +1,4 @@
+# Apps the CI smoke test starts (tools/ci-smoke/run.sh): name, file name, sha256, download URLs
+# (tried in order; F-Droid moves older versions from /repo to /archive).
+fdroid org.fdroid.fdroid_2000052.apk 19d51fad482239f6df6a99120e34513667e9a86d136dafdc4a211a68c3327b52 https://f-droid.org/repo/org.fdroid.fdroid_2000052.apk https://f-droid.org/archive/org.fdroid.fdroid_2000052.apk
+comaps app.comaps.fdroid_26100519.apk 90b091be84c5a22f306729ae710b40b1cc1acf3918da6629d15da8027866dc46 https://f-droid.org/repo/app.comaps.fdroid_26100519.apk https://f-droid.org/archive/app.comaps.fdroid_26100519.apk

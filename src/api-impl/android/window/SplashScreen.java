@@ -1,7 +1,16 @@
 package android.window;
 
-/* ATL never calls this; it exists so that app classes extending it load */
+/* API 31; Activity.getSplashScreen() */
 public interface SplashScreen {
 	interface OnExitAnimationListener {
+		void onSplashScreenExit(SplashScreenView view);
 	}
+
+	void setOnExitAnimationListener(OnExitAnimationListener listener);
+
+	void clearOnExitAnimationListener();
+
+	void setSplashScreenTheme(int themeId);
+
+	int getSplashScreenTheme();
 }

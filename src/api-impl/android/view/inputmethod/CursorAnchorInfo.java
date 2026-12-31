@@ -22,6 +22,10 @@ public class CursorAnchorInfo {
 	public static class Builder {
 		private CursorAnchorInfo info = new CursorAnchorInfo();
 
+		public Builder setEditorBoundsInfo(EditorBoundsInfo bounds) {
+			return this;
+		}
+
 		public Builder setSelectionRange(int newStart, int newEnd) {
 			info.selectionStart = newStart;
 			info.selectionEnd = newEnd;

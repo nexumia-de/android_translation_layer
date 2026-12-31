@@ -101,23 +101,30 @@ public final class Bitmap implements Parcelable {
 	}
 
 	public static Bitmap createBitmap(DisplayMetrics metrics, int width, int height, Config config) {
-		return new Bitmap(width, height, config);
+		Bitmap bitmap = new Bitmap(width, height, config);
+		if (metrics != null)
+			bitmap.density = metrics.densityDpi;
+		return bitmap;
 	}
 
 	public static Bitmap createBitmap(DisplayMetrics metrics, int width, int height, Config config, boolean hasAlpha, ColorSpace colorSpace) {
 		Bitmap bitmap = new Bitmap(width, height, config);
 		bitmap.hasAlpha = hasAlpha;
+		if (metrics != null)
+			bitmap.density = metrics.densityDpi;
 		return bitmap;
 	}
 
 	public static Bitmap createBitmap(Bitmap src, int x, int y, int width, int height) {
 		Bitmap dest = new Bitmap(width, height, src.getConfig());
+		dest.density = src.density;
 		new Canvas(dest).drawBitmap(src, new Rect(x, y, x + width, y + height), new Rect(0, 0, width, height), null);
 		return dest;
 	}
 
 	public static Bitmap createBitmap(Bitmap src, int x, int y, int width, int height, Matrix matrix, boolean filter) {
 		Bitmap dest = new Bitmap(width, height, src.getConfig());
+		dest.density = src.density;
 		Canvas canvas = new Canvas(dest);
 		canvas.concat(matrix);
 		canvas.drawBitmap(src, new Rect(x, y, x + width, y + height), new Rect(0, 0, width, height), null);
@@ -125,15 +132,25 @@ public final class Bitmap implements Parcelable {
 	}
 
 	public static Bitmap createBitmap(int[] colors, int width, int height, Config config) {
-		return createBitmap(width, height, config);
+		return createBitmap(colors, 0, width, width, height, config);
+	}
+
+	public static Bitmap createBitmap(int[] colors, int offset, int stride, int width, int height, Config config) {
+		Bitmap bitmap = createBitmap(width, height, config);
+		if (colors != null && width > 0 && height > 0)
+			bitmap.setPixels(colors, offset, stride, 0, 0, width, height);
+		return bitmap;
 	}
 
 	public static Bitmap createBitmap(Bitmap src) {
-		return new Bitmap(native_ref_texture(src.getTexture()));
+		Bitmap dest = new Bitmap(native_ref_texture(src.getTexture()));
+		dest.density = src.density;
+		return dest;
 	}
 
 	public static Bitmap createScaledBitmap(Bitmap src, int dstWidth, int dstHeight, boolean filter) {
 		Bitmap dest = new Bitmap(dstWidth, dstHeight, src.getConfig());
+		dest.density = src.density;
 		new Canvas(dest).drawBitmap(src, new Rect(0, 0, src.getWidth(), src.getHeight()), new Rect(0, 0, dstWidth, dstHeight), null);
 		return dest;
 	}
@@ -242,9 +259,16 @@ public final class Bitmap implements Parcelable {
 
 	public static final int DENSITY_NONE = 0;
 
-	/* the density the pixels are meant for: a resource image keeps its pixels in ATL (no
-	 * scaling at decode time), drawables size it by this, as Android does */
-	private int density = DisplayMetrics.DENSITY_DEFAULT;
+	/* The density the pixels are meant for; drawables size the bitmap by it. As on Android a new
+	 * bitmap is made for the screen (at DENSITY_DEFAULT a BitmapDrawable showed every bitmap an
+	 * app drew itself enlarged by the density scale: WhatsApp's icons at three times their size)
+	 * and a bitmap made from another one keeps that one's density. A resource image keeps its
+	 * pixels in ATL (no scaling at decode time) and gets its folder's density. */
+	private int density = getDefaultDensity();
+
+	public static int getDefaultDensity() {
+		return DisplayMetrics.DENSITY_DEVICE;
+	}
 
 	public void setDensity(int density) {
 		this.density = density;
@@ -279,6 +303,7 @@ public final class Bitmap implements Parcelable {
 
 	public Bitmap copy(Bitmap.Config config, boolean isMutable) {
 		Bitmap bitmap = new Bitmap(width, height, config);
+		bitmap.density = density;
 		bitmap.texture = native_ref_texture(getTexture());
 		return bitmap;
 	}
@@ -336,13 +361,17 @@ public final class Bitmap implements Parcelable {
 	}
 
 	public boolean compress(Bitmap.CompressFormat format, int quality, OutputStream stream) throws IOException {
-		if (format == CompressFormat.PNG) {
-			stream.write(native_save_to_png(getTexture()));
-			return true;
-		} else {
-			stream.write(("fixme Bitmap.compress " + format.name()).getBytes());
-			return false;
-		}
+		if (quality < 0 || quality > 100)
+			throw new IllegalArgumentException("quality must be 0..100");
+		byte[] data = null;
+		if (format != CompressFormat.PNG)
+			data = native_compress(getTexture(), format == CompressFormat.JPEG ? 0 : 1, quality);
+		/* PNG also where gdk-pixbuf has no writer for the format (WebP): decoders go by the
+		 * content, and an image the app can read back is better than none */
+		if (data == null)
+			data = native_save_to_png(getTexture());
+		stream.write(data);
+		return true;
 	}
 
 	public void setPixels(int[] pixels, int offset, int stride, int x, int y, int width, int height) {
@@ -386,6 +415,7 @@ public final class Bitmap implements Parcelable {
 	private static native void native_get_pixels(long texture, int[] pixels, int offset, int stride, int x, int y, int width, int height);
 	private static native void native_copy_to_buffer(long texture, Buffer buffer, int memory_format, int stride);
 	private static native byte[] native_save_to_png(long texture);
+	private static native byte[] native_compress(long texture, int format, int quality);
 	private static native void native_set_pixels(long snapshot, int[] pixels, int offset, int stride, int x, int y, int width, int height);
 	public boolean isPremultiplied() {
 		return true;

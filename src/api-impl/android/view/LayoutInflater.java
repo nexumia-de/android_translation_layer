@@ -322,6 +322,8 @@ public class LayoutInflater {
 					throw new Exception("<include /> cannot be the root element");
 				}
 				parseInclude(parser, parent, attrs);
+			} else if (name.equals("tag")) {
+				parseViewTag(parser, parent, attrs);
 			} else if (name.equals("merge")) {
 				throw new Exception("<merge /> must be the root element");
 			} else if (name.equals("blink")) {
@@ -348,6 +350,22 @@ public class LayoutInflater {
 
 		if (finishInflate)
 			parent.onFinishInflate();
+	}
+
+	/* <tag android:id="@id/key" android:value="..." />: sets a keyed tag on the enclosing view */
+	private void parseViewTag(XmlPullParser parser, View view, AttributeSet attrs) throws Exception {
+		final TypedArray ta = view.getContext().obtainStyledAttributes(attrs, com.android.internal.R.styleable.ViewTag);
+		final int key = ta.getResourceId(com.android.internal.R.styleable.ViewTag_id, 0);
+		final CharSequence value = ta.getText(com.android.internal.R.styleable.ViewTag_value);
+		ta.recycle();
+		if (key != 0)
+			view.setTag(key, value);
+
+		final int depth = parser.getDepth();
+		int type;
+		while (((type = parser.next()) != XmlPullParser.END_TAG || parser.getDepth() > depth) && type != XmlPullParser.END_DOCUMENT) {
+			// a <tag> has no children
+		}
 	}
 
 	private void parseInclude(XmlPullParser parser, View parent, AttributeSet attrs) throws Exception {

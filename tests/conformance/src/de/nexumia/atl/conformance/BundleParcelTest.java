@@ -3,7 +3,10 @@ package de.nexumia.atl.conformance;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Binder;
 import android.os.Bundle;
+import android.os.IBinder;
+import android.os.IInterface;
 import android.os.Parcel;
 import junit.framework.TestCase;
 
@@ -39,6 +42,32 @@ public class BundleParcelTest extends TestCase {
 		assertNull(p.readString());
 		assertEquals(3, p.createByteArray().length);
 		p.recycle();
+	}
+
+	/* what aidl's generated code does: a stub answers with writeStrongInterface, the proxy reads
+	 * with readStrongBinder */
+	public void testStrongInterface() {
+		final Binder binder = new Binder();
+		IInterface iface = new IInterface() {
+			@Override
+			public IBinder asBinder() {
+				return binder;
+			}
+		};
+		Parcel p = Parcel.obtain();
+		p.writeStrongInterface(iface);
+		p.writeStrongInterface(null);
+		p.writeStrongBinder(binder);
+		p.setDataPosition(0);
+		assertSame(binder, p.readStrongBinder());
+		assertNull(p.readStrongBinder());
+		assertSame(binder, p.readStrongBinder());
+		/* past the end */
+		assertNull(p.readStrongBinder());
+		p.recycle();
+		Parcel empty = Parcel.obtain();
+		assertNull(empty.readStrongBinder());
+		empty.recycle();
 	}
 
 	public void testBundleThroughParcel() throws Exception {

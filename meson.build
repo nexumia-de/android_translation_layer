@@ -182,6 +182,8 @@ subdir('tests/conformance')
 
 # android.atl.AppDefaults on a plain JVM, and res/app-defaults.txt itself
 test('app-defaults', find_program('tests/app-defaults/run.sh'), args: [meson.current_build_dir() / 'app-defaults-test'], suite: 'tools')
+# android.nfc.Type2Tag (NDEF from a Type 2 tag) on a plain JVM
+test('nfc-type2', find_program('tests/nfc-type2/run.sh'), args: [meson.current_build_dir() / 'nfc-type2-test'], suite: 'tools')
 
 # the app's locales from the host's locale variables (src/main-executable/host_locale.c)
 test('host-locale', executable('host-locale-test', ['tests/host-locale/test.c', 'src/main-executable/host_locale.c'],
@@ -264,11 +266,8 @@ libtranslationlayer_so = shared_library('translation_layer_main', [
                                                                   	'src/api-impl-jni/audio/android_media_AudioManager.c',
                                                                   	'src/api-impl-jni/audio/android_media_AudioRecord.c',
                                                                   	'src/api-impl-jni/audio/android_media_AudioTrack.c',
-                                                                  	'src/api-impl-jni/audio/android_media_SoundPool.c',
-                                                                  	'src/api-impl-jni/audio/atl_player.c',
                                                                   	'src/api-impl-jni/audio/audio.c',
                                                                   	'src/api-impl-jni/com_google_android_gles_jni_GLImpl.c',
-                                                                  	'src/api-impl-jni/content/android_atl_ATLMediaContentProvider.c',
                                                                   	'src/api-impl-jni/content/android_atl_ATLSaveDialog.c',
                                                                   	'src/api-impl-jni/content/android_atl_ATLAuth.c',
                                                                   	'src/api-impl-jni/content/android_atl_ATLPermissions.c',
@@ -293,6 +292,7 @@ libtranslationlayer_so = shared_library('translation_layer_main', [
                                                                   	'src/api-impl-jni/graphics/android_graphics_Path.c',
                                                                   	'src/api-impl-jni/graphics/android_graphics_PathMeasure.c',
                                                                   	'src/api-impl-jni/graphics/android_graphics_Region.c',
+                                                                  	'src/api-impl-jni/graphics/android_graphics_RuntimeShader.c',
                                                                   	'src/api-impl-jni/graphics/android_view_RenderNode.c',
                                                                   	'src/api-impl-jni/graphics/node_patch.c',
                                                                   	'src/api-impl-jni/graphics/android_graphics_drawable_Drawable.c',
@@ -301,7 +301,6 @@ libtranslationlayer_so = shared_library('translation_layer_main', [
                                                                   	'src/api-impl-jni/location/android_location_LocationManager.c',
                                                                   	'src/api-impl-jni/media/android_media_MediaCodec.c',
                                                                   	'src/api-impl-jni/media/android_media_MediaDrm.c',
-                                                                  	'src/api-impl-jni/media/android_media_MediaPlayer.c',
                                                                   	'src/api-impl-jni/media/android_media_session_MediaSession.c',
                                                                   	'src/api-impl-jni/net/android_net_ConnectivityManager.c',
                                                                   	'src/api-impl-jni/os/android_atl_GVariantBuilderParcel.c',
@@ -333,6 +332,7 @@ libtranslationlayer_so = shared_library('translation_layer_main', [
                                                                   	'src/api-impl-jni/widgets/android_widget_ImageView.c',
                                                                   	'src/api-impl-jni/widgets/android_widget_PopupMenu.c',
                                                                   	'src/api-impl-jni/widgets/android_widget_PopupWindow.c',
+                                                                  	'src/api-impl-jni/widgets/android_atl_FloatingActionMode.c',
                                                                   	'src/api-impl-jni/widgets/android_widget_Progressbar.c',
                                                                   	'src/api-impl-jni/widgets/android_widget_RadioButton.c',
                                                                   	'src/api-impl-jni/widgets/android_widget_ScrollView.c',
@@ -357,7 +357,7 @@ libtranslationlayer_so = shared_library('translation_layer_main', [
                                                                         extra_deps,
                                                                   	dependency('gtk4', version: '>=4.14'), dependency('gl'), dependency('egl'), dependency('wayland-client'), dependency('jni'),
                                                                   	dependency('libportal'), dependency('sqlite3'), dependency('libavcodec', version: '>=59'), dependency('libdrm'),
-                                                                  	dependency('gudev-1.0'), dependency('xkbcommon'), dependency('libswscale'), dependency('fontconfig'), dependency('pangoft2'), dependency('pangocairo'), dependency('libsecret-1'), dependency('gstreamer-1.0'),
+                                                                  	dependency('gudev-1.0'), dependency('xkbcommon'), dependency('libswscale'), dependency('fontconfig'), dependency('pangoft2'), dependency('pangocairo'), dependency('libsecret-1'),
                                                                         libart_dep, wayland_protos_dep, upcalls_header
                                                                   ],
                                                                   link_with: [ libandroid_so ],
@@ -367,6 +367,39 @@ libtranslationlayer_so = shared_library('translation_layer_main', [
                                                                   c_args: [
                                                                   	'-D_LARGEFILE64_SOURCE',
                                                                   ])
+
+# SoundPool and MediaPlayer in their own library: SoundPool.java and
+# MediaPlayer.java load it on first use, so apps without sound do not load
+# libavformat or initialise GStreamer and its plugins. Short sounds are decoded with libavformat and
+# mixed into one ALSA stream (atl_mixer), long media play through GStreamer.
+media_deps = [
+	dependency('glib-2.0'), dependency('gtk4', version: '>=4.14'), dependency('jni'),
+	dependency('libavformat'), dependency('libavcodec', version: '>=59'), dependency('libswresample'), dependency('libavutil'),
+]
+shared_library('translation_layer_media', [
+                                          	'src/api-impl-jni/audio/android_media_SoundPool.c',
+                                          	'src/api-impl-jni/audio/atl_mixer.c',
+                                          	'src/api-impl-jni/audio/atl_player.c',
+                                          	'src/api-impl-jni/audio/atl_sound.c',
+                                          	'src/api-impl-jni/media/android_media_MediaPlayer.c',
+                                          ],
+                                          include_directories: shared_includes_dir,
+                                          install: true,
+                                          install_dir : get_option('libdir') / 'java/dex/android_translation_layer/natives',
+                                          install_rpath: '$ORIGIN/:' + get_option('prefix') / get_option('libdir') / 'art',
+                                          dependencies: media_deps + [ dependency('gstreamer-1.0'), libart_dep, upcalls_header ],
+                                          link_with: [ libtranslationlayer_so ],
+                                          link_args: [ '-lasound' ],
+                                          c_args: [
+                                          	'-D_LARGEFILE64_SOURCE',
+                                          ])
+
+# the decoder and the mixer without ALSA or Java (tests/sound/test.c)
+test('sound', executable('sound-test', ['tests/sound/test.c', 'src/api-impl-jni/audio/atl_mixer.c', 'src/api-impl-jni/audio/atl_sound.c'],
+                         dependencies: media_deps, link_args: [ '-lasound' ], build_by_default: false), suite: 'tools')
+# the player called from a second thread around the end of the playback (tests/sound/player-test.c)
+test('player', executable('player-test', ['tests/sound/player-test.c', 'src/api-impl-jni/audio/atl_mixer.c', 'src/api-impl-jni/audio/atl_player.c', 'src/api-impl-jni/audio/atl_sound.c'],
+                          dependencies: media_deps + [ dependency('gstreamer-1.0') ], link_args: [ '-lasound' ], build_by_default: false), suite: 'tools', timeout: 120)
 
 atl_webkit_extension_dir = get_option('libdir') / 'android_translation_layer/webkit-extension'
 

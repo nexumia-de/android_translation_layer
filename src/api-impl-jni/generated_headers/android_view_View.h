@@ -521,6 +521,14 @@ JNIEXPORT jboolean JNICALL Java_android_view_View_native_1getGlobalVisibleRect
 JNIEXPORT void JNICALL Java_android_view_View_getWindowVisibleDisplayFrame
   (JNIEnv *, jobject, jobject);
 
+/*
+ * Class:     android_view_View
+ * Method:    native_setRenderEffect
+ * Signature: (JZ)V
+ */
+JNIEXPORT void JNICALL Java_android_view_View_native_1setRenderEffect
+  (JNIEnv *, jobject, jlong, jboolean);
+
 #ifdef __cplusplus
 }
 #endif

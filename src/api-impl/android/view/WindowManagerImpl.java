@@ -7,6 +7,15 @@ public class WindowManagerImpl implements WindowManager, ViewManager {
 
 	private static final String TAG = "WindowManagerImpl";
 
+	/* the views added with addView() and not removed yet, for WindowInspector */
+	private static final java.util.List<View> atlRootViews = new java.util.ArrayList<View>();
+
+	public static void atlAddRootViews(java.util.List<View> views) {
+		synchronized (atlRootViews) {
+			views.addAll(atlRootViews);
+		}
+	}
+
 	private static class WindowViewParent implements ViewParent {
 
 		@Override
@@ -116,6 +125,9 @@ public class WindowManagerImpl implements WindowManager, ViewManager {
 		view.internalSetDefaultMeasureSpec(View.MeasureSpec.AT_MOST | displayFrame.width(), View.MeasureSpec.AT_MOST | displayFrame.height());
 		WindowManager.LayoutParams windowParams = (WindowManager.LayoutParams)params;
 		native_addView(view.widget, windowParams.type, windowParams.x, windowParams.y, params.width, params.height);
+		synchronized (atlRootViews) {
+			atlRootViews.add(view);
+		}
 	}
 
 	@Override
@@ -133,6 +145,9 @@ public class WindowManagerImpl implements WindowManager, ViewManager {
 	public void removeView(View view) {
 		native_removeView(view.widget);
 		view.parent = null;
+		synchronized (atlRootViews) {
+			atlRootViews.remove(view);
+		}
 	}
 
 	@Override

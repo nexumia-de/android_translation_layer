@@ -35,8 +35,33 @@ public class ActivityManager {
 	}
 
 	public static class TaskDescription {
-		public TaskDescription(String name) {}
-		public TaskDescription(String name, Bitmap icon, int color) {}
+		private String label;
+		private int primaryColor;
+
+		public TaskDescription() {}
+		public TaskDescription(String name) {
+			label = name;
+		}
+		public TaskDescription(String name, Bitmap icon) {
+			label = name;
+		}
+		public TaskDescription(String name, Bitmap icon, int color) {
+			label = name;
+			primaryColor = color;
+		}
+		public TaskDescription(String name, int iconRes) {
+			label = name;
+		}
+		public TaskDescription(String name, int iconRes, int color) {
+			label = name;
+			primaryColor = color;
+		}
+		public String getLabel() {
+			return label;
+		}
+		public int getPrimaryColor() {
+			return primaryColor;
+		}
 	}
 
 	public List<RunningAppProcessInfo> getRunningAppProcesses() {
@@ -291,6 +316,9 @@ public class ActivityManager {
 	public List<ApplicationExitInfo> getHistoricalProcessExitReasons(String pkgname, int pid, int maxNum) {
 		return Collections.emptyList();
 	}
+
+	/* Android keeps it for the ApplicationExitInfo of this process; getHistoricalProcessExitReasons() reports no exits here */
+	public void setProcessStateSummary(byte[] state) {}
 
 	public static boolean isUserAMonkey() { return false; }
 
