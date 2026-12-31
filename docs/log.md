@@ -1,5 +1,12 @@
 # Directory Update Log
 
+## 2026-12-31 (layout barrier, PR #323)
+* **A runnable posted after a requested layout now runs after that layout**, as with Android's traversal barrier: `requestLayout()` puts a sync barrier into the main queue, which is removed after GTK's layout phase (after 50 ms without a frame). Duolingo's daily quest screen read its `RecyclerView` in a `View.post()` before the items were laid out and animated nothing.
+* Test `LayoutBarrierTest` (conformance, so it also runs on the Android emulator). The [app smoke test](ci-smoke-test.md#conformance-classes) now runs it in ATL with the engine of the same run.
+* Evidence: without the barrier the class [fails](https://github.com/nexumia-de/android_translation_layer/actions/runs/52897449604) (width 0 instead of 40), with it it [passes](https://github.com/nexumia-de/android_translation_layer/actions/runs/52897453329).
+* Found on the way: the engine Flatpak had no `test_runner.jar` (`meson.build` built it only after the install), so `--instrument` did not work with it; fixed. And ATL ended the process when the last activity finished, also under instrumentation, so a test's `tearDown()` could end the run without a result; now only the instrumentation ends it, as on Android.
+* Not tried on an app: Duolingo and the feel of daily use are a [phone check](owner-checks.md); the PR waits for it.
+
 ## 2026-12-30 (app smoke test in CI)
 * **New CI job `App smoke test`** in the workflow `Engine Flatpak`: on `ubuntu-24.04-arm` it installs the engine the same run built and starts F-Droid, CoMaps and an own test app (`tests/smoke-app`, a `SurfaceView` in Compose that keeps drawing) with empty data, without network and without a GPU (sway headless, pixman, llvmpipe and lavapipe). It fails on a crash, a blank picture or a `SurfaceView` whose picture does not change, and starts the test app three more times in modes that must trip each check. Details: [App smoke test in CI](ci-smoke-test.md).
 * **The engine had never run without a GPU.** Two bugs in the path without dmabufs, both fixed: an export that llvmpipe reports as done without a file descriptor became a dmabuf texture and GTK aborted at the first frame; and a buffer's GL texture was kept per buffer, which GTK's Vulkan renderer copies once per texture object, so the view alternated between its first two frames. The phone's buffers are dmabufs and do not take this path.

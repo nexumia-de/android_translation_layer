@@ -49,6 +49,38 @@ Setup and how to run long series without the login being killed:
    installed, `dumpsys meminfo nodomain.freeyourgadget.gadgetbridge`
    in it.
 
+## PR #323: a requested layout holds back posted messages
+
+PR #323 is not merged and waits for this check. CI shows the ordering in
+ATL (`LayoutBarrierTest`), but not Duolingo's screen, which the change was
+made for, nor the feel on the phone: every `requestLayout()` now holds the
+main thread's messages until the next frame (at most 50 ms).
+
+1. Install the engine of the PR's last CI run of `Engine Flatpak` (artifact
+   `de.nexumia.atl.BaseApp-aarch64`), and move the apps to it:
+   `flatpak install --user --reinstall -y de.nexumia.atl.BaseApp-aarch64.flatpak`,
+   then `flatpak/update-apps.sh -f`. Back afterwards:
+   `flatpak install --user --reinstall -y nexumia de.nexumia.atl.BaseApp`
+   and `flatpak/update-apps.sh -f`.
+2. Duolingo's daily quests. The app's id:
+   `flatpak list --app --columns=application | grep -i duolingo`. Start it
+   with `flatpak run <id> >duolingo.log 2>&1`, finish a lesson that moves a
+   daily quest, and watch the daily quest screen after it.
+   - **Pass**, both of these: within 5 s the quest's bar moves and its
+     number is the new one (e.g. 1/2 becomes 2/2), and
+     `tr -d '\000' <duolingo.log | grep -a 'rvChildCount=0'` prints nothing.
+   - **Fail**: the old number is still there after 10 s, or the `grep`
+     prints a line.
+   - If it passes, the same with the engine from before (step 1, "Back")
+     says whether the change made the difference: the owner saw this screen
+     work once without it.
+3. Everyday use: in Duolingo (one lesson), a chat or list app and CoMaps,
+   scroll, type and go back for a few minutes.
+   - **Pass**: every tap and key is answered as before, and
+     `grep -a -c 'synchronization  barrier token' <log>` prints `0`.
+   - **Fail**: an app stops reacting, is visibly slower than with the old
+     engine (typing lags, lists stutter), ends, or the count is not `0`.
+
 ## PR #384: SurfaceView buffers without dmabufs
 
 The CI smoke test ([ci-smoke-test.md](ci-smoke-test.md)) changed

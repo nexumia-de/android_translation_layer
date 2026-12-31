@@ -2241,6 +2241,7 @@ static void open(GtkApplication *app, GFile **files, gint nfiles, const gchar *h
 			parse_string_extras(env, d->extra_string_keys, intent);
 		}
 
+		atl_instrumentation_running = TRUE;
 		J__Instrumentation__create(env, _JSTRING(d->apk_instrumentation_class), intent);
 
 		if ((*env)->ExceptionCheck(env))
