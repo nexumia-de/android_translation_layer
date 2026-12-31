@@ -1,5 +1,8 @@
 # Directory Update Log
 
+## 2026-12-31 (block list kept in the repository)
+* **Every engine build failed since #321 was merged**: the manifest fetched HaGeZi's list from GitHub, pinned to a commit, and HaGeZi's GitHub account answers 404 since that day. The list (GPL-3.0) is now in `flatpak/blocked-domains/`, taken from HaGeZi's GitLab mirror, the same file as on Codeberg (version 2026.1231.0754.10, 102 122 names; the one tested on the phone had 91 306). `flatpak/update-blocked-domains.sh` updates it.
+
 ## 2026-12-31 (domain filter, #254)
 * **Per-app server log and tracker blocking** ([domain filter](domain-filter.md), PR #321): lookups, connections and WebView requests of an app are logged and checked against HaGeZi Multi LIGHT and the owner's rules; App info has a "Servers" page, the "Android apps" page rules for all apps.
 * Closed against the design: "Block for All Apps" on an app's page, "Allow All and Restart" (it did not restart), the headless end-to-end test (`flatpak/domain-filter-test.sh`, run by the CI smoke job), the suggestions directory, a notice when the filter is off, and the docs. App info now reads only regular log files of limited size, since the app writes them.

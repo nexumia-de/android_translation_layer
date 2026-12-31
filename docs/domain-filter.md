@@ -10,7 +10,7 @@ sources:
     resource: https://github.com/nexumia-de/android_translation_layer/issues/254
     title: "Issue #254: design and owner's request"
   - id: hagezi
-    resource: https://github.com/hagezi/dns-blocklists
+    resource: https://gitlab.com/hagezi/mirror
     title: HaGeZi DNS blocklists (Multi LIGHT, GPL-3.0)
 ---
 
@@ -81,11 +81,12 @@ reads only regular files up to 2 MiB, since the app writes them.
 # Block list
 
 HaGeZi Multi LIGHT (GPL-3.0), wildcard "onlydomains" format, about
-91 000 names, a module of `flatpak/de.nexumia.atl.BaseApp.yml` pinned to
-a commit and sha256, installed sorted as
+102 000 names, kept in `flatpak/blocked-domains/` (HaGeZi's GitHub account
+has disappeared more than once, and the mirrors keep no old versions), a
+module of `flatpak/de.nexumia.atl.BaseApp.yml`, installed sorted as
 `/app/share/atl/blocked-domains` with its version and licence, and
 searched in place (mmap, binary search). `flatpak/update-blocked-domains.sh`
-moves the pin; the new list reaches the apps with the next engine. It
+fetches the newest one from HaGeZi's mirrors; the new list reaches the apps with the next engine. It
 blocks e.g. `app-measurement.com`, `api.amplitude.com` and
 `api.mixpanel.com`; not Crashlytics or Sentry. Missing tracker domains
 are best reported to HaGeZi, which helps everyone.

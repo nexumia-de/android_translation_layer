@@ -1,26 +1,18 @@
 #!/bin/sh
-# update-blocked-domains.sh [COMMIT]: pin the domain filter's block list (HaGeZi Multi LIGHT,
-# docs/domain-filter.md) in de.nexumia.atl.BaseApp.yml to COMMIT of hagezi/dns-blocklists, by default
-# the newest one on main. Updates the URLs and sha256 sums; the list reaches the phone with the engine.
+# update-blocked-domains.sh: fetch the newest block list of the domain filter (HaGeZi Multi LIGHT,
+# docs/domain-filter.md) into flatpak/blocked-domains/. The list is kept in this repository: HaGeZi's
+# GitHub account has disappeared more than once, and the mirrors keep no old versions, so a URL
+# pinned in the manifest breaks every engine build. Both of HaGeZi's own mirrors must serve the
+# same file. The list reaches the phone with the engine.
 set -eu
-manifest=$(dirname "$0")/de.nexumia.atl.BaseApp.yml
-repo=hagezi/dns-blocklists
-commit=${1:-$(curl -sSf "https://api.github.com/repos/$repo/commits/main" | sed -n 's/^  "sha": "\([0-9a-f]\{40\}\)",$/\1/p' | head -n 1)}
-case $commit in
-*[!0-9a-f]* | "") echo "no commit" >&2; exit 1 ;;
-esac
+dir=$(dirname "$0")/blocked-domains
+file=dns-blocklists/wildcard/light-onlydomains.txt
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-for file in wildcard/light-onlydomains.txt LICENSE; do
-	curl -sSfL -o "$tmp/file" "https://raw.githubusercontent.com/$repo/$commit/$file"
-	[ "$file" = LICENSE ] || [ "$(grep -vc '^#' "$tmp/file")" -gt 10000 ] || { echo "$file: too short" >&2; exit 1; }
-	sum=$(sha256sum "$tmp/file" | cut -d ' ' -f 1)
-	# the url line of this file and the sha256 line after it
-	sed -i "\\|raw.githubusercontent.com/$repo/[0-9a-f]*/$file\$|{
-s|/$repo/[0-9a-f]*/|/$repo/$commit/|
-n
-s|sha256: [0-9a-f]*|sha256: $sum|
-}" "$manifest"
-done
-grep -n -A 1 "$repo/$commit" "$manifest"
-echo "pinned $repo $commit"
+curl -sSfL -o "$tmp/gitlab" "https://gitlab.com/hagezi/mirror/-/raw/main/$file"
+curl -sSfL -o "$tmp/codeberg" "https://codeberg.org/hagezi/mirror2/raw/branch/main/$file"
+cmp "$tmp/gitlab" "$tmp/codeberg" || { echo "the mirrors differ, try again later" >&2; exit 1; }
+[ "$(grep -vc '^#' "$tmp/gitlab")" -gt 10000 ] || { echo "too short" >&2; exit 1; }
+! grep -v '^#' "$tmp/gitlab" | grep -q -v -E '^[A-Za-z0-9._-]*$' || { echo "not a list of names" >&2; exit 1; }
+gzip -9 -n -c "$tmp/gitlab" >"$dir/light-onlydomains.txt.gz"
+sed -n 's/^# \(Version: .*\)/\1/p' "$tmp/gitlab"
