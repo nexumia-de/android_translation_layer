@@ -1,5 +1,8 @@
 # Directory Update Log
 
+## 2026-12-31 (CoMaps: native heap leak)
+* **CoMaps grew by about 36 MB/s and made the phone stutter** (owner): `setPadding`, `setBackgroundColor`, `setBackgroundDrawable`, `setTextColor` and the TextView font made a new `GtkCssProvider` on every call; the old one was removed from the style context, but ATL's own reference was never dropped. CoMaps with a downloaded map sets the same padding and background thousands of times a second. `widget_set_css()` (`util.c`) now keeps one provider per widget and purpose and returns when the rules did not change. Found by sampling the heap of a test instance (it was full of the rules' text).
+
 ## 2026-12-31 (domain filter, #254)
 * **Per-app server log and tracker blocking** ([domain filter](domain-filter.md), PR #321): lookups, connections and WebView requests of an app are logged and checked against HaGeZi Multi LIGHT and the owner's rules; App info has a "Servers" page, the "Android apps" page rules for all apps.
 * Closed against the design: "Block for All Apps" on an app's page, "Allow All and Restart" (it did not restart), the headless end-to-end test (`flatpak/domain-filter-test.sh`, run by the CI smoke job), the suggestions directory, a notice when the filter is off, and the docs. App info now reads only regular log files of limited size, since the app writes them.
