@@ -1,7 +1,7 @@
 /* --android-apps: the "Android apps" page (docs/hardening-roadmap.md, phase 4, place 2). Phosh Mobile
  * Settings has no public plugin API, so this is a window of ATL on the host, opened from every app's
  * App info. Settings for all Android apps: navigation, push server, wake interval, which apps may
- * install others, the server log switch (servers_page.c); and the installed apps, each with a link to its App info. */
+ * install others, the server rules for all apps (servers_page.c); and the installed apps, each with a link to its App info. */
 
 #include <adwaita.h>
 #include <string.h>
@@ -330,8 +330,9 @@ void android_apps_show(GtkApplication *app, const char *prgname)
 	adw_preferences_row_set_title(ADW_PREFERENCES_ROW(signatures), "Signature Checks");
 	adw_action_row_set_subtitle(ADW_ACTION_ROW(signatures), "Always on: only signed apps, updates only from the same signer");
 	adw_preferences_group_add(ADW_PREFERENCES_GROUP(general), signatures);
-	adw_preferences_group_add(ADW_PREFERENCES_GROUP(general), servers_log_row());
 	adw_preferences_page_add(ADW_PREFERENCES_PAGE(prefs), ADW_PREFERENCES_GROUP(general));
+	GtkWidget *servers = servers_all_apps_group();
+	adw_preferences_page_add(ADW_PREFERENCES_PAGE(prefs), ADW_PREFERENCES_GROUP(servers));
 
 	/* per app */
 	GPtrArray *ids = installed_apps();
@@ -374,6 +375,7 @@ void android_apps_show(GtkApplication *app, const char *prgname)
 
 	page->toasts = ADW_TOAST_OVERLAY(adw_toast_overlay_new());
 	adw_toast_overlay_set_child(page->toasts, prefs);
+	servers_all_apps_set_toasts(servers, page->toasts);
 	adw_toolbar_view_set_content(ADW_TOOLBAR_VIEW(toolbar_view), GTK_WIDGET(page->toasts));
 	adw_application_window_set_content(ADW_APPLICATION_WINDOW(page->window), toolbar_view);
 	gtk_window_present(page->window);

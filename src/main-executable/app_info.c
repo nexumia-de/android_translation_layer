@@ -2,7 +2,7 @@
  * phase 4, place 3). Runs on the host, never in the app's sandbox, so the app cannot draw over it or
  * change it. Shows what GNOME Settings does not: internet (a Flatpak user override), the answers of
  * the permissions without a portal (permission store table de.nexumia.atl), the servers the app
- * contacted (servers_page.c), the app's language and region, clear data and
+ * contacted with their block rules (servers_page.c), the app's language and region, clear data and
  * uninstall; "More permissions" opens the app's page in GNOME Settings. App stores get "Update apps
  * without asking" (docs/installing-apps.md, "Updates without asking"). */
 
@@ -188,11 +188,23 @@ static void internet_toggled(AdwSwitchRow *row, GParamSpec *pspec, struct app_in
 		adw_toast_overlay_add_toast(info->toasts, adw_toast_new("Could not change internet access"));
 }
 
-/* -------- servers (docs/server-log.md) -------- */
+/* -------- servers (docs/domain-filter.md) -------- */
+
+static void servers_changed(gpointer data)
+{
+	changed_static_permission(data);
+}
+
+static void servers_restart(gpointer data)
+{
+	struct app_info *info = data;
+	if (app_running(info))
+		restart_clicked(info->restart_banner, info);
+}
 
 static void servers_activated(AdwActionRow *row, struct app_info *info)
 {
-	servers_page_show(GTK_WIDGET(info->window), info->id);
+	servers_page_show(GTK_WIDGET(info->window), info->id, info->package, GTK_WIDGET(row), servers_changed, servers_restart, info);
 }
 
 /* -------- language and region -------- */
