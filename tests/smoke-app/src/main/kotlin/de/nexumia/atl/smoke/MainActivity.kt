@@ -9,6 +9,8 @@
 //   stall   draw one frame, then none
 //   blank   one colour in the whole window, no SurfaceView
 //   crash   throw in onCreate
+//   domains look up servers, connect to a fixed address and load a page in a WebView, for the
+//           domain filter's test (flatpak/domain-filter-test.sh)
 //   bitmap        no Compose: draw into a 1024x1024 bitmap, show it, log whether its pixels are right
 //   bitmap-small  the same with 256x256, which ATL draws without the GPU renderer
 package de.nexumia.atl.smoke
@@ -25,6 +27,8 @@ import android.os.Bundle
 import android.util.Log
 import android.view.SurfaceHolder
 import android.view.SurfaceView
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.widget.ImageView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -42,6 +46,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.Socket
 
 const val TAG = "SMOKE"
 
@@ -52,12 +59,30 @@ class MainActivity : ComponentActivity() {
 		Log.i(TAG, "mode $mode")
 		if (mode == "crash")
 			throw IllegalStateException("smoke test: crash on purpose")
+		if (mode == "domains")
+			Thread(::domains, "smoke-domains").start()
 		if (mode == "bitmap" || mode == "bitmap-small") {
 			showBitmap(if (mode == "bitmap") 1024 else 256)
 			return
 		}
 		setContent {
-			if (mode == "blank") {
+			if (mode == "domains") {
+				AndroidView(
+					factory = { context ->
+						WebView(context).apply {
+							webViewClient = WebViewClient()
+							settings.javaScriptEnabled = true
+							loadDataWithBaseURL(
+								"https://smoke.invalid/",
+								"<p>domain filter</p><img src=\"https://api.amplitude.com/atl-smoke.png\">" +
+									"<script>navigator.sendBeacon(\"https://analytics.eu.adjust.com/atl-smoke\", \"x\")</script>",
+								"text/html", "utf-8", null,
+							)
+						}
+					},
+					modifier = Modifier.fillMaxSize(),
+				)
+			} else if (mode == "blank") {
 				Box(Modifier.fillMaxSize().background(Color.Black))
 			} else {
 				Column(Modifier.fillMaxSize().background(Color(0xFF14323C))) {
@@ -74,6 +99,27 @@ class MainActivity : ComponentActivity() {
 				}
 			}
 		}
+	}
+}
+
+// what the app sees of blocked and allowed servers; without network only the filter's answers differ
+private fun domains() {
+	for (name in listOf("app-measurement.com", "api.mixpanel.com", "example.com")) {
+		val result = try {
+			InetAddress.getByName(name).hostAddress
+		} catch (e: Exception) {
+			e.javaClass.simpleName
+		}
+		Log.i(TAG, "lookup $name: $result")
+	}
+	for (address in listOf("192.0.2.1", "192.0.2.2")) {
+		val result = try {
+			Socket().use { it.connect(InetSocketAddress(address, 80), 1000) }
+			"connected"
+		} catch (e: Exception) {
+			"${e.javaClass.simpleName} ${e.message}"
+		}
+		Log.i(TAG, "connect $address: $result")
 	}
 }
 

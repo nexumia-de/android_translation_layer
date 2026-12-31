@@ -254,6 +254,11 @@ jobs:
       - name: Start the apps
         run: tools/ci-smoke/run.sh -o smoke-out smoke-apks smoke-app-out/atl-smoke-app.apk conformance-out/conformance.apk
 
+      # the domain filter end to end (docs/domain-filter.md)
+      - name: Check the domain filter
+        if: always() && steps.apks.outcome == 'success'
+        run: flatpak/domain-filter-test.sh -o smoke-out/domain-filter smoke-app-out/atl-smoke-app.apk
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

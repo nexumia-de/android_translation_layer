@@ -49,6 +49,21 @@ Setup and how to run long series without the login being killed:
    installed, `dumpsys meminfo nodomain.freeyourgadget.gadgetbridge`
    in it.
 
+## PR #321: domain filter
+
+[Domain filter](domain-filter.md). Checks 1 to 4 (a rule blocks, App info's
+"Servers" page, tracker list off and on) passed on the phone on 2026-12-31,
+see the comment in the PR. Left, with an engine that has the filter:
+
+1. **Native code** (FluffyChat, Dart's own network code): enter the
+   homeserver `matrix.org`. Pass:
+   `grep -P '^matrix\.org\t' ~/.var/app/de.nexumia.atl.chat.fluffy.fluffychat/config/atl/domains`
+   prints a line. Fail: it prints nothing although the server was found.
+2. **Trackers without breakage**: use DB Navigator, DHL, komoot and
+   Duolingo as usual for a few days. Pass: everything that worked before
+   works. Fail: something works only after "Allow All"; note the app and
+   the servers marked "Tracker list".
+
 ## PR #384: SurfaceView buffers without dmabufs
 
 The CI smoke test ([ci-smoke-test.md](ci-smoke-test.md)) changed
