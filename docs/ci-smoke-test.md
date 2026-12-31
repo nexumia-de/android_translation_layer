@@ -13,7 +13,7 @@ The job `App smoke test` of the workflow `Engine Flatpak`
 (`.github/workflows/engine-flatpak.yml`) runs for every pull request
 against `phosh` that changes more than documentation. On the runner
 `ubuntu-24.04-arm` it installs the engine Flatpak the job `Build` of the
-same run made, and `tools/ci-smoke/run.sh` starts six times, each with
+same run made, and `tools/ci-smoke/run.sh` starts seven times, each with
 empty app data and without network:
 
 | Start | What | Must give |
@@ -24,8 +24,9 @@ empty app data and without network:
 | `smoke-stall` | the test app, `-e mode=stall`: one frame, then none | `stalled` |
 | `smoke-blank` | the test app, `-e mode=blank`: one colour | `blank` |
 | `smoke-crash` | the test app, `-e mode=crash`: throws in `onCreate` | `crash` |
+| `conformance-LayoutBarrierTest` | that class of the [conformance tests](conformance-tests.md), in ATL | `ok` |
 
-The last three fail on purpose. They show in every run that the checks
+The three test app modes fail on purpose. They show in every run that the checks
 trip; the job fails when any start gives another result than the table
 says. The results are in the job's summary, and the artifact
 `app-smoke-test` has three screenshots and the log of every start and
@@ -47,6 +48,17 @@ about 2.5 and 2 seconds apart.
   blank app is a blank picture.
 - `stalled`, the test app only: two of its three screenshots are the same
   (`check-shot.py same`, less than 1 % of the pixels changed).
+
+# Conformance classes
+
+The [conformance tests](conformance-tests.md) that need a window and
+frames are skipped by `meson test` in CI. `run.sh` can run single classes
+of them with the installed engine (`conformance CLASS`, at the end of the
+script), judged by `tools/conformance/report.py` without known failures;
+the result is `ok` or `fail`. The APK is built in the job
+`Smoke test app` with the Android SDK
+(`tools/conformance/run-android.sh --build-only`), artifact
+`conformance-apk`.
 
 # The test app
 
@@ -118,7 +130,7 @@ de.nexumia.atl.BaseApp-aarch64.flatpak`), `sway`, `grim` and Pillow:
 
 ```sh
 tools/ci-smoke/fetch.sh apks
-tools/ci-smoke/run.sh -o out apks atl-smoke-app.apk
+tools/ci-smoke/run.sh -o out apks atl-smoke-app.apk conformance.apk
 ```
 
 It removes `~/.var/app/de.nexumia.atl.BaseApp` before every start, so not
