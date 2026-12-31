@@ -3,6 +3,7 @@
 ## 2026-12-31 (domain filter, #254)
 * **Per-app server log and tracker blocking** ([domain filter](domain-filter.md), PR #321): lookups, connections and WebView requests of an app are logged and checked against HaGeZi Multi LIGHT and the owner's rules; App info has a "Servers" page, the "Android apps" page rules for all apps.
 * Closed against the design: "Block for All Apps" on an app's page, "Allow All and Restart" (it did not restart), the headless end-to-end test (`flatpak/domain-filter-test.sh`, run by the CI smoke job), the suggestions directory, a notice when the filter is off, and the docs. App info now reads only regular log files of limited size, since the app writes them.
+* After review: "!list" could never be removed again, so the tracker list stayed off once switched off; a rule with a trailing dot never matched. Both fixed with tests (CI runs the unit test: `run-tests: true` in the manifest). A WebView's WebSockets and service workers bypass the filter, now in [Limits](domain-filter.md#limits).
 * Lessons: the unit test had only been compiled where IPv6 exists, and its forked scenarios inherited the parent's failure count, so one failure looked like five. Ubuntu 24.04's libadwaita 1.5 lacks `AdwButtonRow`; a `-include` shim mapping it to `AdwActionRow` is enough to run one page on a desktop.
 
 ## 2026-12-30 (app smoke test in CI)

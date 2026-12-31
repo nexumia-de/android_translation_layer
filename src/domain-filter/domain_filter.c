@@ -121,6 +121,12 @@ static bool each_rule(const char *rules, bool (*found)(const char *entry, size_t
 	return false;
 }
 
+/* a rule or name may be written with the root's trailing dot ("-example.com."): the same name */
+static size_t without_dot(const char *name, size_t len)
+{
+	return len && name[len - 1] == '.' ? len - 1 : len;
+}
+
 struct exact {
 	const char *name;
 	size_t len;
@@ -130,7 +136,7 @@ struct exact {
 static bool exact_rule(const char *entry, size_t len, void *data)
 {
 	struct exact *e = data;
-	if ((*entry == '+' || *entry == '-') && len - 1 == e->len && !strncasecmp(entry + 1, e->name, e->len))
+	if ((*entry == '+' || *entry == '-') && without_dot(entry + 1, len - 1) == e->len && !strncasecmp(entry + 1, e->name, e->len))
 		e->answer = *entry; // the last one counts
 	return false;
 }
@@ -175,7 +181,6 @@ bool domain_rules_list_off(const char *rules)
 struct rebuild {
 	const char *name;
 	size_t len;
-	char op;
 	char *out;
 	size_t used;
 };
@@ -183,8 +188,9 @@ struct rebuild {
 static bool keep_rule(const char *entry, size_t len, void *data)
 {
 	struct rebuild *r = data;
-	bool same = r->op == '!' ? (len == r->len + 1 && *entry == '!' && !strncasecmp(entry + 1, r->name, r->len))
-	                         : ((*entry == '+' || *entry == '-') && len == r->len + 1 && !strncasecmp(entry + 1, r->name, r->len));
+	/* "!list" is the only '!' entry, and "list" is no server name */
+	bool same = (*entry == '+' || *entry == '-' || *entry == '!') && without_dot(entry + 1, len - 1) == r->len &&
+	            !strncasecmp(entry + 1, r->name, r->len);
 	if (!same) {
 		if (r->used)
 			r->out[r->used++] = ',';
@@ -196,12 +202,10 @@ static bool keep_rule(const char *entry, size_t len, void *data)
 
 char *domain_rules_set(const char *rules, const char *name, char op)
 {
-	size_t name_len = strlen(name);
-	struct rebuild r = {name, name_len, op ? op : '+', malloc((rules ? strlen(rules) : 0) + name_len + 3), 0};
+	size_t name_len = without_dot(name, strlen(name));
+	struct rebuild r = {name, name_len, malloc((rules ? strlen(rules) : 0) + name_len + 3), 0};
 	if (!r.out)
 		return NULL;
-	if (op == 0)
-		r.op = '+'; // removes '+' and '-' entries
 	each_rule(rules, keep_rule, &r);
 	if (op) {
 		if (r.used)
@@ -308,7 +312,7 @@ bool domain_normalize(const char *node, char *name)
 	name[len] = '\0';
 	if (is_ip(name))
 		return false;
-	return strchr(name, '.') && name[0] != '.' && !has_suffix(name, len, ".localhost") && !has_suffix(name, len, ".local");
+	return strchr(name, '.') && name[0] != '.' && name[len - 1] != '.' && !has_suffix(name, len, ".localhost") && !has_suffix(name, len, ".local");
 }
 
 bool domain_filter_value_off(const char *value)

@@ -69,33 +69,46 @@ code and App info. Setup:
 Checks, F-Droid as its own Flatpak with internet
 (`F=de.nexumia.atl.org.fdroid.fdroid`):
 
-1. **A rule blocks.** `flatpak override --user
-   --env=ATL_DOMAIN_RULES=-f-droid.org $F`, then `flatpak run $F 2>&1 |
-   tee fdroid.log` and update the repositories in F-Droid.
-   Pass: `fdroid.log` has `ATL domain filter: blocked f-droid.org (rule
-   for this app)` and the update of f-droid.org fails.
-   Fail: no such line, or the update succeeds.
-2. **Without the rule it works.** `flatpak override --user
-   --unset-env=ATL_DOMAIN_RULES $F`, run and update again.
-   Pass: the update succeeds, no `blocked f-droid.org` line, and
-   `grep -P '^f-droid\.org\t\d+$' ~/.var/app/$F/config/atl/domains`
-   prints one line. Fail: anything else.
+1. **A rule blocks.** F-Droid's own repositories have mirrors on other
+   hosts, so use an address only one host serves. `flatpak override
+   --user --env=ATL_DOMAIN_RULES=-example.com $F`, then `flatpak run $F
+   2>&1 | tee fdroid.log`, and in F-Droid add the repository
+   `https://example.com/fdroid/repo`.
+   Pass: `fdroid.log` has `ATL domain filter: blocked example.com (rule
+   for this app)` and F-Droid cannot add the repository.
+   Fail: no such line.
+2. **Without the rule it is not blocked.** `flatpak override --user
+   --unset-env=ATL_DOMAIN_RULES $F`, run and try to add it again.
+   Pass: no `blocked example.com` line, and
+   `grep -P '^example\.com\t\d+$' ~/.var/app/$F/config/atl/domains`
+   prints one line (F-Droid finds no repository there, which is right).
+   Fail: anything else.
 3. **App info.** `--app-info org.fdroid.fdroid`: the "Servers" row's
    first number equals `cat ~/.var/app/$F/config/atl/domains* | cut -f1
-   | sort -u | wc -l`; the page lists `f-droid.org`. With F-Droid
-   running, switch `f-droid.org` off: a restart banner appears, and
+   | sort -u | wc -l`; the page lists `example.com`. With F-Droid
+   running, switch `example.com` off: a restart banner appears, and
    `grep DOMAIN ~/.local/share/flatpak/overrides/$F` shows
-   `ATL_DOMAIN_RULES=-f-droid.org`. Then "App Not Working? Allow All and
+   `ATL_DOMAIN_RULES=-example.com`. Then "App Not Working? Allow All and
    Restart": F-Droid restarts and the line reads `ATL_DOMAIN_RULES=!list`.
    Then the row menu's "Block for All Apps": `grep DOMAIN
    ~/.local/share/flatpak/overrides/global` shows
-   `ATL_DOMAIN_RULES_ALL=-f-droid.org` (undo on the "Android apps" page).
+   `ATL_DOMAIN_RULES_ALL=-example.com` (undo on the "Android apps" page).
    Fail: any of these differs.
-4. **Native code** (FluffyChat, Dart's own network code): enter the
+4. **Tracker list off and on again**, one app. On the "Servers" page
+   switch "Block Known Trackers" off, close the page, open it again; then
+   switch it on, close and open again. After off:
+   `grep ^ATL_DOMAIN_RULES= ~/.local/share/flatpak/overrides/$F` has
+   `!list` and the switch is off. After on: that command shows no `!list`
+   and the switch is on. Do the same after "Allow All and Restart".
+   Then all apps, on the "Android apps" page: the same with
+   `grep ^ATL_DOMAIN_RULES_ALL= ~/.local/share/flatpak/overrides/global`,
+   closing and opening the whole window.
+   Fail: `!list` stays, or the switch is off again after reopening.
+5. **Native code** (FluffyChat, Dart's own network code): enter the
    homeserver `matrix.org`. Pass:
    `grep -P '^matrix\.org\t' ~/.var/app/de.nexumia.atl.chat.fluffy.fluffychat/config/atl/domains`
    prints a line. Fail: it prints nothing although the server was found.
-5. **Trackers without breakage**: use DB Navigator, DHL, komoot and
+6. **Trackers without breakage**: use DB Navigator, DHL, komoot and
    Duolingo as usual for a few days. Pass: everything that worked before
    works. Fail: something works only after "Allow All"; note the app and
    the servers marked "Tracker list".

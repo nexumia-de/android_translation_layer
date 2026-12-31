@@ -133,8 +133,12 @@ the filter with the engine Flatpak.
   up only as IP addresses.
 - UDP without `connect` (`sendto`, QUIC), raw system calls and
   `android_getaddrinfofornet` in native code are not seen.
-- WebSocket connections of a WebView may not pass `send-request`; not
-  checked.
+- A WebView's WebSocket connections and the requests of its service
+  workers do not pass `send-request`: they are neither blocked nor
+  logged. Seen with ATL's extension in WebKitGTK 2.52.6 on a desktop
+  (2026-12-31): both reached a local server, the extension reported
+  neither host. `sendBeacon`, `<a ping>` and dedicated workers did pass
+  it. Closing this needs another mechanism (WebKit content filters).
 - The log is written by the app's process, so a hostile app can change
   or avoid it, and it can bypass the hooks. It cannot change the rules.
 - Runs outside a per-app Flatpak keep no log.

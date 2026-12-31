@@ -46,7 +46,8 @@ char domain_rules_match(const char *rules, const char *name);
 /* rules contain "!list" */
 bool domain_rules_list_off(const char *rules);
 /* rules (may be NULL) without the entries about exactly name, then with op name appended unless op is
- * 0: '+' allow, '-' block; '!' with name "list" is "!list". Spaces and empty entries are dropped.
+ * 0: '+' allow, '-' block; '!' with name "list" is "!list", which op 0 with "list" removes. A
+ * trailing dot of a name counts for nothing. Spaces and empty entries are dropped.
  * Returns a new string (free()), NULL without memory. */
 char *domain_rules_set(const char *rules, const char *name, char op);
 /* "App not working?": "!list" and the '+' entries of rules; the '-' entries go. Returns a new string

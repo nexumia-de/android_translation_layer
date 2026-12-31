@@ -67,7 +67,8 @@ check yes "  ...the app gets the refusal" 'connect 192\.0\.2\.1: .*ECONNREFUSED'
 check yes "another address is not refused" 'connect 192\.0\.2\.2: ' "$log"
 check no "  ...by the filter" 'connect 192\.0\.2\.2: .*ECONNREFUSED' "$log"
 check yes "a WebView request to a listed name is blocked" 'ATL domain filter: blocked api\.amplitude\.com \(tracker list\)' "$log"
-for entry in app-measurement.com api.mixpanel.com example.com 192.0.2.1 192.0.2.2 api.amplitude.com; do
+check yes "a WebView's sendBeacon to a listed name is blocked" 'ATL domain filter: blocked analytics\.eu\.adjust\.com \(tracker list\)' "$log"
+for entry in analytics.eu.adjust.com app-measurement.com api.mixpanel.com example.com 192.0.2.1 192.0.2.2 api.amplitude.com; do
 	check yes "server log has $entry with a time" "^$(echo "$entry" | sed 's/\./\\./g')	[0-9]{9,}\$" "$out/on.domains"
 done
 check no "the app did not crash" 'FATAL EXCEPTION|Fatal signal|uncaught Java exception' "$log"

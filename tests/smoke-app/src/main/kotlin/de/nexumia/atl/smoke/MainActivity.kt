@@ -60,9 +60,11 @@ class MainActivity : ComponentActivity() {
 					factory = { context ->
 						WebView(context).apply {
 							webViewClient = WebViewClient()
+							settings.javaScriptEnabled = true
 							loadDataWithBaseURL(
 								"https://smoke.invalid/",
-								"<p>domain filter</p><img src=\"https://api.amplitude.com/atl-smoke.png\">",
+								"<p>domain filter</p><img src=\"https://api.amplitude.com/atl-smoke.png\">" +
+									"<script>navigator.sendBeacon(\"https://analytics.eu.adjust.com/atl-smoke\", \"x\")</script>",
 								"text/html", "utf-8", null,
 							)
 						}

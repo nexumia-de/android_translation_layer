@@ -97,8 +97,28 @@ static void test_rules(void)
 	set = domain_rules_set(NULL, "list", '!');
 	CHECK(set && !strcmp(set, "!list"));
 	free(set);
-	set = domain_rules_set("-a.test,!list", "list", 0); // only "+list"/"-list" would go: keeps !list
+	set = domain_rules_set("-a.test,!list", "list", 0); // the tracker list on again
+	CHECK(set && !strcmp(set, "-a.test"));
+	CHECK(!domain_rules_list_off(set));
+	free(set);
+	set = domain_rules_set("!list", "list", 0);
+	CHECK(set && !*set);
+	free(set);
+	set = domain_rules_set("!list,-a.test", "list", '!'); // off twice: one entry
 	CHECK(set && !strcmp(set, "-a.test,!list"));
+	free(set);
+	/* a trailing dot is the same name */
+	CHECK(domain_rules_match("-example.com.", "example.com") == '-');
+	CHECK(domain_rules_match("-example.com.", "www.example.com") == '-');
+	CHECK(domain_rules_match("-192.0.2.1.", "192.0.2.1") == '-');
+	CHECK(domain_rules_match("-example.com..", "example.com") == 0);
+	CHECK(domain_rules_valid("-example.com."));
+	CHECK(!domain_rules_valid("-example.com.."));
+	set = domain_rules_set("-example.com.,+b.test", "example.com", 0);
+	CHECK(set && !strcmp(set, "+b.test"));
+	free(set);
+	set = domain_rules_set("-example.com", "example.com.", '+');
+	CHECK(set && !strcmp(set, "+example.com"));
 	free(set);
 	set = domain_rules_set("", "192.0.2.1", '-');
 	CHECK(set && !strcmp(set, "-192.0.2.1"));
