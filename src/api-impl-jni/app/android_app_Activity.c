@@ -243,9 +243,13 @@ void activity_close_all(void)
 	g_list_free(activities);
 }
 
+/* set under --instrument: as on Android, finishing the last activity does not end the process,
+ * the instrumentation does (a test's tearDown() finishes its activity before the next test) */
+gboolean atl_instrumentation_running;
+
 static gboolean delayed_close_window(gpointer window)
 {
-	if (activity_backlog == NULL && GTK_IS_WINDOW(window))
+	if (activity_backlog == NULL && !atl_instrumentation_running && GTK_IS_WINDOW(window))
 		gtk_window_close(GTK_WINDOW(window));
 	return G_SOURCE_REMOVE;
 }

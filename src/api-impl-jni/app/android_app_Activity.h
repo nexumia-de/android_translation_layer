@@ -6,6 +6,7 @@ void activity_window_ready(void);
 void activity_close_all(void);
 gboolean activity_backlog_empty(void);
 gboolean foreground_service_running(void);
+extern gboolean atl_instrumentation_running;
 void current_activity_back_pressed(void);
 gboolean current_activity_back_available(void);
 gboolean current_activity_back_key(int action);

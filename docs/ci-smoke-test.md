@@ -13,7 +13,7 @@ The job `App smoke test` of the workflow `Engine Flatpak`
 (`.github/workflows/engine-flatpak.yml`) runs for every pull request
 against `phosh` that changes more than documentation. On the runner
 `ubuntu-24.04-arm` it installs the engine Flatpak the job `Build` of the
-same run made, and `tools/ci-smoke/run.sh` starts six times, each with
+same run made, and `tools/ci-smoke/run.sh` starts nine times, each with
 empty app data and without network:
 
 | Start | What | Must give |
@@ -26,6 +26,7 @@ empty app data and without network:
 | `smoke-crash` | the test app, `-e mode=crash`: throws in `onCreate` | `crash` |
 | `smoke-bitmap` | the test app, `-e mode=bitmap`: draws into a 1024x1024 bitmap and shows it | `ok` |
 | `smoke-bitmap-small` | the test app, `-e mode=bitmap-small`: the same with 256x256 | `cpu` |
+| `conformance-LayoutBarrierTest` | that class of the [conformance tests](conformance-tests.md), in ATL | `ok` |
 
 `stall`, `blank`, `crash` and `bitmap-small` must not give `ok`. They show in every run that the checks
 trip; the job fails when any start gives another result than the table
@@ -54,6 +55,17 @@ about 2.5 and 2 seconds apart.
   blank app is a blank picture.
 - `stalled`, the test app only: two of its three screenshots are the same
   (`check-shot.py same`, less than 1 % of the pixels changed).
+
+# Conformance classes
+
+The [conformance tests](conformance-tests.md) that need a window and
+frames are skipped by `meson test` in CI. `run.sh` can run single classes
+of them with the installed engine (`conformance CLASS`, at the end of the
+script), judged by `tools/conformance/report.py` without known failures;
+the result is `ok` or `fail`. The APK is built in the job
+`Smoke test app` with the Android SDK
+(`tools/conformance/run-android.sh --build-only`), artifact
+`conformance-apk`.
 
 # The test app
 
@@ -125,7 +137,7 @@ de.nexumia.atl.BaseApp-aarch64.flatpak`), `sway`, `grim` and Pillow:
 
 ```sh
 tools/ci-smoke/fetch.sh apks
-tools/ci-smoke/run.sh -o out apks atl-smoke-app.apk
+tools/ci-smoke/run.sh -o out apks atl-smoke-app.apk conformance.apk
 ```
 
 It removes `~/.var/app/de.nexumia.atl.BaseApp` before every start, so not
@@ -142,3 +154,10 @@ Runs of 2026-12-30 on the branch of #384:
 | [52840457781](https://github.com/nexumia-de/android_translation_layer/actions/runs/52840457781) | without the fix of #363 (`frameUpdated` does not invalidate) | `smoke-frames` `stalled`, job red |
 | [52833628030](https://github.com/nexumia-de/android_translation_layer/actions/runs/52833628030) | before the GL texture fix | `smoke-frames` `stalled`, job red |
 | [52832359121](https://github.com/nexumia-de/android_translation_layer/actions/runs/52832359121) | before the export fix | the test app aborts at its first frame, job red |
+
+The conformance class, 2026-12-31, PR #323 (layout barrier):
+
+| Run | Engine | Result |
+|---|---|---|
+| [52897449604](https://github.com/nexumia-de/android_translation_layer/actions/runs/52897449604) | `phosh` with the test, without the barrier | `conformance-LayoutBarrierTest` `fail`: width 0 instead of 40, 40 instead of 60 |
+| [52897453329](https://github.com/nexumia-de/android_translation_layer/actions/runs/52897453329) | with the barrier | 2 of 2 pass, job green |

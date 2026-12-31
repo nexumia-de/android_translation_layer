@@ -62,7 +62,9 @@ cage, with its data and ART cache in `builddir/conformance`, and
 `tools/conformance/report.py` judges the output. One class or method:
 `tools/conformance/run.sh builddir -e class=de.nexumia.atl.conformance.UriTest#testParse`.
 Without `cage` the test is skipped; the engine Flatpak build has none, so CI
-builds the APK and does not run it.
+builds the APK and does not run it there. Single classes run in ATL in the
+[app smoke test](ci-smoke-test.md#conformance-classes), with the engine of
+the same run.
 
 On Android, automatically: the workflow `Conformance on Android` starts an
 Android 14 emulator for every pull request that touches the tests and runs
