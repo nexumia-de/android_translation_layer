@@ -6,8 +6,8 @@ import java.util.Arrays;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * A tag found by NfcAdapter. Here it is a card under a PC/SC reader: every tag is ISO-DEP
- * (ISO 14443-4), as PC/SC hands out only cards that speak APDUs.
+ * A tag found by NfcAdapter. Here it is a card under a PC/SC reader: an ISO-DEP card
+ * (ISO 14443-4), or a storage card of NFC Forum Type 2 (MIFARE Ultralight, NTAG).
  */
 public final class Tag implements Parcelable {
 	final byte[] id;
@@ -30,6 +30,14 @@ public final class Tag implements Parcelable {
 
 	public String[] getTechList() {
 		return techList.clone();
+	}
+
+	/* what the discovery read from a Type 2 tag, as Android keeps a tag's NDEF message */
+	Type2Tag.Ndef ndef;
+
+	/** @hide */
+	public Type2Tag.Ndef atlNdef() {
+		return ndef;
 	}
 
 	/** @hide */

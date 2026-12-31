@@ -1,5 +1,6 @@
 package android.view.accessibility;
 
+import android.accessibilityservice.AccessibilityServiceInfo;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -19,7 +20,12 @@ public class AccessibilityManager {
 
 	public void sendAccessibilityEvent(AccessibilityEvent event) {}
 
-	public List getEnabledAccessibilityServiceList(int feedbackTypeFlags) {
+	/* no accessibility services: the host's screen reader is not one */
+	public List<AccessibilityServiceInfo> getEnabledAccessibilityServiceList(int feedbackTypeFlags) {
+		return new ArrayList<>();
+	}
+
+	public List<AccessibilityServiceInfo> getInstalledAccessibilityServiceList() {
 		return new ArrayList<>();
 	}
 

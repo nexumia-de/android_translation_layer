@@ -5,6 +5,7 @@ import android.graphics.Path;
 import android.graphics.Outline;
 
 import android.R;
+import android.animation.Animator;
 import android.animation.AnimatorInflater;
 import android.animation.StateListAnimator;
 import android.annotation.NonNull;
@@ -1000,7 +1001,9 @@ public class View implements Drawable.Callback {
 	private boolean duplicateParentState = false;
 
 	private Drawable background;
-	private int backgroundTint = 0;
+	/* android:backgroundTint and setBackgroundTintList/Mode, applied to every background as in AOSP */
+	private ColorStateList backgroundTintList;
+	private PorterDuff.Mode backgroundTintMode;
 	private int mForegroundGravity = Gravity.START | Gravity.TOP;
 
 	private int minWidth = 0;
@@ -1092,7 +1095,9 @@ public class View implements Drawable.Callback {
 		TypedArray a = context.obtainStyledAttributes(attrs, com.android.internal.R.styleable.View, defStyle, defStyleRes);
 		this.id = a.getResourceId(com.android.internal.R.styleable.View_id, View.NO_ID);
 		if (a.hasValue(com.android.internal.R.styleable.View_backgroundTint))
-			backgroundTint = a.getColor(com.android.internal.R.styleable.View_backgroundTint, 0);
+			backgroundTintList = a.getColorStateList(com.android.internal.R.styleable.View_backgroundTint);
+		if (a.hasValue(com.android.internal.R.styleable.View_backgroundTintMode))
+			backgroundTintMode = parseTintMode(a.getInt(com.android.internal.R.styleable.View_backgroundTintMode, -1));
 		if (a.hasValue(com.android.internal.R.styleable.View_background)) {
 			try {
 				Drawable background = a.getDrawable(com.android.internal.R.styleable.View_background);
@@ -1121,6 +1126,8 @@ public class View implements Drawable.Callback {
 		if (a.hasValue(com.android.internal.R.styleable.View_minHeight))
 			minHeight = a.getDimensionPixelSize(com.android.internal.R.styleable.View_minHeight, 0);
 
+		/* as in AOSP, a side without a padding attribute keeps the background's padding */
+		Rect backgroundPadding = new Rect(paddingLeft, paddingTop, paddingRight, paddingBottom);
 		int padding = a.getDimensionPixelSize(com.android.internal.R.styleable.View_padding, -1);
 
 		int paddingVertical = a.getDimensionPixelSize(com.android.internal.R.styleable.View_paddingVertical, -1);
@@ -1139,16 +1146,16 @@ public class View implements Drawable.Callback {
 				paddingTop = paddingVertical;
 				paddingBottom = paddingVertical;
 			} else {
-				paddingTop = a.getDimensionPixelSize(com.android.internal.R.styleable.View_paddingTop, 0);
-				paddingBottom = a.getDimensionPixelSize(com.android.internal.R.styleable.View_paddingBottom, 0);
+				paddingTop = a.getDimensionPixelSize(com.android.internal.R.styleable.View_paddingTop, backgroundPadding.top);
+				paddingBottom = a.getDimensionPixelSize(com.android.internal.R.styleable.View_paddingBottom, backgroundPadding.bottom);
 			}
 
 			if (paddingHorizontal >= 0) {
 				paddingLeft = paddingHorizontal;
 				paddingRight = paddingHorizontal;
 			} else {
-				paddingLeft = a.getDimensionPixelSize(com.android.internal.R.styleable.View_paddingLeft, 0);
-				paddingRight = a.getDimensionPixelSize(com.android.internal.R.styleable.View_paddingRight, 0);
+				paddingLeft = a.getDimensionPixelSize(com.android.internal.R.styleable.View_paddingLeft, backgroundPadding.left);
+				paddingRight = a.getDimensionPixelSize(com.android.internal.R.styleable.View_paddingRight, backgroundPadding.right);
 
 				if (paddingStart >= 0)
 					paddingLeft = paddingStart;
@@ -1769,11 +1776,36 @@ public class View implements Drawable.Callback {
 
 	protected void onScrollChanged(int l, int t, int oldl, int oldt) {}
 
+	/* As in AOSP, the view's position is summed up from the view tree (positions, scrolling and
+	 * transformations of the ancestors); only the root's own place comes from GTK. GTK's
+	 * allocations follow a scrollTo only at the next frame, and a nested scrolling child
+	 * (androidx RecyclerView in a NestedScrollView) compares its location before and after
+	 * its parent scrolled to keep its touch coordinates: with GTK's stale location it saw
+	 * no movement, and every other move undid the last one (DB Navigator's connection
+	 * details scrolled at half the finger's speed). */
 	public void getLocationOnScreen(int[] location) {
-		Rect rect = new Rect();
-		getGlobalVisibleRect(rect);
-		location[0] = rect.left;
-		location[1] = rect.top;
+		float[] position = {0, 0};
+		View view = this;
+		while (true) {
+			if (view.atlHasLinearTransform() || view.getTranslationX() != 0 || view.getTranslationY() != 0)
+				view.getMatrix().mapPoints(position);
+			position[0] += view.getLeft();
+			position[1] += view.getTop();
+			if (!(view.parent instanceof View))
+				break;
+			view = (View)view.parent;
+			position[0] -= view.getScrollX();
+			position[1] -= view.getScrollY();
+		}
+		Rect root = new Rect();
+		getRootLocation(view, root);
+		location[0] = Math.round(root.left + position[0] - view.getLeft());
+		location[1] = Math.round(root.top + position[1] - view.getTop());
+	}
+
+	private static void getRootLocation(View root, Rect rect) {
+		if (!root.native_getGlobalVisibleRect(root.widget, rect))
+			rect.set(root.getLeft(), root.getTop(), root.getRight(), root.getBottom());
 	}
 
 	public boolean performHapticFeedback(int feedbackConstant) {
@@ -2020,25 +2052,41 @@ public class View implements Drawable.Callback {
 	private boolean layouted = false;
 	private boolean layoutRequired = false;
 	private boolean in_layout = false;
+	private boolean in_java_layout = false;
+	private boolean transformChangedInLayout = false;
 
 	public void layout(int l, int t, int r, int b) {
 		/* measured again: like Android, run onLayout even if the size stays the
 		 * same, GTK would not allocate the widget again */
 		boolean relayout = layoutRequired && !this.in_layout && r - l == oldWidth && b - t == oldHeight && hasAndroidLayout(getClass());
+		/* GTK allocates only widgets in a window; Android lays out a detached view in layout()
+		 * too. React Native's removeClippedSubviews puts a removed child back from its layout
+		 * change listener once the child's new frame is in view (Discord's server list). */
+		boolean detached = parent == null && !this.in_layout && hasAndroidLayout(getClass()) && !isAttachedToWindow();
 		this.layouted = true;
 		this.left = l;
 		this.top = t;
 		this.right = r;
 		this.bottom = b;
-		if (this.in_layout)                   // check re-entrancy
+		if (this.in_layout) {                 // check re-entrancy
 			native_queueAllocate(widget); // GTK is not re-entrant-safe. Queue allocation
-		else
+		} else {
+			in_java_layout = true;
 			native_layout(widget, l, t, r, b);
+		}
 		if (!hasAndroidLayout(getClass())) {
 			layoutRequired = false;
 			layoutNativeWidget(r - l, b - t);
-		} else if (relayout) {
+		} else if (relayout || detached) {
 			layoutInternal(r - l, b - t);
+		}
+		if (!this.in_layout) {
+			in_java_layout = false;
+			/* the transform changed in onLayout: GTK only moves the widget, its size is the same */
+			if (transformChangedInLayout) {
+				transformChangedInLayout = false;
+				native_layout(widget, l, t, r, b);
+			}
 		}
 	}
 
@@ -2115,6 +2163,16 @@ public class View implements Drawable.Callback {
 		oldWidth = width;
 		oldHeight = height;
 		in_layout = false;
+		/* allocated by GTK, not from layout(): allocate again once GTK is done */
+		if (transformChangedInLayout && !in_java_layout) {
+			transformChangedInLayout = false;
+			new Handler(Looper.getMainLooper()).post(new Runnable() {
+				@Override
+				public void run() {
+					transformChanged();
+				}
+			});
+		}
 	}
 
 	/** The measureSpec AndroidLayout uses from native code if the GTK measure spec is incomplete.
@@ -2152,6 +2210,18 @@ public class View implements Drawable.Callback {
 
 	public void setBackgroundDrawable(Drawable backgroundDrawable) {
 		this.background = backgroundDrawable;
+		/* as in AOSP: a background with padding (a shape's <padding>, a nine-patch) sets the
+		 * view's padding; DB Navigator's platform badges have it only there */
+		Rect backgroundPadding = new Rect();
+		if (backgroundDrawable != null && backgroundDrawable.getPadding(backgroundPadding)) {
+			paddingLeft = backgroundPadding.left;
+			paddingTop = backgroundPadding.top;
+			paddingRight = backgroundPadding.right;
+			paddingBottom = backgroundPadding.bottom;
+			native_setPadding(widget, paddingLeft, paddingTop, paddingRight, paddingBottom);
+			requestLayout();
+		}
+		applyBackgroundTint();
 		if (backgroundDrawable instanceof ColorDrawable) {
 			/* the callback updates the color when a color filter or tint is set later */
 			backgroundDrawable.setCallback(this);
@@ -2160,8 +2230,6 @@ public class View implements Drawable.Callback {
 		}
 		if (backgroundDrawable != null) {
 			backgroundDrawable.setCallback(this);
-			if (backgroundTint != 0)
-				backgroundDrawable.setTint(backgroundTint);
 			/* as on Android: a new background starts in the current state of the view, not
 			 * in the empty state (which a state list takes for disabled) */
 			if (backgroundDrawable.isStateful())
@@ -2348,15 +2416,17 @@ public class View implements Drawable.Callback {
 	}
 
 	public void setTranslationX(float translationX) {
+		if (this.translationX == translationX)
+			return;
 		this.translationX = translationX;
-		if (parent instanceof View)
-			((View)parent).native_queueAllocate(((View)parent).widget);
+		transformChanged();
 	}
 
 	public void setTranslationY(float translationY) {
+		if (this.translationY == translationY)
+			return;
 		this.translationY = translationY;
-		if (parent instanceof View)
-			((View)parent).native_queueAllocate(((View)parent).widget);
+		transformChanged();
 	}
 
 	public void setX(float x) {
@@ -2703,8 +2773,20 @@ public class View implements Drawable.Callback {
 
 	public void setStateListAnimator(StateListAnimator stateListAnimator) {
 		if (stateListAnimator != null && stateListAnimator.enabledAnimator != null) {
-			stateListAnimator.enabledAnimator.setTarget(this);
-			stateListAnimator.enabledAnimator.start();
+			final Animator animator = stateListAnimator.enabledAnimator;
+			animator.setTarget(this);
+			/* apps inflate layouts on worker threads (Discord: AsyncLayoutInflater-style
+			 * MaterialButton), where Android starts nothing; animators need a Looper thread */
+			if (Looper.myLooper() != null) {
+				animator.start();
+			} else {
+				new Handler(Looper.getMainLooper()).post(new Runnable() {
+					@Override
+					public void run() {
+						animator.start();
+					}
+				});
+			}
 		}
 	}
 
@@ -2814,7 +2896,36 @@ public class View implements Drawable.Callback {
 
 	protected void onSizeChanged(int w, int h, int oldw, int oldh) {}
 
-	public void setBackgroundTintList(ColorStateList tint) {}
+	public void setBackgroundTintList(ColorStateList tint) {
+		backgroundTintList = tint;
+		applyBackgroundTint();
+	}
+
+	/* the values of android:tintMode (AOSP Drawable.parseTintMode) */
+	private static PorterDuff.Mode parseTintMode(int value) {
+		switch (value) {
+			case 3: return PorterDuff.Mode.SRC_OVER;
+			case 5: return PorterDuff.Mode.SRC_IN;
+			case 9: return PorterDuff.Mode.SRC_ATOP;
+			case 14: return PorterDuff.Mode.MULTIPLY;
+			case 15: return PorterDuff.Mode.SCREEN;
+			case 16: return PorterDuff.Mode.ADD;
+			default: return null;
+		}
+	}
+
+	/* AOSP View.applyBackgroundTint */
+	private void applyBackgroundTint() {
+		Drawable bg = background;
+		if (bg == null || (backgroundTintList == null && backgroundTintMode == null))
+			return;
+		if (backgroundTintList != null)
+			bg.setTintList(backgroundTintList);
+		if (backgroundTintMode != null)
+			bg.setTintMode(backgroundTintMode);
+		if (bg.isStateful())
+			bg.setState(getDrawableState());
+	}
 
 	protected int computeHorizontalScrollRange() {
 		return getWidth();
@@ -2928,7 +3039,25 @@ public class View implements Drawable.Callback {
 	private float atlPivotX, atlPivotY;
 	private boolean atlPivotSet;
 
+	/* translation, rotation and scale are drawn from the widget's transform, which native_layout
+	 * sets from the fields; a change asks the parent to allocate the view again */
 	private void transformChanged() {
+		if (in_layout) {
+			/* during the view's own layout (onSizeChanged, onLayout, a layout change listener):
+			 * native_layout read the fields before, and an allocation queued while GTK allocates is
+			 * lost. On Android these properties are drawn, so they apply at once (Duolingo moves the
+			 * Rive animation of its answer feedback from a layout change listener) */
+			transformChangedInLayout = true;
+			return;
+		}
+		if (parent instanceof View && ((View)parent).in_layout) {
+			/* during the parent's layout: a child it laid out already is set again here (the
+			 * parent is being allocated, so this is where GTK allocates its children); one it
+			 * has yet to lay out reads the fields then */
+			if (layouted)
+				native_layout(widget, left, top, right, bottom);
+			return;
+		}
 		if (parent instanceof View)
 			((View)parent).native_queueAllocate(((View)parent).widget);
 	}
@@ -3043,9 +3172,9 @@ public class View implements Drawable.Callback {
 
 	public void setLayoutDirection(int layoutDirection) {}
 
-	public ColorStateList getBackgroundTintList() { return null; }
+	public ColorStateList getBackgroundTintList() { return backgroundTintList; }
 
-	public PorterDuff.Mode getBackgroundTintMode() { return null; }
+	public PorterDuff.Mode getBackgroundTintMode() { return backgroundTintMode; }
 
 	private String transitionName;
 
@@ -3425,7 +3554,10 @@ public class View implements Drawable.Callback {
 
 	public boolean isDuplicateParentStateEnabled() { return duplicateParentState; }
 
-	public void setBackgroundTintMode(PorterDuff.Mode tintMode) {}
+	public void setBackgroundTintMode(PorterDuff.Mode tintMode) {
+		backgroundTintMode = tintMode;
+		applyBackgroundTint();
+	}
 
 	public void setNextFocusLeftId(int id) {}
 
@@ -3485,11 +3617,18 @@ public class View implements Drawable.Callback {
 	@Export
 	protected boolean dispatchHoverEvent(MotionEvent event) { return false; }
 
-	public ActionMode startActionMode(ActionMode.Callback callback, int type) { return null; }
+	public ActionMode startActionMode(ActionMode.Callback callback, int type) {
+		ViewParent parent = getParent();
+		if (parent != null)
+			return parent.startActionModeForChild(this, callback, type);
+		return android.atl.FloatingActionMode.startFromRoot(this, callback, type);
+	}
 
 	public InputConnection onCreateInputConnection(EditorInfo outAttrs) { return null; }
 
-	public ActionMode startActionMode(ActionMode.Callback callback) { return null; }
+	public ActionMode startActionMode(ActionMode.Callback callback) {
+		return startActionMode(callback, ActionMode.TYPE_PRIMARY);
+	}
 
 	public void getFocusedRect(Rect r) {}
 
@@ -3635,8 +3774,25 @@ public class View implements Drawable.Callback {
 		return outlineSpotShadowColor;
 	}
 
-	/* render effects (blur, colour filters) are not drawn */
-	public void setRenderEffect(android.graphics.RenderEffect renderEffect) {}
+	private android.graphics.RenderEffect renderEffect;
+
+	/* the view's drawing goes through the effect (see RenderEffect.atlApply) */
+	public void setRenderEffect(android.graphics.RenderEffect renderEffect) {
+		if (this.renderEffect == renderEffect)
+			return;
+		this.renderEffect = renderEffect;
+		native_setRenderEffect(widget, renderEffect != null);
+		invalidate();
+	}
+
+	/* called by the view's widget with the node it drew; takes the node, returns the one to show */
+	@Export
+	public long atlApplyRenderEffect(long node, float width, float height) {
+		android.graphics.RenderEffect effect = renderEffect;
+		return effect != null ? effect.atlApply(node, width, height) : node;
+	}
+
+	private native void native_setRenderEffect(long widget, boolean enabled);
 
 	public void setImportantForContentCapture(int mode) {}
 
@@ -3674,6 +3830,22 @@ public class View implements Drawable.Callback {
 
 	public CharSequence getAccessibilityClassName() {
 		return View.class.getName();
+	}
+
+	/* API 31: ATL has no SurfaceControl; Android returns null too for a view not in a window */
+	public AttachedSurfaceControl getRootSurfaceControl() {
+		return null;
+	}
+
+	/* the dispatcher of the activity the view is in (API 33); ATL has one per activity, also for its dialogs */
+	public android.window.OnBackInvokedDispatcher findOnBackInvokedDispatcher() {
+		android.content.Context context = getContext();
+		while (context instanceof android.content.ContextWrapper) {
+			if (context instanceof android.app.Activity)
+				return ((android.app.Activity)context).getOnBackInvokedDispatcher();
+			context = ((android.content.ContextWrapper)context).getBaseContext();
+		}
+		return null;
 	}
 
 	public ViewParent getParentForAccessibility() {
@@ -3862,6 +4034,8 @@ public class View implements Drawable.Callback {
 	public void dispatchProvideStructure(ViewStructure structure) {}
 	public void setOnReceiveContentListener(String[] mimeTypes, OnReceiveContentListener listener) {}
 	public void addOnUnhandledKeyEventListener(OnUnhandledKeyEventListener listener) {}
+
+	public void removeOnUnhandledKeyEventListener(OnUnhandledKeyEventListener listener) {}
 	public void registerCalledFromWrongThreadListener(CalledFromWrongThreadListener listener) {}
 
 	public final boolean startDrag(android.content.ClipData data, DragShadowBuilder shadowBuilder, Object myLocalState, int flags) { return false; }

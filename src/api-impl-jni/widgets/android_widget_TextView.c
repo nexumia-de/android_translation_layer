@@ -210,6 +210,71 @@ JNIEXPORT void JNICALL Java_android_widget_TextView_native_1setSpanStyles(JNIEnv
 	pango_attr_list_unref(attrs);
 }
 
+/* Draws the paintable of an image span's shape attribute (its data); the ink rectangle is
+ * where, relative to the start of the shape on the baseline. GTK's renderer calls the
+ * context's cairo shape renderer for shapes it has no handler for (gskpango.c). */
+static void draw_image_shape(cairo_t *cr, PangoAttrShape *attr, gboolean do_path, gpointer data)
+{
+	if (do_path || !GDK_IS_PAINTABLE(attr->data))
+		return;
+	double width = (double)attr->ink_rect.width / PANGO_SCALE;
+	double height = (double)attr->ink_rect.height / PANGO_SCALE;
+	GtkSnapshot *snapshot = gtk_snapshot_new();
+	gdk_paintable_snapshot(GDK_PAINTABLE(attr->data), snapshot, width, height);
+	GskRenderNode *node = gtk_snapshot_free_to_node(snapshot);
+	if (!node)
+		return;
+	double x, y;
+	cairo_get_current_point(cr, &x, &y);
+	cairo_save(cr);
+	cairo_translate(cr, x + (double)attr->ink_rect.x / PANGO_SCALE, y + (double)attr->ink_rect.y / PANGO_SCALE);
+	gsk_render_node_draw(node, cr);
+	cairo_restore(cr);
+	gsk_render_node_unref(node);
+}
+
+static gpointer copy_paintable(gconstpointer paintable)
+{
+	return g_object_ref((gpointer)paintable);
+}
+
+/* An ImageSpan over the bytes start to end of the label's text: its room is width x ascent
+ * above the baseline, its drawable is drawn at x, y relative to the baseline, at its bounds.
+ * Called after native_setSpanStyles, which removes it again with the other span attributes. */
+JNIEXPORT void JNICALL Java_android_widget_TextView_native_1addImageSpan(JNIEnv *env, jobject this, jlong widget_ptr, jobject drawable, jint start, jint end, jint width, jint ascent, jint x, jint y)
+{
+	GtkWidget *widget = GTK_WIDGET(_PTR(widget_ptr));
+	if (!GTK_IS_BOX(widget)) // Button and EditText
+		return;
+	GtkLabel *label = box_get_label(env, widget);
+	if (end > (jint)strlen(gtk_label_get_text(label)))
+		return;
+	g_autoptr(GdkPaintable) paintable = atl_drawable_paintable_at_bounds(env, drawable);
+	if (!paintable)
+		return;
+
+	PangoContext *context = gtk_widget_get_pango_context(GTK_WIDGET(label));
+	if (pango_cairo_context_get_shape_renderer(context, NULL) != draw_image_shape)
+		pango_cairo_context_set_shape_renderer(context, draw_image_shape, NULL, NULL);
+
+	PangoRectangle logical = {0, -ascent * PANGO_SCALE, width * PANGO_SCALE, ascent * PANGO_SCALE};
+	PangoRectangle ink = {x * PANGO_SCALE, y * PANGO_SCALE, gdk_paintable_get_intrinsic_width(paintable) * PANGO_SCALE, gdk_paintable_get_intrinsic_height(paintable) * PANGO_SCALE};
+	PangoAttrList *old_attrs = gtk_label_get_attributes(label);
+	PangoAttrList *attrs = old_attrs ? pango_attr_list_copy(old_attrs) : pango_attr_list_new();
+	/* the first character takes the room, the others none (as for ReplacementSpans in Layout) */
+	const char *text = gtk_label_get_text(label);
+	guint second = g_utf8_next_char(text + start) - text;
+	if (second > (guint)end)
+		second = end;
+	insert_span_attr(attrs, pango_attr_shape_new_with_data(&ink, &logical, g_object_ref(paintable), copy_paintable, g_object_unref), start, second);
+	if (second < (guint)end) {
+		PangoRectangle empty = {0, 0, 0, 0};
+		insert_span_attr(attrs, pango_attr_shape_new(&empty, &empty), second, end);
+	}
+	gtk_label_set_attributes(label, attrs);
+	pango_attr_list_unref(attrs);
+}
+
 JNIEXPORT void JNICALL Java_android_widget_TextView_native_1set_1markup(JNIEnv *env, jobject this, jint value)
 {
 	GtkLabel *label = box_get_label(env, _PTR(_GET_LONG_FIELD(this, "widget")));

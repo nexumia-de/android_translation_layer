@@ -1,0 +1,105 @@
+package android.nfc;
+
+import android.os.Parcel;
+import android.os.Parcelable;
+import java.nio.ByteBuffer;
+import java.util.Arrays;
+
+/** An NDEF message: one or more records. As in AOSP. */
+public final class NdefMessage implements Parcelable {
+	private final NdefRecord[] mRecords;
+
+	public NdefMessage(byte[] data) throws FormatException {
+		if (data == null)
+			throw new NullPointerException("data is null");
+		ByteBuffer buffer = ByteBuffer.wrap(data);
+		mRecords = NdefRecord.parse(buffer, false);
+		if (buffer.remaining() > 0)
+			throw new FormatException("trailing data");
+	}
+
+	public NdefMessage(NdefRecord record, NdefRecord... records) {
+		if (record == null)
+			throw new NullPointerException("record cannot be null");
+		for (NdefRecord r : records) {
+			if (r == null)
+				throw new NullPointerException("record cannot be null");
+		}
+		mRecords = new NdefRecord[1 + records.length];
+		mRecords[0] = record;
+		System.arraycopy(records, 0, mRecords, 1, records.length);
+	}
+
+	public NdefMessage(NdefRecord[] records) {
+		if (records.length < 1)
+			throw new IllegalArgumentException("must have at least one record");
+		for (NdefRecord r : records) {
+			if (r == null)
+				throw new NullPointerException("records cannot contain null");
+		}
+		mRecords = records;
+	}
+
+	public NdefRecord[] getRecords() {
+		return mRecords;
+	}
+
+	public int getByteArrayLength() {
+		int length = 0;
+		for (NdefRecord r : mRecords)
+			length += r.getByteLength();
+		return length;
+	}
+
+	public byte[] toByteArray() {
+		ByteBuffer buffer = ByteBuffer.allocate(getByteArrayLength());
+		for (int i = 0; i < mRecords.length; i++)
+			mRecords[i].writeToByteBuffer(buffer, i == 0, i == mRecords.length - 1);
+		return buffer.array();
+	}
+
+	@Override
+	public int describeContents() {
+		return 0;
+	}
+
+	@Override
+	public void writeToParcel(Parcel dest, int flags) {
+		dest.writeByteArray(toByteArray());
+	}
+
+	public static final Parcelable.Creator<NdefMessage> CREATOR = new Parcelable.Creator<NdefMessage>() {
+		@Override
+		public NdefMessage createFromParcel(Parcel in) {
+			try {
+				return new NdefMessage(in.createByteArray());
+			} catch (FormatException e) {
+				return null;
+			}
+		}
+
+		@Override
+		public NdefMessage[] newArray(int size) {
+			return new NdefMessage[size];
+		}
+	};
+
+	@Override
+	public int hashCode() {
+		return Arrays.hashCode(mRecords);
+	}
+
+	@Override
+	public boolean equals(Object obj) {
+		if (this == obj)
+			return true;
+		if (obj == null || getClass() != obj.getClass())
+			return false;
+		return Arrays.equals(mRecords, ((NdefMessage)obj).mRecords);
+	}
+
+	@Override
+	public String toString() {
+		return "NdefMessage " + Arrays.toString(mRecords);
+	}
+}

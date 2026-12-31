@@ -598,6 +598,90 @@ checksums are content checksums). Avoiding it would mean taking
 compiling with `verify` (no compiled code); neither is done, the
 background compile takes the cost out of the start instead.
 
+### SoundPool and short MediaPlayer clips without GStreamer (#290)
+
+Merged 2026-12-15 (PR #318). Before, every `SoundPool` sound and every
+`MediaPlayer` was a GStreamer `playbin3` pipeline (`atl_player`, since
+the `GtkMediaFile` with its GL context of item 3 had been replaced on
+2026-11-17), built at the first `play()`/`start()` and closed five
+seconds after the end. Now, as in Android's `SoundPool`:
+
+- `load()` decodes the sound to 16-bit PCM in memory with libavformat
+  and libavcodec (already in the runtime; `MediaCodec` uses libavcodec)
+  on one loader thread that ends 5 s after the last load, and reports it
+  to `OnLoadCompleteListener` on the looper of the thread that set the
+  listener. Descriptors are `dup()`ed and read with `pread`, so raw
+  resources and assets are decoded from the APK without extracting them.
+  As in AOSP, a sound is truncated at 1 MB of PCM.
+- `play()` mixes into one ALSA stream per process (`atl_mixer`, the path
+  `AudioTrack` uses), 48 kHz stereo, 10 ms periods, 40 ms buffer; rate
+  by linear interpolation. Stream ids, priorities and `maxStreams` (the
+  lowest priority not above the new one is stolen, the oldest of equals),
+  loop, rate, left/right volume, pause/resume/stop,
+  `autoPause`/`autoResume`, `unload`, `release` as in AOSP
+  (`StreamManager.cpp`, `SoundPool.cpp`).
+- Opening the stream through PulseAudio's ALSA plugin takes 70 to 100 ms
+  on the phone (`snd_pcm_open` and the parameters, measured on the host),
+  so the mixer opens it when a sound is loaded or a `MediaPlayer` is
+  made, and keeps it open, drained and silent, for 30 s after the last
+  sound. In a host test with the null sink, the first sound after that
+  starts as fast as later ones; without it, it came about 100 ms later.
+  From `play()` to the sound: up to one period of the running mix plus
+  the 40 ms buffer plus PipeWire's quantum; not measured end to end.
+- `MediaPlayer` plays files of up to 10 s through the same mixer
+  (decoded at the first `start()`, `seekTo()` or duration query, dropped
+  5 s after the end); longer media stay on GStreamer.
+- The natives of `SoundPool`, `MediaPlayer` and `atl_player` are in
+  `libtranslation_layer_media`, loaded on first use: apps without sound
+  do not load libavformat, initialise GStreamer or load its plugins. The
+  GStreamer core libraries stay mapped in every app, because GTK 4.22
+  links them.
+- Tests: `tests/sound` (decoder and mixer without ALSA, meson suite
+  `tools`, runs in the engine build) and the conformance test
+  `SoundPoolTest` (passes on Android 14).
+
+**Duolingo** (copy of the owner's data, chess course, the same exercise
+played the same way on both engines, hidden cage 1116x2484 at scale 3,
+sound to a null sink, 2026-12-15; engine before: the installed BaseApp;
+after 1: the PR's first CI build, output closed 3 s after a sound;
+after 2: the merged build, output open from the load and for 30 s):
+
+| | before | after 1 | after 2 |
+|---|---|---|---|
+| threads for sound while lesson sounds play | 5 to 9 (`typefind*`, `multiqueue*:src`, `aqueue:src`), 5 left between sounds | 2 (`atl-mixer`, PulseAudio's `threaded-ml`), 0 once idle | the same, 0 after 30 s idle |
+| GStreamer plugin libraries loaded | 11 (playback, mpg123, pulseaudio, audioconvert, audioresample, ...) | 0 (libavformat and `libtranslation_layer_media` instead) | 0 |
+| wrong move: tap to first sound | 1608 ms | 1090 ms | 919 ms |
+| correct move: tap to sound | 573 ms | 547 ms | 465 ms |
+| GOT IT: tap to sound | 513 ms | 836 ms | 674 ms |
+| GPU memory, PSS | 160 to 350 MB, 675 to 702 MB | 188 to 248 MB, 683 to 708 MB | 144 to 329 MB, 685 to 703 MB |
+
+Tap to sound includes the app's own animation and one sample each, so
+only the 0.5 to 0.7 s of the first case is clearly the pipeline's
+start; GOT IT stays within the spread of the animation. GPU memory
+and PSS differ by less than their noise in this app (Rive animations):
+the pipelines had no GL since 2026-11-17, so the 12 MB GPU and 39
+threads of item 3 were already gone. Both CI builds ran 5 minutes in
+Duolingo without errors.
+
+**Chooser 1.5.0** (F-Droid; empty data, F-Droid's deployment, the same
+cage; `tools/perf-start.py`, values at 25 s): its three sounds load
+(`atl-mixer` and `threaded-ml` run for the 30 s after the load), no
+GStreamer plugin is loaded; first frame warm 807 ms before, 908 and
+1028 ms after (single runs; runs after an engine swap recompile and are
+not comparable); 38 to 41 threads before, 41 to 44 after (the mixer and
+PulseAudio threads); PSS varies by 20 MB between runs of the same
+engine, the libraries added by the sound path are about 4 MB of
+shareable file pages (libavformat 2.1, libgnutls 1.1, p11-kit 0.6 MB
+PSS). The first frame of 2.4 s measured in November is now 0.8 to 1 s
+for other reasons (the GL context of item 3 left with the switch to
+`playbin3`, the stream was created at the first `play()` since #153).
+Chooser's choice needs two fingers, which the headless pointer cannot
+give, so its sound itself is an owner test.
+
+**Not done**: no PipeWire media role per stream (every sound lands in
+Multimedia, as `AudioTrack` does); an end-to-end latency measurement on
+the device.
+
 ## Measurements of the evaluation (2026-11-09, second session on the phone)
 
 Run one after the other with `systemd-run --user`, on ATL `069812e0`
@@ -1864,6 +1948,46 @@ a logged-out profile); the periodic GC lines of both runs show no `Stroke` or
 `Fill` entries. The changes of parts 2 and 3 do not touch the home screen's
 CPU. **Not measured:** the welcome screen and an app with a progress ring.
 
+## 16. Duolingo stutters, other apps lag: GPU, Mesa's tiles, background frames (2026-12-15/16)
+
+The owner: Duolingo gets slower while playing, and typing in other apps lags
+meanwhile. Measured on the phone (hidden cage and headless phoc at
+1116x2484 scale 3, a copy of the owner's data; GPU busy per process from
+`drm-engine-gpu` in `/proc/<pid>/fdinfo`, per batch from Mesa's own trace
+`MESA_GPU_TRACES=print MESA_GPU_TRACEFILE=<file>`):
+
+- No leak (threads, fds, RSS, GPU memory, heap flat over minutes), no thermal
+  throttling. Duolingo alone keeps the GPU at its top clock (1050 MHz) and
+  75–90 % busy as soon as the chess board's Rive view animates (e.g. a king in
+  check): the full-width board is re-rendered at 60 frames per second, 4x MSAA
+  with depth/stencil. phoc and every other app then wait for the GPU.
+- Frame rate is a normal ≈58 per view; the cost is per frame. Mesa's freedreno
+  splits each MSAA frame into tiny GMEM bins: board 1116x1377 in **540 bins of
+  64x48**, 480x900 in 180 bins of 32x80, each bin replaying all ≈200 draws
+  (9.8 ms of GPU time per board frame at 1050 MHz).
+- Cause: `freedreno_devices.py` gives Adreno 810 `gmem_size` 576 KB (the
+  kernel reports the same) and the a8xx gen1 defaults reserve
+  `gmem_per_ccu_depth_cache_size` 256 KB of it at full fraction, plus VPC
+  buffers and colour cache: about 256 KB are left for tiles. Mesa issue
+  [#17095](https://gitlab.freedesktop.org/mesa/mesa/-/issues/17095) reports the
+  same default as too large for Adreno 825.
+- Test: a copy of the runtime's `libgallium-26.2.7.so` with the 810 entry's
+  `gmem_ccu_depth_cache_fraction` = 3 (eighth) and size 32 KB, loaded with
+  `LD_LIBRARY_PATH` into one test instance only: bins 540 → 270, 180 → 80;
+  GPU work for a board frame about halved, overall 75 % at 1050 MHz → 31 % at
+  ≈700 MHz; picture correct. Not a fix to keep locally (the runtime is
+  Flathub's); it belongs into Mesa.
+- Ruled out: the GMEM/sysmem autotuner (`FD_MESA_DEBUG=gmem` still jumps,
+  `=sysmem` draws garbage); `EGL_SAMPLES` (Rive asks for 0 samples, as on
+  Android, and resolves its own MSAA); `FD_DEV_FEATURES` only switches
+  `has_*` flags.
+- ATL side: the app kept rendering while its window was covered (≈80 % of a
+  core in headless phoc with foot in front). Fixed by parking the
+  Choreographer while the toplevel is suspended (#331).
+- Still open: ≈2500 `DRM_IOCTL_MSM_GEM_MADVISE` per second from the Rive
+  thread (Mesa's BO cache recycling Rive's per-frame buffers), CPU about one
+  core while visible.
+
 ## Can ATL apps share memory, and what it means for the Flatpak plan
 
 Android shares between apps by **forking**: the zygote has the runtime,
@@ -2139,7 +2263,7 @@ effort; the numbers are measured unless marked as expected:
 |---|---|---|---|---|---|
 | 1 | **Item 4, framework on the boot class path** (PR #134) | app oat is used instead of thrown away: Gadgetbridge -22 MB private dirty, -360 ms first frame | 9 of 16 tested apps reject their oat today, 7 of them are fixed by it | done | PR open, owner merges |
 | 2 | **`ghax.jar` on the boot class path too** (`put_framework_on_boot_class_path` in `main.c`, drop the prepend in `ATLLoadedApp.java:115`; parents are asked first, so it still overrides the app's copy) | expected: AOT code for komoot and DB Navigator and with it item 4's effect on anonymous memory (not measured for them; Gadgetbridge -21 MB), no collision check for any app | apps with the GMS ads identifier library | S | after #134 is merged (no stacked PR); verify with the smoke test that no log has "Found duplicate classes" |
-| 3 | **`SoundPool` without `GtkMediaFile`**: step 1, create the stream at the first `play` and drop it after it ended (what item 11 did for `MediaPlayer`); step 2, decode at `load` with libavcodec to PCM and play through the ALSA path of `AudioTrack`, which is what Android's `SoundPool` does and needs no pipeline and no GL | Chooser: first frame 2.4 → at most 1.3 s, -12 MB GPU, -39 threads, -10 MB `native-anon`, -18 MB PSS (F, which removed only the GL part; the three pipelines go on top) | apps with UI sounds, games | step 1 S, step 2 M | open; measure the latency of the first sound in step 1, it decides whether step 2 is needed |
+| 3 | **`SoundPool` without `GtkMediaFile`**: step 1, create the stream at the first `play` and drop it after it ended (what item 11 did for `MediaPlayer`); step 2, decode at `load` with libavcodec to PCM and play through the ALSA path of `AudioTrack`, which is what Android's `SoundPool` does and needs no pipeline and no GL | Chooser: first frame 2.4 → at most 1.3 s, -12 MB GPU, -39 threads, -10 MB `native-anon`, -18 MB PSS (F, which removed only the GL part; the three pipelines go on top) | apps with UI sounds, games | step 1 S, step 2 M | done (#290, PR #318): decoded at load, mixed through ALSA; see [the result](#soundpool-and-short-mediaplayer-clips-without-gstreamer-290) |
 | 4 | **Bitmap path without a second display and without dmabuf**: (a) render with the cairo renderer as the non-main threads already do: no device, no GL context; or (b) render with the window's renderer on the default display: saves the 5.5 to 7 MB device, the 12 MB GL context stays | (a) -17.6 to -19.1 MB GPU memory in every app, EGL and LLVM not initialised in apps without WebView, video or `SurfaceView`; (b) -5.5 to -7 MB | every app | S to write, M to verify | open; (a) needs the screenshots of the 16 apps compared and the time of bitmap draws measured (CPU raster of a full-screen bitmap), because item 7's branch showed that the per-call cost was not the problem, the display was |
 | 5 | **Per-app `GDK_DISABLE=gl` list** (F) | nothing left once 3 and 4 are in: the GL contexts it removed are those two | - | - | dropped; `GDK_DISABLE=dmabuf` is ruled out by G |
 | 6 | **First start**: 14.5 to 14.8 s (boot image 7 s, app dex2oat) | first impression after install | every app | M | app dex2oat: done, compiled in the background after an install or engine update ([#287](#compiling-in-the-background-287)); the boot image ships in the engine Flatpak |
@@ -2161,7 +2285,7 @@ and "Transparent huge pages" under the measurements):
 | R1 | **Transparent huge pages off for the ATL process** (`prctl(PR_SET_THP_DISABLE)` in `main()`) | -7 to -20 MB after some idle minutes, plus a part of 6 to 22 MB at start | every app | S, one line | the growth and its tie to `khugepaged` are measured in 26 stored runs; implemented (`memory.c`), the A/B `scripts/run-thp.sh` is open ([owner-checks.md](owner-checks.md)) |
 | R2 | **Item 4** (PR #134) | -21 MB anonymous for Gadgetbridge, -4 MB Chooser (file pages +44 MB, droppable) | apps whose oat is rejected today, 9 of 16 | done | measured |
 | R3 | **Bitmap path without the second display** (cairo renderer) | -13.6 to -15.1 MB GPU resident, about -2 MB private | every app | S + verification | the cost is measured, the fix is not built |
-| R4 | **`SoundPool` without `GtkMediaFile`** | Chooser: -8 MB GPU resident, about -12 MB private (more with the pipelines gone) | apps with UI sounds | S / M | the GL part is measured with `GDK_DISABLE=gl` |
+| R4 | **`SoundPool` without `GtkMediaFile`** | Chooser: -8 MB GPU resident, about -12 MB private (more with the pipelines gone) | apps with UI sounds | S / M | done (#290): the GL part had already gone with `playbin3`; the pipelines' threads and plugins are gone too, memory within noise |
 | R5 | **`ghax.jar` on the boot class path** | item 4's effect for komoot and DB Navigator, not measured | apps with the GMS ads library | S | mechanism measured, gain not |
 | R6 | **What is left**: `native-anon` without stacks 44 MB Chooser, about 50 MB Gadgetbridge after item 4, 89 MB DB Navigator; stacks 9 to 20 MB; ART heap 5 to 28 MB | unknown | every app | measurement first (E, then D and I) | open |
 

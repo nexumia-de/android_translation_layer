@@ -1,10 +1,12 @@
 #include <gtk/gtk.h>
+#include <math.h>
 
 #include "../defines.h"
 #include "../util.h"
 
 #include "AdapterView.h"
 #include "WrapperWidget.h"
+#include "atl_rotate_box.h"
 
 #include "../generated_headers/android_view_View.h"
 #include "../generated_headers/android_widget_Spinner.h"
@@ -46,7 +48,12 @@ static void bind_item(GtkListItem *list_item, jobject this, gboolean drop_down)
 	JNIEnv *env = get_jni_env();
 
 	guint index = gtk_list_item_get_position(list_item);
-	WrapperWidget *wrapper = WRAPPER_WIDGET(gtk_list_item_get_child(list_item));
+	GtkWidget *old_child = gtk_list_item_get_child(list_item);
+	/* the popup is a surface of its own, outside the window's scaled box: each of its
+	 * items gets a box that shows the view, which is laid out in app pixels, at GTK's size */
+	if (old_child && ATL_IS_ROTATE_BOX(old_child))
+		old_child = gtk_widget_get_first_child(old_child);
+	WrapperWidget *wrapper = WRAPPER_WIDGET(old_child);
 	RangeListModel *model = RANGE_LIST_ITEM(gtk_list_item_get_item(list_item))->model;
 	int n_items = g_list_model_get_n_items(G_LIST_MODEL(model));
 	if (index >= n_items) {
@@ -61,6 +68,16 @@ static void bind_item(GtkListItem *list_item, jobject this, gboolean drop_down)
 		jobject background_drawable = _GET_OBJ_FIELD(this, "popupBackground", "Landroid/graphics/drawable/Drawable;");
 		GdkPaintable *background_paintable = background_drawable ? GDK_PAINTABLE(_PTR(_GET_LONG_FIELD(background_drawable, "paintable"))) : NULL;
 		wrapper_widget_set_background(WRAPPER_WIDGET(child), background_paintable);
+		if (child == old_child)
+			return;
+		GtkWidget *parent = gtk_widget_get_parent(child);
+		if (parent && ATL_IS_ROTATE_BOX(parent)) {
+			child = parent;
+		} else {
+			if (parent)
+				gtk_widget_unparent(child);
+			child = atl_rotate_box_new(child);
+		}
 	}
 	gtk_list_item_set_child(list_item, child);
 }
@@ -75,6 +92,28 @@ static void bind_popup_item_cb(GtkListItemFactory *factory, GtkListItem *list_it
 	bind_item(list_item, this, TRUE);
 }
 
+static void on_selected_changed(GtkDropDown *dropdown, GParamSpec *pspec, WrapperWidget *wrapper)
+{
+	if (!wrapper->jobj)
+		return;
+	JNIEnv *env = get_jni_env();
+	guint selected = gtk_drop_down_get_selected(dropdown);
+	J__Spinner__onGtkSelected(env, wrapper->jobj, selected == GTK_INVALID_LIST_POSITION ? -1 : (jint)selected);
+	if ((*env)->ExceptionCheck(env))
+		atl_callback_exception(env);
+}
+
+/* GtkDropDown asks for a popup as wide as itself, but its own width is in app pixels (it is in the
+ * window's scaled box) and the popup's is in GTK's: at density 3 the popup was wider than the
+ * screen, and the compositor did not show it */
+static void on_popup_width_request(GtkWidget *popup, GParamSpec *pspec, GtkWidget *dropdown)
+{
+	int width, wanted = ceil(gtk_widget_get_width(dropdown) / atl_display_scale());
+	gtk_widget_get_size_request(popup, &width, NULL);
+	if (width > wanted)
+		gtk_widget_set_size_request(popup, wanted, -1);
+}
+
 JNIEXPORT jlong JNICALL Java_android_widget_Spinner_native_1constructor(JNIEnv *env, jobject this, jobject context, jobject attrs)
 {
 	WrapperWidget *wrapper = g_object_ref(WRAPPER_WIDGET(wrapper_widget_new()));
@@ -87,12 +126,17 @@ JNIEXPORT jlong JNICALL Java_android_widget_Spinner_native_1constructor(JNIEnv *
 	GtkWidget *dropdown = gtk_drop_down_new(G_LIST_MODEL(model), NULL);
 	gtk_drop_down_set_factory(GTK_DROP_DOWN(dropdown), factory);
 	gtk_drop_down_set_list_factory(GTK_DROP_DOWN(dropdown), list_factory);
+	for (GtkWidget *child = gtk_widget_get_first_child(dropdown); child; child = gtk_widget_get_next_sibling(child)) {
+		if (GTK_IS_POPOVER(child))
+			g_signal_connect(child, "notify::width-request", G_CALLBACK(on_popup_width_request), dropdown);
+	}
 	model->list_view = dropdown;
 	model->jobject = _WEAK_REF(this);
 	wrapper_widget_set_child(WRAPPER_WIDGET(wrapper), dropdown);
 	gtk_widget_set_name(dropdown, "Spinner");
 	// on Android, the arrow and the padding are part of the background of the view
 	gtk_widget_add_css_class(dropdown, "ATL-spinner");
+	g_signal_connect(dropdown, "notify::selected", G_CALLBACK(on_selected_changed), wrapper);
 	return _INTPTR(dropdown);
 }
 
@@ -109,33 +153,7 @@ JNIEXPORT void JNICALL Java_android_widget_Spinner_native_1setAdapter(JNIEnv *en
 	g_list_model_items_changed(G_LIST_MODEL(model), 0, old_n_items, model->n_items);
 }
 
-static void on_selected_changed(GtkDropDown *dropdown, GParamSpec *pspec, jobject listener)
+JNIEXPORT void JNICALL Java_android_widget_Spinner_native_1setSelected(JNIEnv *env, jobject this, jlong widget_ptr, jint position)
 {
-	JNIEnv *env = get_jni_env();
-	int index = gtk_drop_down_get_selected(dropdown);
-	gpointer selected = gtk_drop_down_get_selected_item(dropdown);
-	if (!selected)
-		return;
-	RangeListModel *model = RANGE_LIST_ITEM(selected)->model;
-	J__AdapterView__OnItemSelectedListener__onItemSelected(env, listener, model->jobject, NULL, index, (long)0);
-}
-
-JNIEXPORT void JNICALL Java_android_widget_Spinner_setOnItemSelectedListener(JNIEnv *env, jobject this, jobject listener)
-{
-	GtkDropDown *dropdown = GTK_DROP_DOWN(_PTR(_GET_LONG_FIELD(this, "widget")));
-	g_signal_connect(dropdown, "notify::selected", G_CALLBACK(on_selected_changed), _REF(listener));
-}
-
-JNIEXPORT void JNICALL Java_android_widget_Spinner_native_1setBackgroundDrawable(JNIEnv *env, jobject this, jlong widget_ptr, jlong paintable_ptr)
-{
-	GtkWidget *widget = GTK_WIDGET(_PTR(widget_ptr));
-	// background must be set to the GtkToggleButton which is the first child of the GtkDropDown
-	Java_android_view_View_native_1setBackgroundDrawable(env, this, _INTPTR(gtk_widget_get_first_child(widget)), paintable_ptr);
-}
-
-JNIEXPORT void JNICALL Java_android_widget_Spinner_native_1setBackgroundColor(JNIEnv *env, jobject this, jlong widget_ptr, jint color)
-{
-	GtkWidget *widget = GTK_WIDGET(_PTR(widget_ptr));
-	// background must be set to the GtkToggleButton which is the first child of the GtkDropDown
-	Java_android_view_View_native_1setBackgroundColor(env, this, _INTPTR(gtk_widget_get_first_child(widget)), color);
+	gtk_drop_down_set_selected(GTK_DROP_DOWN(_PTR(widget_ptr)), position < 0 ? GTK_INVALID_LIST_POSITION : position);
 }

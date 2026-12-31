@@ -57,4 +57,31 @@ public class ShortcutManager {
 	public boolean isRequestPinShortcutSupported() {
 		return false;
 	}
+
+	public boolean requestPinShortcut(ShortcutInfo shortcut, android.content.IntentSender resultIntent) {
+		return false;
+	}
+
+	public android.content.Intent createShortcutResultIntent(ShortcutInfo shortcut) {
+		return null;
+	}
+
+	public List<ShortcutInfo> getManifestShortcuts() {
+		return Collections.emptyList();
+	}
+
+	public void disableShortcuts(List<String> shortcutIds, CharSequence disabledMessage) {
+	}
+
+	public boolean isRateLimitingActive() {
+		return false;
+	}
+
+	public int getIconMaxWidth() {
+		return 96;
+	}
+
+	public int getIconMaxHeight() {
+		return 96;
+	}
 }

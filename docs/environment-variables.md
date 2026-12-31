@@ -48,6 +48,7 @@ Off by default, per app, on the owner's decision
 | `ATL_TRACE_OPEN=1` | Log every path the app opens (in bionic_translation) | [Environment disguise](environment-disguise.md) |
 | `ATL_FAKE_SYSROOT=<dir>` | Redirect `/system/*` and `/apex/*` to files under `<dir>` | [Environment disguise](environment-disguise.md) |
 | `ATL_DECOY_LIB=<path>[@<hexbase>]` | Map a real Android library as an inert decoy | [Environment disguise](environment-disguise.md) |
+| `ATL_INSTALLER_PACKAGE=<package>` | The install source the app is told for its own package | [Environment disguise](environment-disguise.md) |
 
 # Debugging and measuring
 

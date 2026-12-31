@@ -170,6 +170,23 @@ public class Application extends ContextWrapper {
 		return parser.parsePackage(apk, apk.getPath(), new DisplayMetrics(), 0);
 	}
 
+	/** Whether a .desktop file may claim the scheme of an intent filter. */
+	private static boolean isLauncherScheme(String scheme) {
+		switch (scheme) {
+			// there is no way to only handle specific hosts in a .desktop file
+			case "http":
+			case "https":
+			// these filters also match on the MIME type or path, which a .desktop file cannot express; GLib
+			// prefers a scheme's handler to the file type's, so the app would open every file on the system
+			case "file":
+			case "content":
+			case "data":
+				return false;
+			default:
+				return true;
+		}
+	}
+
 	@Export
 	String get_supported_mime_types() {
 		StringBuilder mimeTypes = new StringBuilder();
@@ -179,9 +196,8 @@ public class Application extends ContextWrapper {
 			for (PackageParser.IntentInfo intent : activity.intents) {
 				for (int i = 0; i < intent.countDataSchemes(); i++) {
 					String scheme = intent.getDataScheme(i);
-					// ignore http and https, as there is no way to only handle specific hosts in a .desktop file
-					if (!"http".equals(scheme) && !"https".equals(scheme))
-						mimeTypes.append("x-scheme-handler/").append(intent.getDataScheme(i)).append(";");
+					if (isLauncherScheme(scheme))
+						mimeTypes.append("x-scheme-handler/").append(scheme).append(";");
 				}
 			}
 		}

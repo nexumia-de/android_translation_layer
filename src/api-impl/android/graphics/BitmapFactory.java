@@ -510,27 +510,15 @@ public class BitmapFactory {
 	/**
 	 * Set the newly decoded bitmap's density based on the Options.
 	 */
-	private static void setDensityFromOptions(Bitmap outputBitmap, Options opts) { /*
-	     if (outputBitmap == null || opts == null) return;
-
-	     final int density = opts.inDensity;
-	     if (density != 0) {
-		 outputBitmap.setDensity(density);
-		 final int targetDensity = opts.inTargetDensity;
-		 if (targetDensity == 0 || density == targetDensity || density == opts.inScreenDensity) {
-		     return;
-		 }
-
-		 byte[] np = outputBitmap.getNinePatchChunk();
-		 final boolean isNinePatch = np != null && NinePatch.isNinePatchChunk(np);
-		 if (opts.inScaled || isNinePatch) {
-		     outputBitmap.setDensity(targetDensity);
-		 }
-	     } else if (opts.inBitmap != null) {
-		 // bitmap was reused, ensure density is reset
-		 outputBitmap.setDensity(Bitmap.getDefaultDensity());
-	     }
-	 */
+	private static void setDensityFromOptions(Bitmap outputBitmap, Options opts) {
+		if (outputBitmap == null || opts == null)
+			return;
+		/* ATL does not scale the pixels to inTargetDensity, so they stay at inDensity (a resource
+		 * folder's density from decodeResourceStream) */
+		if (opts.inDensity != 0)
+			outputBitmap.setDensity(opts.inDensity);
+		else if (opts.inBitmap != null)
+			outputBitmap.setDensity(Bitmap.getDefaultDensity());
 	}
 
 	/**

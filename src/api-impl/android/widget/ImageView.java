@@ -9,6 +9,7 @@ import android.graphics.ColorFilter;
 import android.graphics.Matrix;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.util.AttributeSet;
@@ -229,13 +230,10 @@ public class ImageView extends View {
 		setImageDrawable(d);
 	}
 
+	/* as on Android the bitmap becomes a BitmapDrawable: getDrawable() returns it (WhatsApp's
+	 * profile photo view draws nothing without one) and it is sized by the bitmap's density */
 	public void setImageBitmap(Bitmap bitmap) {
-		if (drawable != null)
-			drawable.setCallback(null);
-		drawable = null;
-		this.bitmap = bitmap;
-		native_setDrawable(widget, bitmap != null ? bitmap.getTexture() : 0);
-		requestLayout();
+		setImageDrawable(bitmap != null ? new BitmapDrawable(getResources(), bitmap) : null);
 	}
 
 	/**

@@ -46,8 +46,4 @@ public class ImageSpan extends DynamicDrawableSpan {
 		return drawable;
 	}
 
-	@Override
-	public int getSize(Paint paint, CharSequence text, int start, int end, Paint.FontMetricsInt fm) {
-		return drawable.getIntrinsicWidth();
-	}
 }

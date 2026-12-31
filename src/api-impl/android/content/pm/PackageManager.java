@@ -58,6 +58,42 @@ class IPackageMoveObserver {}
  */
 public class PackageManager {
 
+	/* API 31: <property> elements of the manifest; ATL does not read them, so none is defined */
+	public static final class Property {
+		private final String name;
+		private final String packageName;
+		private final String className;
+
+		Property(String name, String packageName, String className) {
+			this.name = name;
+			this.packageName = packageName;
+			this.className = className;
+		}
+
+		public String getName() { return name; }
+		public String getPackageName() { return packageName; }
+		public String getClassName() { return className; }
+		public boolean getBoolean() { return false; }
+		public float getFloat() { return 0; }
+		public int getInteger() { return 0; }
+		public int getResourceId() { return 0; }
+		public String getString() { return null; }
+		public boolean isBoolean() { return false; }
+		public boolean isFloat() { return false; }
+		public boolean isInteger() { return false; }
+		public boolean isResourceId() { return false; }
+		public boolean isString() { return false; }
+	}
+
+	public Property getProperty(String propertyName, String packageName) throws NameNotFoundException {
+		throw new NameNotFoundException("property " + propertyName + " of " + packageName);
+	}
+
+	public Property getProperty(String propertyName, android.content.ComponentName component) throws NameNotFoundException {
+		throw new NameNotFoundException("property " + propertyName + " of " + component);
+	}
+
+
 	private final static String TAG = "PackageManager";
 	private final static java.util.Set<String> unknownFeaturesLogged = java.util.Collections.synchronizedSet(new java.util.HashSet<String>());
 
@@ -118,6 +154,12 @@ public class PackageManager {
 	 * signatures included in the package.
 	 */
 	public static final int GET_SIGNATURES = 0x00000040;
+
+	/**
+	 * {@link PackageInfo} flag: return the signing certificates in
+	 * {@link PackageInfo#signingInfo}.
+	 */
+	public static final int GET_SIGNING_CERTIFICATES = 0x08000000;
 
 	/**
 	 * {@link ResolveInfo} flag: return the IntentFilter that
@@ -2598,13 +2640,21 @@ public class PackageManager {
 		if (pkg == null) {
 			pkg = ATLLoadedApp.getPrimaryApplication().pkg;
 		}
+		/* an explicit intent names its service, which needs no intent filter for that (a library
+		 * that checks that its service is declared: new Intent(context, TheService.class));
+		 * otherwise a service is listed once if one of its filters has the action */
 		for (Service s : pkg.services) {
-			for (ServiceIntentInfo intentinfo : s.intents) {
-				if (s.getComponentName().equals(intent.getComponent()) || intentinfo.matchAction(intent.getAction())) {
-					ResolveInfo ri = new ResolveInfo();
-					ri.serviceInfo = s.info;
-					list.add(ri);
-				}
+			boolean matches = false;
+			if (intent.getComponent() != null) {
+				matches = s.getComponentName().equals(intent.getComponent());
+			} else {
+				for (ServiceIntentInfo intentinfo : s.intents)
+					matches |= intentinfo.matchAction(intent.getAction());
+			}
+			if (matches) {
+				ResolveInfo ri = new ResolveInfo();
+				ri.serviceInfo = s.info;
+				list.add(ri);
 			}
 		}
 		return list;
@@ -3092,7 +3142,7 @@ public class PackageManager {
 		if (pkg == null) {
 			return null;
 		}
-		if ((flags & GET_SIGNATURES) != 0) {
+		if ((flags & (GET_SIGNATURES | GET_SIGNING_CERTIFICATES)) != 0) {
 			packageParser.collectCertificates(pkg, 0);
 		}
 		PackageUserState state = new PackageUserState();
@@ -3343,6 +3393,13 @@ public class PackageManager {
 	}
 
 	public String getInstallerPackageName(String packageName) {
+		/* owner-configurable, off by default (docs/environment-disguise.md): the install source the
+		 * app is told for its own package, e.g. the store an APK came from when another client
+		 * downloaded it there */
+		String configured = System.getenv("ATL_INSTALLER_PACKAGE");
+		if (configured != null && !configured.isEmpty() && packageName != null
+		    && packageName.equals(ATLLoadedApp.getPrimaryApplication().pkg.packageName))
+			return configured;
 		// in its own Flatpak the installer service knows the app store that installed the package
 		if (ATLPaths.in_flatpak)
 			return PackageInstaller.getInstallerOf(packageName);

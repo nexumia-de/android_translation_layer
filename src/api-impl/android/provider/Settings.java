@@ -121,6 +121,8 @@ public class Settings {
 
 		public static final Uri DEFAULT_RINGTONE_URI = getUriFor("ringtone");
 
+		public static final Uri DEFAULT_ALARM_ALERT_URI = getUriFor("alarm_alert");
+
 		public static Uri getUriFor(String name) {
 			return Uri.withAppendedPath(CONTENT_URI, name);
 		}

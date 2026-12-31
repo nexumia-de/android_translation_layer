@@ -35,8 +35,9 @@ public final class Font {
 		private Typeface typeface;
 		private InputStream stream;
 		private IOException error;
-		private int weight = FontStyle.FONT_WEIGHT_NORMAL;
-		private int slant = FontStyle.FONT_SLANT_UPRIGHT;
+		/* -1: taken from the font file, as on Android */
+		private int weight = -1;
+		private int slant = -1;
 
 		public Builder(Resources res, int resId) {
 			try {
@@ -105,6 +106,10 @@ public final class Font {
 				throw error;
 			if (typeface == null)
 				typeface = Typeface.createFromResourceStream(stream);
+			if (weight < 0)
+				weight = typeface.isBold() ? FontStyle.FONT_WEIGHT_BOLD : FontStyle.FONT_WEIGHT_NORMAL;
+			if (slant < 0)
+				slant = typeface.isItalic() ? FontStyle.FONT_SLANT_ITALIC : FontStyle.FONT_SLANT_UPRIGHT;
 			return new Font(typeface, new FontStyle(weight, slant));
 		}
 	}

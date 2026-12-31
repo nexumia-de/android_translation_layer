@@ -83,4 +83,7 @@ public class NotificationChannel {
 	public String getDescription() { return description; }
 	public void setBypassDnd(boolean bypassDnd) { this.bypassDnd = bypassDnd; }
 	public boolean canBypassDnd() { return bypassDnd; }
+	/* the desktop has no bubbles and no conversations the user marked as important */
+	public boolean canBubble() { return false; }
+	public boolean isImportantConversation() { return false; }
 }

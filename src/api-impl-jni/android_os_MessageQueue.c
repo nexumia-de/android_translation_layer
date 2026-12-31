@@ -19,6 +19,13 @@ struct native_message_queue {
 GThread *main_thread_id;
 ALooper *main_thread_looper;
 
+/* set by nativeWake for the main queue, cleared when the queue is run. Java's next() decides to
+ * block inside its lock but sets the timeout after leaving it; a message posted from another
+ * thread in between woke us (ready time 0), and the timeout then overwrote that wake. The
+ * message waited for the next timer or event: CoMaps' taps and Back hung for many seconds or for
+ * good while maps were downloading. */
+static gint main_wake_pending;
+
 /**
  * callback to execute java handlers on glib managed thread loops
  */
@@ -27,6 +34,7 @@ static gboolean dispatch_func(GSource *source, GSourceFunc callback, gpointer us
 	JavaVM *jvm = user_data;
 	JNIEnv *env;
 	(*jvm)->GetEnv(jvm, (void **)&env, JNI_VERSION_1_6);
+	g_atomic_int_set(&main_wake_pending, 0);
 	g_source_set_ready_time(source, -1); // clear previous timeout
 	J__Looper__loop(env);
 	if ((*env)->ExceptionCheck(env)) {
@@ -85,8 +93,12 @@ JNIEXPORT jboolean JNICALL Java_android_os_MessageQueue_nativePollOnce(JNIEnv *e
 
 	if (message_queue->is_main_thread) { // thread loop is managed by glib
 		if (timeout_millis) {
-			if (timeout_millis != -1) // -1 means no more messages
+			if (timeout_millis != -1) { // -1 means no more messages
 				g_source_set_ready_time(source, g_source_get_time(source) + timeout_millis * 1000L);
+				/* a wake from another thread since the queue was run must not be lost */
+				if (g_atomic_int_get(&main_wake_pending))
+					g_source_set_ready_time(source, 0);
+			}
 			return true; // indicate that java side should return to block in glib managed loop
 		} else {
 			return false;
@@ -108,6 +120,7 @@ JNIEXPORT void JNICALL Java_android_os_MessageQueue_nativeWake(JNIEnv *env, jcla
 	struct native_message_queue *message_queue = _PTR(ptr);
 
 	if (message_queue->is_main_thread) {        // thread loop is managed by glib
+		g_atomic_int_set(&main_wake_pending, 1);
 		g_source_set_ready_time(source, 0); // immediately
 		g_main_context_wakeup(NULL);        // wake glib poll (needed when called from non-main thread)
 		return;

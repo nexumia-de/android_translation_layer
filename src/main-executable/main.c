@@ -33,6 +33,7 @@
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/prctl.h>
 #include <sys/resource.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -150,6 +151,38 @@ static void set_process_name(JNIEnv *env)
 		set_argv0(atl_process_name);
 		(*env)->ReleaseStringUTFChars(env, name, chars);
 	}
+}
+
+/* The kernel's name of the process (/proc/<pid>/comm), which ps, top, btop and Resources show, is
+ * the name of its main thread, and ART calls that thread "main", so every app was called "main".
+ * Android's zygote renames it after the process; name it after the app's label, cut to the
+ * kernel's 15 bytes at a character boundary. Must run on the main thread. */
+static bool set_comm(const char *name)
+{
+	char comm[16];
+	size_t len = 0;
+
+	/* JNI's modified UTF-8 is not valid UTF-8 for characters beyond the BMP (emoji) */
+	if (!name || !g_utf8_validate(name, -1, NULL))
+		return false;
+	for (const char *p = name; *p; p = g_utf8_next_char(p)) {
+		size_t next = g_utf8_next_char(p) - name;
+		if (next > sizeof(comm) - 1)
+			break;
+		len = next;
+	}
+	memcpy(comm, name, len);
+	comm[len] = '\0';
+	/* a newline would break tools that read /proc/<pid>/stat line by line */
+	for (char *c = comm; *c; c++)
+		if ((unsigned char)*c < 0x20)
+			*c = ' ';
+	g_strstrip(comm);
+	if (!*comm)
+		return false;
+	if (prctl(PR_SET_NAME, comm, 0, 0, 0))
+		perror("prctl(PR_SET_NAME)");
+	return true;
 }
 
 /* the host's locales as BCP 47 tags, read before main() sets LC_ALL (see host_locale.c) */
@@ -1876,6 +1909,34 @@ static void get_window_size(struct jni_callback_data *d, int *width, int *height
 		*height = d->window_height;
 }
 
+/* the compositor suspends a window it does not show (covered by another app, screen locked):
+ * the app's frames wait meanwhile, see Choreographer.setWindowSuspended() */
+static void window_state_changed(GdkSurface *surface, GParamSpec *pspec, gpointer user_data)
+{
+	static int was_suspended = -1;
+	int suspended = !!(gdk_toplevel_get_state(GDK_TOPLEVEL(surface)) & GDK_TOPLEVEL_STATE_SUSPENDED);
+	if (suspended == was_suspended)
+		return;
+	was_suspended = suspended;
+	JNIEnv *env = get_jni_env();
+	jclass choreographer = (*env)->FindClass(env, "android/view/Choreographer");
+	jmethodID set_window_suspended = choreographer ? (*env)->GetStaticMethodID(env, choreographer, "setWindowSuspended", "(Z)V") : NULL;
+	if (set_window_suspended)
+		(*env)->CallStaticVoidMethod(env, choreographer, set_window_suspended, (jboolean)suspended);
+	if ((*env)->ExceptionCheck(env)) {
+		(*env)->ExceptionDescribe(env);
+		(*env)->ExceptionClear(env);
+	}
+	if (choreographer)
+		(*env)->DeleteLocalRef(env, choreographer);
+}
+
+static void window_realized(GtkWidget *window, gpointer user_data)
+{
+	GdkSurface *surface = gtk_native_get_surface(GTK_NATIVE(window));
+	g_signal_connect(surface, "notify::state", G_CALLBACK(window_state_changed), NULL);
+}
+
 static void open(GtkApplication *app, GFile **files, gint nfiles, const gchar *hint, struct jni_callback_data *d)
 {
 	if (app_starting && !window) { // the bus name is owned early when D-Bus activated
@@ -2038,7 +2099,11 @@ static void open(GtkApplication *app, GFile **files, gint nfiles, const gchar *h
 	// libraries by libname from app_data_dir/lib
 	char *ld_path = getenv("BIONIC_LD_LIBRARY_PATH");
 	ld_path = (ld_path ? ld_path : "");
-	ld_path = g_strdup_printf("%s:%s**:%s", app_lib_dir, app_data_dir, ld_path);
+	// The cache directory (Context.getCacheDir) is outside of app_data_dir; libraries extracted there are loaded by absolute path as well
+	// (microG's maps backend extracts libmapbox-gl.so to <cache dir>/.gmscore).
+	char *app_cache_dirs = g_build_filename(g_get_user_cache_dir(), "android_translation_layer", NULL);
+	ld_path = g_strdup_printf("%s:%s**:%s/**:%s", app_lib_dir, app_data_dir, app_cache_dirs, ld_path);
+	g_free(app_cache_dirs);
 	// calling directly into the shim bionic linker to whitelist the app's lib dir as containing bionic-linked libraries
 	dl_parse_library_path(ld_path, ":");
 	g_free(ld_path);
@@ -2119,6 +2184,7 @@ static void open(GtkApplication *app, GFile **files, gint nfiles, const gchar *h
 		g_string_free(gstring, TRUE);
 	}
 	gtk_window_set_decorated(GTK_WINDOW(window), decorated);
+	g_signal_connect(window, "realize", G_CALLBACK(window_realized), NULL);
 
 	if (getenv("ATL_FORCE_FULLSCREEN"))
 		gtk_window_fullscreen(GTK_WINDOW(window));
@@ -2319,8 +2385,23 @@ static void open(GtkApplication *app, GFile **files, gint nfiles, const gchar *h
 		return;
 	}
 
-	if (!d->apk_instrumentation_class)
+	if (!d->apk_instrumentation_class) {
 		gtk_window_set_title(GTK_WINDOW(window), package_name);
+		jstring app_label_jstr = J__Application__get_app_label(env, application_object);
+		if ((*env)->ExceptionCheck(env)) {
+			(*env)->ExceptionDescribe(env);
+			(*env)->ExceptionClear(env);
+			app_label_jstr = NULL;
+		}
+		const char *app_label = app_label_jstr ? _CSTRING(app_label_jstr) : NULL;
+		/* without a label (get_app_label then returns the package name) the last part of the
+		 * package name: the whole name rarely fits into 15 bytes */
+		bool has_label = app_label && *app_label && g_strcmp0(app_label, package_name);
+		if (!has_label || !set_comm(app_label)) {
+			const char *last = package_name ? strrchr(package_name, '.') : NULL;
+			set_comm(last && last[1] ? last + 1 : package_name);
+		}
+	}
 	gtk_window_set_default_size(GTK_WINDOW(window), window_width, window_height);
 	g_signal_connect(window, "close-request", G_CALLBACK(app_exit), env);
 
@@ -2579,6 +2660,27 @@ static void pregrow_stack()
 #pragma GCC diagnostic pop
 }
 
+/*
+ * Android starts every app process with a soft limit of 32768 open files (init's default for
+ * zygote, inherited by the apps); a desktop session usually gives 1024 with a much higher hard
+ * limit. Apps sized for Android's limit (GPU buffers, sync files and pipes of many views) then
+ * fail in GLib or Mesa long before an Android phone would. Like Android: up to 32768, never above
+ * the hard limit.
+ */
+static void raise_open_files_limit(void)
+{
+	struct rlimit limit;
+	if (getrlimit(RLIMIT_NOFILE, &limit) < 0)
+		return;
+	rlim_t wanted = 32768;
+	if (limit.rlim_max != RLIM_INFINITY && limit.rlim_max < wanted)
+		wanted = limit.rlim_max;
+	if (limit.rlim_cur != RLIM_INFINITY && limit.rlim_cur < wanted) {
+		limit.rlim_cur = wanted;
+		setrlimit(RLIMIT_NOFILE, &limit);
+	}
+}
+
 /* GLib's network monitor in a Flatpak is the network portal's: it reports "no network" until the
  * portal's first answer arrives through the main loop, some milliseconds later. An app that asks
  * at start (Doctolib: expo-network's NetworkCallback registration, then the page showed "You are
@@ -2626,6 +2728,8 @@ int main(int argc, char **argv)
 	disable_transparent_huge_pages();
 
 	pregrow_stack();
+
+	raise_open_files_limit();
 
 	/* this has to be done in the main executable, so might as well do it here */
 	init__r_debug();

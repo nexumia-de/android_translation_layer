@@ -646,6 +646,55 @@ public class ViewGroup extends View implements ViewParent, ViewManager {
 
 	protected boolean isChildrenDrawingOrderEnabled() { return childrenDrawingOrderEnabled; }
 
+	/* Android's routing between the two variants, so a subclass overriding either one is asked */
+	private static final ActionMode SENTINEL_ACTION_MODE = new ActionMode() {
+		public void setTitle(CharSequence title) {}
+		public void setTitle(int resId) {}
+		public void setSubtitle(CharSequence subtitle) {}
+		public void setSubtitle(int resId) {}
+		public void setCustomView(View view) {}
+		public void invalidate() {}
+		public void finish() {}
+		public Menu getMenu() { return null; }
+		public CharSequence getTitle() { return null; }
+		public CharSequence getSubtitle() { return null; }
+		public View getCustomView() { return null; }
+		public MenuInflater getMenuInflater() { return null; }
+	};
+	private boolean startActionModeIsTyped;
+	private boolean startActionModeIsNotTyped;
+
+	@Override
+	public ActionMode startActionModeForChild(View originalView, ActionMode.Callback callback) {
+		if (startActionModeIsTyped)
+			return SENTINEL_ACTION_MODE;
+		startActionModeIsNotTyped = true;
+		try {
+			return startActionModeForChild(originalView, callback, ActionMode.TYPE_PRIMARY);
+		} finally {
+			startActionModeIsNotTyped = false;
+		}
+	}
+
+	@Override
+	public ActionMode startActionModeForChild(View originalView, ActionMode.Callback callback, int type) {
+		if (!startActionModeIsNotTyped && type == ActionMode.TYPE_PRIMARY) {
+			ActionMode mode;
+			startActionModeIsTyped = true;
+			try {
+				mode = startActionModeForChild(originalView, callback);
+			} finally {
+				startActionModeIsTyped = false;
+			}
+			if (mode != SENTINEL_ACTION_MODE)
+				return mode;
+		}
+		ViewParent parent = getParent();
+		if (parent != null)
+			return parent.startActionModeForChild(originalView, callback, type);
+		return android.atl.FloatingActionMode.startFromRoot(originalView, callback, type);
+	}
+
 	@Override
 	public boolean onStartNestedScroll(View child, View target, int nestedScrollAxes) {
 		return false;

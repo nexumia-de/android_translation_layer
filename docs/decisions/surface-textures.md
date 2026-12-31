@@ -57,8 +57,12 @@ as they are.
   (`EGL_MESA_image_dma_buf_export`); the main thread wraps it in one
   `GdkDmabufTexture` the first time the allocation is shown and keeps
   it. Without the extension, or when GTK refuses the format, the
-  `EGLImage` is imported once into a GL texture in GDK's contexts (the
-  old path, once per allocation instead of once per frame).
+  `EGLImage` is imported into a GL texture in GDK's contexts (the old
+  path), again for every frame: GTK's Vulkan renderer copies a GL
+  texture once per texture object, so a kept one showed its first frame
+  for good (found without a GPU, see
+  [the CI smoke test](../ci-smoke-test.md)). An export that reports
+  success without a file descriptor (llvmpipe) counts as failed.
 - **The buffer goes back by reference count.** The surface holds a
   toggle reference[^gobject-toggle] on each texture. When every other
   reference is gone (the widget, render nodes, a GPU frame that still

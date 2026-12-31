@@ -2,11 +2,13 @@ package android.app;
 
 import java.io.File;
 import android.atl.ATLCaptioningSettings;
+import android.atl.ATLDocumentsProvider;
 import android.atl.ATLPaths;
 import android.app.ActionBar;
 import android.atl.ATLLoadedApp;
 import android.atl.annotation.Export;
 import android.content.BroadcastReceiver;
+import android.content.ClipData;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.DialogInterface;
@@ -25,6 +27,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.AttributeSet;
 import android.util.Slog;
+import android.view.ActionMode;
 import android.view.ContextThemeWrapper;
 import android.view.Display;
 import android.view.KeyEvent;
@@ -85,6 +88,7 @@ public class Activity extends ContextThemeWrapper implements Window.Callback, Ke
 	private static Activity createMainActivity(String className, long native_window, String uriString) throws ReflectiveOperationException {
 		Uri uri = uriString != null ? Uri.parse(uriString) : null;
 		int launchMode = ActivityInfo.LAUNCH_MULTIPLE;
+		boolean fromLauncher = className == null && uri == null;
 		if (className == null) {
 			// the launcher activity, or for a URI the activity whose filter matches it best (scheme, host, path)
 			int bestMatch = 0;
@@ -119,6 +123,9 @@ public class Activity extends ContextThemeWrapper implements Window.Callback, Ke
 			System.exit(1);
 		}
 		Intent intent = uri != null ? new Intent("android.intent.action.VIEW", uri) : new Intent();
+		/* what a launcher sends; apps compare getIntent().getAction() without a null check */
+		if (fromLauncher)
+			intent.setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
 		if (uri != null && launchMode != ActivityInfo.LAUNCH_MULTIPLE) {
 			// like Android, a singleTop/singleTask activity that is already open gets the URI in onNewIntent
 			// (a login page waiting for the browser's redirect); the caller then starts nothing
@@ -297,6 +304,18 @@ public class Activity extends ContextThemeWrapper implements Window.Callback, Ke
 
 	public void onAttachedToWindow() {}
 
+	public ActionMode onWindowStartingActionMode(ActionMode.Callback callback) {
+		return null;
+	}
+
+	public ActionMode onWindowStartingActionMode(ActionMode.Callback callback, int type) {
+		return type == ActionMode.TYPE_PRIMARY ? onWindowStartingActionMode(callback) : null;
+	}
+
+	public void onActionModeStarted(ActionMode mode) {}
+
+	public void onActionModeFinished(ActionMode mode) {}
+
 	public void onDetachedFromWindow() {}
 
 	@Deprecated
@@ -425,10 +444,83 @@ public class Activity extends ContextThemeWrapper implements Window.Callback, Ke
 	    "android.intent.action.OPEN_DOCUMENT_TREE" // (2) GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER
 	);
 
-	// callback from native code
+	/* callback from native code with the paths the user picked, null if the dialog was cancelled.
+	 * The result looks like DocumentsUI's: content:// URIs of ATLDocumentsProvider, one in getData(),
+	 * several in getClipData(), no action, RESULT_CANCELED with no Intent on cancel */
 	@Export
-	protected void fileChooserResultCallback(int requestCode, int resultCode, int action, String uri) {
-		onActivityResult(requestCode, resultCode, new Intent(FILE_CHOOSER_ACTIONS.get(action), uri != null ? Uri.parse(uri) : null));
+	protected void fileChooserResultCallback(int requestCode, int action, String[] paths) {
+		if (paths == null || paths.length == 0) {
+			onActivityResult(requestCode, 0 /*RESULT_CANCELED*/, null);
+			return;
+		}
+		Uri[] uris = new Uri[paths.length];
+		String[] types = new String[paths.length];
+		for (int i = 0; i < paths.length; i++) {
+			File file = new File(paths[i]);
+			if (action == 1 /*GTK_FILE_CHOOSER_ACTION_SAVE*/ && !file.exists()) {
+				/* DocumentsUI creates the document before it returns it */
+				try {
+					file.createNewFile();
+				} catch (IOException e) {
+					Slog.w(TAG, "could not create " + file + ": " + e);
+				}
+			}
+			uris[i] = action == 2 /*GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER*/ ? ATLDocumentsProvider.treeUri(file) : ATLDocumentsProvider.documentUri(file);
+			types[i] = getContentResolver().getType(uris[i]);
+		}
+		Intent result = new Intent();
+		if (uris.length == 1) {
+			result.setData(uris[0]);
+		} else {
+			ClipData clip = new ClipData(null, types, new ClipData.Item(uris[0]));
+			for (int i = 1; i < uris.length; i++)
+				clip.addItem(new ClipData.Item(uris[i]));
+			result.setClipData(clip);
+		}
+		int flags = Intent.FLAG_GRANT_READ_URI_PERMISSION;
+		if (action != 0 || openDocumentRequests.remove(requestCode))
+			flags |= Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION;
+		if (action == 2)
+			flags |= Intent.FLAG_GRANT_PREFIX_URI_PERMISSION;
+		result.addFlags(flags);
+		Slog.i(TAG, "file chooser result: " + Arrays.toString(uris));
+		onActivityResult(requestCode, -1 /*RESULT_OK*/, result);
+	}
+
+	/* request codes of OPEN_DOCUMENT (persistable grants) as opposed to GET_CONTENT */
+	private final java.util.HashSet<Integer> openDocumentRequests = new java.util.HashSet<>();
+
+	/* the MIME types the dialog shows: EXTRA_MIME_TYPES, else the intent's type; null for all files */
+	private static String[] fileChooserMimeTypes(Intent intent) {
+		String[] types = intent.getStringArrayExtra(Intent.EXTRA_MIME_TYPES);
+		if (types == null || types.length == 0)
+			types = new String[] {intent.getType()};
+		ArrayList<String> list = new ArrayList<>();
+		for (String type : types) {
+			if (type == null || type.isEmpty())
+				continue;
+			if ("*/*".equals(type) || "*".equals(type))
+				return null;
+			list.add(type);
+		}
+		return list.isEmpty() ? null : list.toArray(new String[0]);
+	}
+
+	private void startFileChooser(Intent intent, int action, int requestCode) {
+		boolean multiple = action == 0 && intent.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false);
+		/* the photo picker (API 33): photos and videos, several up to EXTRA_PICK_IMAGES_MAX */
+		if (android.provider.MediaStore.ACTION_PICK_IMAGES.equals(intent.getAction())) {
+			multiple = intent.getIntExtra(android.provider.MediaStore.EXTRA_PICK_IMAGES_MAX, 1) > 1;
+			if (intent.getType() == null)
+				intent = new Intent(intent).putExtra(Intent.EXTRA_MIME_TYPES, new String[] {"image/*", "video/*"});
+		}
+		if (action == 0 && "android.intent.action.OPEN_DOCUMENT".equals(intent.getAction()))
+			openDocumentRequests.add(requestCode);
+		else
+			openDocumentRequests.remove(requestCode);
+		String[] mimeTypes = action == 2 ? null : fileChooserMimeTypes(intent);
+		Slog.i(TAG, "file chooser: action " + action + ", types " + Arrays.toString(mimeTypes) + (multiple ? ", multiple" : ""));
+		nativeFileChooser(action, mimeTypes, intent.getStringExtra(Intent.EXTRA_TITLE), multiple, requestCode);
 	}
 
 	public void startActivityForResult(final Intent intent, final int requestCode, final Bundle options) {
@@ -466,9 +558,9 @@ public class Activity extends ContextThemeWrapper implements Window.Callback, Ke
 				onActivityResult(requestCode, 0 /*RESULT_CANCELED*/, new Intent());
 			}
 		} else if (FILE_CHOOSER_ACTIONS.contains(intent.getAction())) {
-			nativeFileChooser(FILE_CHOOSER_ACTIONS.indexOf(intent.getAction()), intent.getType(), intent.getStringExtra("android.intent.extra.TITLE"), requestCode);
-		} else if (Intent.ACTION_GET_CONTENT.equals(intent.getAction())) {
-			nativeFileChooser(0 /*GTK_FILE_CHOOSER_ACTION_OPEN*/, intent.getType(), intent.getStringExtra(Intent.EXTRA_TITLE), requestCode);
+			startFileChooser(intent, FILE_CHOOSER_ACTIONS.indexOf(intent.getAction()), requestCode);
+		} else if (Intent.ACTION_GET_CONTENT.equals(intent.getAction()) || android.provider.MediaStore.ACTION_PICK_IMAGES.equals(intent.getAction())) {
+			startFileChooser(intent, 0 /*GTK_FILE_CHOOSER_ACTION_OPEN*/, requestCode);
 		} else if ("android.intent.action.INSTALL_PACKAGE".equals(intent.getAction()) && ATLPaths.in_flatpak) {
 			final File apk = new File(intent.getData().getPath());
 			new Thread(new Runnable() {
@@ -869,7 +961,7 @@ public class Activity extends ContextThemeWrapper implements Window.Callback, Ke
 	public static native void nativeStartActivity(Activity activity);
 	public static native boolean nativeResumeActivity(Class<? extends Activity> activityClass, Intent intent);
 	public static native void nativeOpenURI(String uri);
-	public native void nativeFileChooser(int action, String type, String title, int requestCode);
+	public native void nativeFileChooser(int action, String[] mimeTypes, String initialName, boolean multiple, int requestCode);
 	public void reportFullyDrawn() {}
 	public void setVisible(boolean visible) {}
 	public Uri getReferrer() { return null; }
@@ -1098,9 +1190,55 @@ public class Activity extends ContextThemeWrapper implements Window.Callback, Ke
 		return false;
 	}
 
+	private android.window.WindowOnBackInvokedDispatcher onBackInvokedDispatcher;
+
+	private android.window.SplashScreen splashScreen;
+
+	/* API 31; ATL shows no splash screen, so the exit animation listener is not called (as on
+	 * Android when an activity starts without one) */
+	public android.window.SplashScreen getSplashScreen() {
+		if (splashScreen == null)
+			splashScreen = new android.window.SplashScreen() {
+				@Override
+				public void setOnExitAnimationListener(android.window.SplashScreen.OnExitAnimationListener listener) {}
+
+				@Override
+				public void clearOnExitAnimationListener() {}
+
+				@Override
+				public void setSplashScreenTheme(int themeId) {}
+
+				@Override
+				public int getSplashScreenTheme() {
+					return 0;
+				}
+			};
+		return splashScreen;
+	}
+
+	/* API 33: ATL takes no screenshots for the task switcher */
+	public void setRecentsScreenshotEnabled(boolean enabled) {}
+
+	public android.window.OnBackInvokedDispatcher getOnBackInvokedDispatcher() {
+		if (onBackInvokedDispatcher == null)
+			onBackInvokedDispatcher = new android.window.WindowOnBackInvokedDispatcher();
+		return onBackInvokedDispatcher;
+	}
+
+	/* KEYCODE_BACK: the app's OnBackInvokedCallback when it opted in (android:enableOnBackInvokedCallback), else onBackPressed() */
+	private void dispatchBack() {
+		android.window.OnBackInvokedCallback callback = null;
+		if (onBackInvokedDispatcher != null && getApplicationInfo().isOnBackInvokedCallbackEnabled())
+			callback = onBackInvokedDispatcher.getTopCallback();
+		if (callback != null)
+			callback.onBackInvoked();
+		else
+			onBackPressed();
+	}
+
 	public boolean onKeyUp(int keyCode, KeyEvent event) {
 		if (keyCode == KeyEvent.KEYCODE_BACK && event.isTracking() && !event.isCanceled()) {
-			onBackPressed();
+			dispatchBack();
 			return true;
 		}
 		return false;
