@@ -543,7 +543,9 @@ static void buffer_export_dmabuf(struct atl_surface_buffer *buffer)
 	if (!export_query(display, buffer->egl_image, &fourcc, &n_planes, &modifier) || n_planes < 1 || n_planes > MAX_PLANES)
 		return;
 	int fds[MAX_PLANES] = {-1, -1, -1, -1};
-	if (!export(display, buffer->egl_image, fds, buffer->dmabuf.strides, buffer->dmabuf.offsets)) {
+	/* Mesa's software renderer (llvmpipe) reports success without a file descriptor; a texture made
+	 * of that aborted in GTK (gdk_dmabuf_do_download_mmap) when the first frame was drawn */
+	if (!export(display, buffer->egl_image, fds, buffer->dmabuf.strides, buffer->dmabuf.offsets) || fds[0] < 0) {
 		for (int i = 0; i < MAX_PLANES; i++) {
 			if (fds[i] >= 0)
 				close(fds[i]);
@@ -778,7 +780,7 @@ static GdkTexture *buffer_dmabuf_texture(struct atl_surface_buffer *buffer, gboo
 	if (!texture) {
 		static gboolean warned = FALSE;
 		if (!warned)
-			fprintf(stderr, "ATL: SurfaceView buffers go to GTK as GL textures: %s\n", error->message);
+			fprintf(stderr, "ATL: GTK made no dmabuf texture of a SurfaceView buffer: %s\n", error->message);
 		warned = TRUE;
 		g_error_free(error);
 		dmabuf_texture_free(fds);
@@ -823,8 +825,8 @@ static GdkTexture *buffer_gl_texture(struct atl_surface_buffer *buffer, gboolean
 }
 
 /*
- * Main thread. The texture of the buffer's current allocation, made the first time
- * the allocation is shown and kept: GTK's renderer imports it once, and the
+ * Main thread. The texture of the buffer's current allocation, for a dmabuf made the
+ * first time the allocation is shown and kept: GTK's renderer imports it once, and the
  * compositor can be given the dmabuf (graphics offload). GTK treats a texture as
  * immutable; that holds here in the sense that matters: GTK never reads the buffer
  * while the app renders into it (the buffer is not free while GTK holds the texture),
@@ -834,7 +836,12 @@ static GdkTexture *buffer_gl_texture(struct atl_surface_buffer *buffer, gboolean
 static GdkTexture *buffer_texture(struct atl_surface_buffer *buffer, SurfaceViewWidget *surface_view_widget)
 {
 	gboolean opaque = surface_view_widget->opaque;
-	if (buffer->texture && (buffer->texture_allocation != buffer->allocation || buffer->texture_opaque != opaque)) {
+	/* A GL texture is made again for every frame: only a renderer that draws with GL takes it as it
+	 * is. GTK's Vulkan renderer (also the default without a GPU, on lavapipe) and everything else
+	 * that downloads a texture copy it once and keep the copy for the texture object, so each buffer
+	 * showed its first frame for good and a view rendering on alternated between two old pictures. */
+	if (buffer->texture && (buffer->texture_allocation != buffer->allocation || buffer->texture_opaque != opaque ||
+	                        !GDK_IS_DMABUF_TEXTURE(buffer->texture))) {
 		/* no one else holds it (the buffer was free), so this frees it */
 		g_object_remove_toggle_ref(G_OBJECT(buffer->texture), buffer_texture_toggled, buffer);
 		buffer->texture = NULL;
@@ -843,8 +850,15 @@ static GdkTexture *buffer_texture(struct atl_surface_buffer *buffer, SurfaceView
 		GdkTexture *texture = NULL;
 		if (!buffer->surface->no_dmabuf)
 			texture = buffer_dmabuf_texture(buffer, opaque, gtk_widget_get_display(GTK_WIDGET(surface_view_widget)));
-		if (!texture)
+		if (!texture) {
+			/* said once, whatever the reason (no export, an export without a file descriptor, GTK refused
+			 * it): this path costs an import per frame and cannot be offloaded */
+			static gboolean warned = FALSE;
+			if (!warned)
+				fprintf(stderr, "ATL: SurfaceView buffers go to GTK as GL textures\n");
+			warned = TRUE;
 			texture = buffer_gl_texture(buffer, opaque, GTK_WIDGET(surface_view_widget));
+		}
 		g_object_add_toggle_ref(G_OBJECT(texture), buffer_texture_toggled, buffer);
 		g_object_unref(texture);
 		buffer->texture = texture;

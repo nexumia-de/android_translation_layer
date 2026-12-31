@@ -294,6 +294,11 @@ tools/headless-shot.sh -o shot.png -l app.log -- android-translation-layer app.a
    (`dbus-run-session` then ends the bus), and unmounts the FUSE
    mounts gvfs and the document portal leave in the runtime directory.
 
+With `-c sway` the script starts sway instead of cage, with the mode in
+sway's configuration and the app's window without borders. CI uses it
+([App smoke test in CI](ci-smoke-test.md)): cage 0.1.5 of Ubuntu 24.04
+aborts when the output's mode is set.
+
 ## Input
 
 cage supports the wlroots virtual pointer and keyboard protocols.
