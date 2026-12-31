@@ -1,4 +1,5 @@
 #include <gtk/gtk.h>
+#include <math.h>
 #include <string.h>
 
 #include "../defines.h"
@@ -132,6 +133,21 @@ static void surface_view_widget_class_init(SurfaceViewWidgetClass *class)
 GtkWidget *surface_view_widget_new(void)
 {
 	return g_object_new(surface_view_widget_get_type(), NULL);
+}
+
+/*
+ * width and height: in the widget's size, out the buffers' size. The frame is scaled to the
+ * widget when it is drawn. Duolingo's end of lesson picture is 3.5 times as wide as the window,
+ * and Mesa's freedreno needs 240 ms per frame for a surface of that size with 4x MSAA.
+ */
+void surface_view_widget_get_buffer_size(SurfaceViewWidget *surface_view_widget, int *width, int *height)
+{
+	double pixels = (double)*width * *height;
+	if (surface_view_widget->max_pixels <= 0 || pixels <= surface_view_widget->max_pixels)
+		return;
+	double factor = sqrt(surface_view_widget->max_pixels / pixels);
+	*width = MAX(1, (int)(*width * factor));
+	*height = MAX(1, (int)(*height * factor));
 }
 
 void surface_view_widget_set_texture(SurfaceViewWidget *surface_view_widget, GdkTexture *texture, gboolean needs_flip, gboolean redraw)
@@ -403,6 +419,8 @@ static gboolean texture_view_on_resize_delayed(struct jni_callback_data *d)
 
 static void texture_view_on_resize(GtkWidget *self, gint width, gint height, struct jni_callback_data *d)
 {
+	/* apps take their viewport from the size the listener gets */
+	surface_view_widget_get_buffer_size(SURFACE_VIEW_WIDGET(self), &width, &height);
 	d->resize_width = width;
 	d->resize_height = height;
 
@@ -452,6 +470,11 @@ JNIEXPORT jlong JNICALL Java_android_view_TextureView_native_1constructor(JNIEnv
 	SURFACE_VIEW_WIDGET(dummy)->texture_callback_data = callback_data;
 
 	return _INTPTR(graphics_offload);
+}
+
+JNIEXPORT void JNICALL Java_android_view_TextureView_native_1setMaxPixels(JNIEnv *env, jclass class, jlong widget, jint max_pixels)
+{
+	SURFACE_VIEW_WIDGET(gtk_widget_get_first_child(GTK_WIDGET(_PTR(widget))))->max_pixels = max_pixels;
 }
 
 JNIEXPORT void JNICALL Java_android_view_TextureView_native_1setOpaque(JNIEnv *env, jclass class, jlong widget, jboolean opaque)

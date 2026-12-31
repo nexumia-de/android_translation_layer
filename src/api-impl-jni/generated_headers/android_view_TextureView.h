@@ -259,6 +259,14 @@ JNIEXPORT jlong JNICALL Java_android_view_TextureView_native_1constructor
 
 /*
  * Class:     android_view_TextureView
+ * Method:    native_setMaxPixels
+ * Signature: (JI)V
+ */
+JNIEXPORT void JNICALL Java_android_view_TextureView_native_1setMaxPixels
+  (JNIEnv *, jclass, jlong, jint);
+
+/*
+ * Class:     android_view_TextureView
  * Method:    native_setOpaque
  * Signature: (JZ)V
  */

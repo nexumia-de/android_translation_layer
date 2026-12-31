@@ -1,5 +1,6 @@
 package android.view;
 
+import android.atl.AppDefaults;
 import android.atl.annotation.Export;
 import android.content.Context;
 import android.graphics.Bitmap;
@@ -17,6 +18,26 @@ public class TextureView extends View {
 	private SurfaceTexture surfaceTexture;
 	/* Android: "The content is assumed to be opaque by default" */
 	private boolean opaque = true;
+
+	/* ATL_TEXTURE_VIEW_MAX_PIXELS: larger views get smaller buffers, scaled up when drawn; 0: no limit */
+	private static final int MAX_PIXELS = maxPixels();
+
+	private static int maxPixels() {
+		String value = AppDefaults.get("ATL_TEXTURE_VIEW_MAX_PIXELS");
+		if (value == null)
+			return 0;
+		try {
+			return Integer.parseInt(value);
+		} catch (NumberFormatException e) {
+			System.err.println("ATL: ATL_TEXTURE_VIEW_MAX_PIXELS is not a number: " + value);
+			return 0;
+		}
+	}
+
+	{
+		if (MAX_PIXELS > 0)
+			native_setMaxPixels(widget, MAX_PIXELS);
+	}
 
 	public TextureView(Context context) {
 		super(context);
@@ -43,6 +64,7 @@ public class TextureView extends View {
 
 	@Override
 	protected native long native_constructor(Context context, AttributeSet attrs);
+	private static native void native_setMaxPixels(long widget, int maxPixels);
 	private static native void native_setOpaque(long widget, boolean opaque);
 	private static native boolean native_getPixels(long widget, int[] pixels, int width, int height);
 	private static native void native_setTransform(long widget, float[] values);

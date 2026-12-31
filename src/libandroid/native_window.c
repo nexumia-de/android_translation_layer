@@ -52,6 +52,7 @@
 
 // FIXME: put the header in a common place
 #include "../api-impl-jni/defines.h"
+#include "../api-impl-jni/widgets/android_view_SurfaceView.h"
 
 #include "native_window.h"
 
@@ -138,14 +139,25 @@ void ANativeWindow_release(struct ANativeWindow *native_window)
 		g_main_context_invoke(NULL, native_window_free, native_window);
 }
 
+static void get_buffer_size(struct ANativeWindow *native_window, int *width, int *height)
+{
+	*width = gtk_widget_get_width(native_window->surface_view_widget);
+	*height = gtk_widget_get_height(native_window->surface_view_widget);
+	surface_view_widget_get_buffer_size(SURFACE_VIEW_WIDGET(native_window->surface_view_widget), width, height);
+}
+
 int32_t ANativeWindow_getWidth(struct ANativeWindow *native_window)
 {
-	return gtk_widget_get_width(native_window->surface_view_widget);
+	int width, height;
+	get_buffer_size(native_window, &width, &height);
+	return width;
 }
 
 int32_t ANativeWindow_getHeight(struct ANativeWindow *native_window)
 {
-	return gtk_widget_get_height(native_window->surface_view_widget);
+	int width, height;
+	get_buffer_size(native_window, &width, &height);
+	return height;
 }
 
 /**
@@ -252,6 +264,7 @@ void wl_registry_global_remove_handler(void *data, struct wl_registry *registry,
 static void on_resize(GtkWidget *self, gint width, gint height, ANativeWindow *native_window)
 {
 	/* the offscreen EGL path reallocates its buffers at this size */
+	surface_view_widget_get_buffer_size(SURFACE_VIEW_WIDGET(self), &width, &height);
 	native_window->width = width;
 	native_window->height = height;
 	if (native_window->wayland_display) {
@@ -287,6 +300,7 @@ ANativeWindow *ANativeWindow_fromSurface(JNIEnv *env, jobject surface)
 			g_main_context_iteration(g_main_context_default(), false);
 	}
 	height = gtk_widget_get_height(surface_view_widget);
+	surface_view_widget_get_buffer_size(SURFACE_VIEW_WIDGET(surface_view_widget), &width, &height);
 
 	// get position of the SurfaceView widget wrt the toplevel window
 	ret = gtk_widget_compute_point(surface_view_widget, window, &GRAPHENE_POINT_INIT(0, 0), &pos);
