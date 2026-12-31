@@ -650,12 +650,6 @@ JNIEXPORT void JNICALL Java_android_view_View_native_1setPadding(JNIEnv *env, jo
 		return;
 	}
 
-	GtkStyleContext *style_context = gtk_widget_get_style_context(widget);
-	GtkCssProvider *old_provider = g_object_get_data(G_OBJECT(widget), "padding_style_provider");
-	if (old_provider)
-		gtk_style_context_remove_provider(style_context, GTK_STYLE_PROVIDER(old_provider));
-	GtkCssProvider *css_provider = gtk_css_provider_new();
-
 	/* the app's pixels; a GTK-styled child is shown enlarged (WrapperWidget.child_zoom) */
 	GtkWidget *parent = gtk_widget_get_parent(widget);
 	if (WRAPPER_IS_WIDGET(parent) && WRAPPER_WIDGET(parent)->child_zoom > 0) {
@@ -666,11 +660,8 @@ JNIEXPORT void JNICALL Java_android_view_View_native_1setPadding(JNIEnv *env, jo
 		bottom = round(bottom / zoom);
 	}
 	char *css_string = g_markup_printf_escaped("*{ padding-left: %dpx; padding-top: %dpx; padding-right: %dpx; padding-bottom: %dpx; }", left, top, right, bottom);
-	gtk_css_provider_load_from_string(css_provider, css_string);
+	widget_set_css(widget, "padding_style_provider", css_string);
 	g_free(css_string);
-
-	gtk_style_context_add_provider(style_context, GTK_STYLE_PROVIDER(css_provider), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
-	g_object_set_data(G_OBJECT(widget), "padding_style_provider", css_provider);
 }
 
 JNIEXPORT void JNICALL Java_android_view_View_native_1setRenderEffect(JNIEnv *env, jobject this, jlong widget_ptr, jboolean enabled)
@@ -955,20 +946,9 @@ JNIEXPORT void JNICALL Java_android_view_View_native_1setBackgroundColor(JNIEnv 
 	WrapperWidget *wrapper = WRAPPER_WIDGET(gtk_widget_get_parent(widget));
 	wrapper_widget_set_background(wrapper, NULL);
 
-	GtkStyleContext *style_context = gtk_widget_get_style_context(widget);
-
-	GtkCssProvider *old_provider = g_object_get_data(G_OBJECT(widget), "background_style_provider");
-	if (old_provider)
-		gtk_style_context_remove_provider(style_context, GTK_STYLE_PROVIDER(old_provider));
-
-	GtkCssProvider *css_provider = gtk_css_provider_new();
-
 	char *css_string = g_markup_printf_escaped("* { background-image: none; background-color: #%06x%02x; }", color & 0xFFFFFF, (color >> 24) & 0xFF);
-	gtk_css_provider_load_from_string(css_provider, css_string);
+	widget_set_css(widget, "background_style_provider", css_string);
 	g_free(css_string);
-
-	gtk_style_context_add_provider(style_context, GTK_STYLE_PROVIDER(css_provider), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
-	g_object_set_data(G_OBJECT(widget), "background_style_provider", css_provider);
 	if (((color >> 24) & 0xFF) != 0)
 		widget_set_needs_allocation(widget);
 }
@@ -981,20 +961,7 @@ JNIEXPORT void JNICALL Java_android_view_View_native_1setBackgroundDrawable(JNIE
 	GtkWidget *widget = GTK_WIDGET(_PTR(widget_ptr));
 	GdkPaintable *paintable = GDK_PAINTABLE(_PTR(paintable_ptr));
 	wrapper_widget_set_background(WRAPPER_WIDGET(gtk_widget_get_parent(widget)), paintable);
-	GtkStyleContext *style_context = gtk_widget_get_style_context(widget);
-
-	GtkCssProvider *old_provider = g_object_get_data(G_OBJECT(widget), "background_style_provider");
-	if (old_provider)
-		gtk_style_context_remove_provider(style_context, GTK_STYLE_PROVIDER(old_provider));
-
-	GtkCssProvider *css_provider = gtk_css_provider_new();
-
-	char *css_string = g_markup_printf_escaped("* { background-image: none; background-color: #00000000; }");
-	gtk_css_provider_load_from_string(css_provider, css_string);
-	g_free(css_string);
-
-	gtk_style_context_add_provider(style_context, GTK_STYLE_PROVIDER(css_provider), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
-	g_object_set_data(G_OBJECT(widget), "background_style_provider", css_provider);
+	widget_set_css(widget, "background_style_provider", "* { background-image: none; background-color: #00000000; }");
 	if (paintable)
 		widget_set_needs_allocation(widget);
 }

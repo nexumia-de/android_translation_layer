@@ -76,4 +76,6 @@ GVariant *intent_serialize(JNIEnv *env, jobject intent);
 jobject intent_deserialize(JNIEnv *env, GVariant *variant);
 const char *intent_actionname_from_type(int type);
 
+void widget_set_css(GtkWidget *widget, const char *key, const char *css);
+
 #endif
