@@ -189,10 +189,9 @@ test('nfc-type2', find_program('tests/nfc-type2/run.sh'), args: [meson.current_b
 test('host-locale', executable('host-locale-test', ['tests/host-locale/test.c', 'src/main-executable/host_locale.c'],
                                dependencies: dependency('glib-2.0'), build_by_default: false), suite: 'tools')
 
-# the domain filter: block list, rules, lookups, connections and the log (docs/domain-filter.md)
-test('domain-filter', executable('domain-filter-test', ['tests/domain-filter/test.c', 'src/main-executable/domain_hooks.c', 'src/domain-filter/domain_filter.c'],
-                                 dependencies: [dependency('glib-2.0'), dependency('dl')], build_by_default: false),
-     args: [meson.current_source_dir() / 'tests/domain-filter'], suite: 'tools')
+# the per-app server log: names, lookups, connections and the log file (docs/server-log.md)
+test('server-log', executable('server-log-test', ['tests/server-log/test.c', 'src/main-executable/server_log_hooks.c', 'src/server-log/server_log.c'],
+                              dependencies: [dependency('glib-2.0'), dependency('dl')], build_by_default: false), suite: 'tools')
 
 # every ATL_* environment variable is documented (docs/environment-variables.md)
 test('env-docs', find_program('tools/check-env-docs.sh'), suite: 'tools')
@@ -430,14 +429,10 @@ shared_library('translation_layer_webkit', [
 
 # loaded by WebKit's web processes: the user agent an app sets where WebKit's own setting
 # refuses it (src/webkit-extension/atl-webkit-extension.c)
-shared_module('atl-webkit-extension', ['src/webkit-extension/atl-webkit-extension.c', 'src/domain-filter/domain_filter.c'],
+shared_module('atl-webkit-extension', 'src/webkit-extension/atl-webkit-extension.c',
               dependencies: [ dependency('webkitgtk-web-process-extension-6.0') ],
-              c_args: ['-DINSTALL_DATADIR="' + get_option('prefix') / get_option('datadir') + '"'],
               install: true,
               install_dir: atl_webkit_extension_dir)
-
-# suggested rules per app, shown on App info's Servers page (res/domain-rules/README)
-install_subdir('res/domain-rules', install_dir: get_option('datadir') / 'atl', exclude_files: ['README'])
 
 # base domains on App info's Servers page (src/main-executable/servers_page.c); without it the last two labels
 libpsl_dep = dependency('libpsl', required: false)
@@ -457,9 +452,9 @@ executable('android-translation-layer', [
                                         	'src/main-executable/bionic_compat.c',
                                         	'src/main-executable/host_locale.c',
                                         	'src/main-executable/libc_bio_path_overrides.c',
-                                        	'src/main-executable/domain_hooks.c',
+                                        	'src/main-executable/server_log_hooks.c',
                                         	'src/main-executable/servers_page.c',
-                                        	'src/domain-filter/domain_filter.c',
+                                        	'src/server-log/server_log.c',
                                         	resources
                                         ],
                                         include_directories: shared_includes_dir,

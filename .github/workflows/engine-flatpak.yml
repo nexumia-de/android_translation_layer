@@ -233,10 +233,10 @@ jobs:
       - name: Start the apps
         run: tools/ci-smoke/run.sh -o smoke-out smoke-apks smoke-app-out/atl-smoke-app.apk
 
-      # the domain filter end to end (docs/domain-filter.md)
-      - name: Check the domain filter
+      # the per-app server log end to end (docs/server-log.md)
+      - name: Check the server log
         if: always() && steps.apks.outcome == 'success'
-        run: flatpak/domain-filter-test.sh -o smoke-out/domain-filter smoke-app-out/atl-smoke-app.apk
+        run: flatpak/server-log-test.sh -o smoke-out/server-log smoke-app-out/atl-smoke-app.apk
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

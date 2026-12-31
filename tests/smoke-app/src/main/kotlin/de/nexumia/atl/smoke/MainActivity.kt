@@ -9,8 +9,8 @@
 //   stall   draw one frame, then none
 //   blank   one colour in the whole window, no SurfaceView
 //   crash   throw in onCreate
-//   domains look up servers, connect to a fixed address and load a page in a WebView, for the
-//           domain filter's test (flatpak/domain-filter-test.sh)
+//   servers look up servers, connect to a fixed address and load a page in a WebView, for the
+//           server log's test (flatpak/server-log-test.sh)
 package de.nexumia.atl.smoke
 
 import android.content.Context
@@ -52,10 +52,10 @@ class MainActivity : ComponentActivity() {
 		Log.i(TAG, "mode $mode")
 		if (mode == "crash")
 			throw IllegalStateException("smoke test: crash on purpose")
-		if (mode == "domains")
-			Thread(::domains, "smoke-domains").start()
+		if (mode == "servers")
+			Thread(::servers, "smoke-servers").start()
 		setContent {
-			if (mode == "domains") {
+			if (mode == "servers") {
 				AndroidView(
 					factory = { context ->
 						WebView(context).apply {
@@ -63,8 +63,8 @@ class MainActivity : ComponentActivity() {
 							settings.javaScriptEnabled = true
 							loadDataWithBaseURL(
 								"https://smoke.invalid/",
-								"<p>domain filter</p><img src=\"https://api.amplitude.com/atl-smoke.png\">" +
-									"<script>navigator.sendBeacon(\"https://analytics.eu.adjust.com/atl-smoke\", \"x\")</script>",
+								"<p>server log</p><img src=\"https://image.example.net/atl-smoke.png\">" +
+									"<script>navigator.sendBeacon(\"https://beacon.example.net/atl-smoke\", \"x\")</script>",
 								"text/html", "utf-8", null,
 							)
 						}
@@ -91,9 +91,10 @@ class MainActivity : ComponentActivity() {
 	}
 }
 
-// what the app sees of blocked and allowed servers; without network only the filter's answers differ
-private fun domains() {
-	for (name in listOf("app-measurement.com", "api.mixpanel.com", "example.com")) {
+// lookups and connections of Java code; without network they all fail, the same with and without
+// the server log
+private fun servers() {
+	for (name in listOf("app-measurement.com", "example.com")) {
 		val result = try {
 			InetAddress.getByName(name).hostAddress
 		} catch (e: Exception) {

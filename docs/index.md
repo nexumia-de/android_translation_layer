@@ -31,7 +31,7 @@ Change history is in [log.md](log.md).
 * [App audit](app-audit.md) - Per app and feature: what works, what is stubbed or missing, what is wrong or untested, with the evidence.
 * [Google Play services compatibility](gms-compat.md) - GMS, Firebase and Play APIs in the tested apps, local or server-only, why a local GMS needs Google's certificate, and `ATL_GMS_STUB`.
 * [Duolingo login and Play Integrity](duolingo-login.md) - Why Duolingo rejects a correct password as "Wrong username or password" on devices that show a Play Store but fail Play Integrity, what ATL's GMS stub has to do with it, and the two ways to log in without Google.
-* [Domain filter (server log and tracker blocking)](domain-filter.md) - Which servers each app contacts, trackers blocked by default, rules per app and for all apps, App info's Servers page, limits and tests.
+* [Server log (which servers an app contacts)](server-log.md) - Per app, the server names looked up and fixed IP addresses connected to, shown read-only in App info; nothing is blocked; limits and tests.
 * [Push messages](push.md) - FCM, UnifiedPush or own connection per app, why FCM cannot be routed to ntfy, the UnifiedPush D-Bus bridge, Linux distributors.
 * [NFC on PC/SC](nfc.md) - How android.nfc (reader mode, foreground dispatch, Tag, IsoDep) maps onto the host's pcscd; kernel NFC chips through ifdnlnfc; what is left out.
 * [Bluetooth on BlueZ](bluetooth.md) - How android.bluetooth maps onto BlueZ over D-Bus: adapter, discovery, bonding, GATT client, notifications; what is not implemented and how to test.

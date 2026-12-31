@@ -1,8 +1,0 @@
-Suggested server rules per app (docs/domain-filter.md, "Sharing").
-
-One file per app, named like its package (com.example.app). Lines starting
-with # explain the suggestion and are shown with it; every other line holds
-rules ("-name" block, "+name" allow). App info's Servers page offers them
-under "Suggestions"; they are never applied by themselves. Add a file only
-for rules that were checked with the app. Installed to
-share/atl/domain-rules/ of the engine.

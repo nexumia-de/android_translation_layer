@@ -1,14 +1,13 @@
-/* Domain filter in the app's process (docs/domain-filter.md, #254): every server name the app looks
- * up and every fixed IP address it connects to is written once to the app's log, with the time first
- * seen; names on the engine's block list or blocked by the owner are answered "no such host", IPs
- * blocked by the owner are refused.
+/* The server log in the app's process (docs/server-log.md, #254): every server name the app looks up
+ * and every fixed IP address it connects to is written once to the app's log, with the time first
+ * seen. It only records: every lookup and connection goes on as without it.
  *
  * The main executable is linked with -rdynamic, so getaddrinfo, gethostbyname* and connect here win
  * over libc's for libjavacore (Java's InetAddress and sockets), bionic_translation (the app's native
  * code, whose imports are resolved with dlsym(RTLD_DEFAULT)) and ATL's own libraries; they call
- * libc's with dlsym(RTLD_NEXT). WebView requests are checked by ATL's WebKit extension and logged
- * through atl_domain_filter_note(). Everything fails open: without the list, the log or memory the
- * app runs unfiltered. ATL_DOMAIN_FILTER=off turns it off. */
+ * libc's with dlsym(RTLD_NEXT). WebView hosts come from ATL's WebKit extension through
+ * atl_server_log_note(). Without the log or memory the app runs unlogged. ATL_SERVER_LOG=off turns
+ * it off. */
 
 #define _GNU_SOURCE
 #include <arpa/inet.h>
@@ -28,12 +27,8 @@
 
 #include <glib.h>
 
-#include "../domain-filter/domain_filter.h"
-#include "domain_hooks.h"
-
-#ifndef INSTALL_DATADIR
-#define INSTALL_DATADIR "/usr/share"
-#endif
+#include "../server-log/server_log.h"
+#include "server_log_hooks.h"
 
 /* the log is rotated to <log>.1 at start above this size and not written above the larger one */
 #define LOG_ROTATE_SIZE (256 * 1024)
@@ -44,15 +39,12 @@
 static pthread_once_t init_once = PTHREAD_ONCE_INIT;
 static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
 static bool enabled;
-static struct domain_list *block_list;
-static const char *rules, *rules_all;
 static char *log_path;
 static off_t log_size;
 static GHashTable *seen;      // names and IPs already in the log
-static GHashTable *reported;  // blocked names and IPs named in the output since the start
-static GHashTable *addresses; // address text -> name it was looked up for
+static GHashTable *addresses; // addresses that came from a lookup
 
-/* ~/.var/app/<id>/config/atl/domains in the app's Flatpak; without GLib, which may be busy */
+/* ~/.var/app/<id>/config/atl/servers in the app's Flatpak; without GLib, which may be busy */
 static char *default_log_path(void)
 {
 	if (!getenv("FLATPAK_ID"))
@@ -60,9 +52,9 @@ static char *default_log_path(void)
 	const char *config = getenv("XDG_CONFIG_HOME");
 	const char *home = getenv("HOME");
 	if (config && *config)
-		return g_strdup_printf("%s/atl/domains", config);
+		return g_strdup_printf("%s/atl/servers", config);
 	if (home && *home)
-		return g_strdup_printf("%s/.config/atl/domains", home);
+		return g_strdup_printf("%s/.config/atl/servers", home);
 	return NULL;
 }
 
@@ -81,7 +73,7 @@ static void load_log(void)
 	FILE *file = fopen(log_path, "re");
 	if (!file)
 		return;
-	char line[DOMAIN_MAX_NAME + 64];
+	char line[SERVER_NAME_MAX + 64];
 	while (fgets(line, sizeof(line), file)) {
 		line[strcspn(line, "\t\n")] = '\0';
 		if (*line)
@@ -90,36 +82,17 @@ static void load_log(void)
 	fclose(file);
 }
 
-static void filter_init(void)
+static void log_init(void)
 {
-	enabled = !domain_filter_value_off(getenv(DOMAIN_FILTER_ENV));
+	enabled = !server_log_value_off(getenv(SERVER_LOG_ENV));
 	if (!enabled)
 		return;
-	rules = getenv(DOMAIN_FILTER_RULES_ENV);
-	rules_all = getenv(DOMAIN_FILTER_RULES_ALL_ENV);
-	const char *list_path = getenv("ATL_DOMAIN_LIST");
-	block_list = domain_list_open(list_path && *list_path ? list_path : INSTALL_DATADIR "/atl/" DOMAIN_FILTER_LIST);
-	const char *path = getenv("ATL_DOMAIN_LOG");
+	const char *path = getenv("ATL_SERVER_LOG_FILE");
 	log_path = path && *path ? g_strdup(path) : default_log_path();
 	seen = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
-	reported = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
-	addresses = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
+	addresses = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
 	if (log_path)
 		load_log();
-}
-
-static const char *verdict_reason(enum domain_verdict verdict)
-{
-	switch (verdict) {
-		case DOMAIN_BLOCKED_BY_LIST:
-			return "tracker list";
-		case DOMAIN_BLOCKED_BY_RULE:
-			return "rule for this app";
-		case DOMAIN_BLOCKED_BY_RULE_ALL:
-			return "rule for all apps";
-		default:
-			return "allowed";
-	}
 }
 
 static void append_line(const char *entry)
@@ -143,38 +116,27 @@ static void append_line(const char *entry)
 	g_free(line);
 }
 
-/* a blocked server is named once per start, also one the log has; called with the mutex held */
-static void report(const char *entry, enum domain_verdict verdict)
-{
-	if (domain_verdict_blocked(verdict) && g_hash_table_add(reported, g_strdup(entry)))
-		fprintf(stderr, "ATL domain filter: blocked %s (%s)\n", entry, verdict_reason(verdict));
-}
-
 /* called with the mutex held */
-static void note(const char *entry, enum domain_verdict verdict)
+static void note(const char *entry)
 {
-	report(entry, verdict);
 	if (g_hash_table_add(seen, g_strdup(entry)))
 		append_line(entry);
 }
 
 static bool init(void)
 {
-	pthread_once(&init_once, filter_init);
+	pthread_once(&init_once, log_init);
 	return enabled;
 }
 
-/* true if the app may look up node */
-static bool lookup_allowed(const char *node)
+static void note_lookup(const char *node)
 {
-	char name[DOMAIN_MAX_NAME + 1];
-	if (!node || !init() || !domain_normalize(node, name))
-		return true;
-	enum domain_verdict verdict = domain_filter_check(block_list, rules, rules_all, name);
+	char name[SERVER_NAME_MAX + 1];
+	if (!node || !init() || !server_name_normalize(node, name))
+		return;
 	pthread_mutex_lock(&mutex);
-	note(name, verdict);
+	note(name);
 	pthread_mutex_unlock(&mutex);
-	return !domain_verdict_blocked(verdict);
 }
 
 /* IPv4 as a.b.c.d also when it comes as an IPv4-mapped IPv6 address (Java's sockets) */
@@ -202,8 +164,8 @@ static bool address_text(const struct sockaddr *addr, socklen_t len, char *text)
 
 static void remember_addresses(const char *node, const struct addrinfo *list)
 {
-	char name[DOMAIN_MAX_NAME + 1];
-	if (!node || !enabled || !domain_normalize(node, name))
+	char name[SERVER_NAME_MAX + 1];
+	if (!node || !init() || !server_name_normalize(node, name))
 		return;
 	pthread_mutex_lock(&mutex);
 	for (const struct addrinfo *ai = list; ai; ai = ai->ai_next) {
@@ -212,48 +174,46 @@ static void remember_addresses(const char *node, const struct addrinfo *list)
 			continue;
 		if (g_hash_table_size(addresses) >= MAX_ADDRESSES)
 			g_hash_table_remove_all(addresses);
-		g_hash_table_replace(addresses, g_strdup(text), g_strdup(name));
+		g_hash_table_add(addresses, g_strdup(text));
 	}
 	pthread_mutex_unlock(&mutex);
 }
 
-/* false if the connection must be refused */
-static bool connect_allowed(const struct sockaddr *addr, socklen_t len)
+static void note_connect(const struct sockaddr *addr, socklen_t len)
 {
 	char text[INET6_ADDRSTRLEN];
 	if (!addr || (addr->sa_family != AF_INET && addr->sa_family != AF_INET6) || !init() || !address_text(addr, len, text))
-		return true;
-	enum domain_verdict verdict = domain_filter_check_ip(rules, rules_all, text);
+		return;
 	pthread_mutex_lock(&mutex);
 	if (!g_hash_table_contains(addresses, text))
-		note(text, verdict); // a fixed IP, not from a lookup
-	else
-		report(text, verdict);
+		note(text); // a fixed IP, not from a lookup
 	pthread_mutex_unlock(&mutex);
-	return !domain_verdict_blocked(verdict);
 }
 
-int atl_domain_filter_note(const char *host)
+void atl_server_log_note(const char *host)
 {
-	char name[DOMAIN_MAX_NAME + 1];
-	if (!host || !init())
-		return 0;
-	if (domain_normalize(host, name)) {
-		enum domain_verdict verdict = domain_filter_check(block_list, rules, rules_all, name);
-		pthread_mutex_lock(&mutex);
-		note(name, verdict);
-		pthread_mutex_unlock(&mutex);
-		return domain_verdict_blocked(verdict);
+	if (!host)
+		return;
+	/* an address as connect() would log it: canonical, IPv4-mapped as IPv4, no loopback */
+	struct sockaddr_in v4 = {.sin_family = AF_INET};
+	struct sockaddr_in6 v6 = {.sin6_family = AF_INET6};
+	char text[INET6_ADDRSTRLEN];
+	const struct sockaddr *addr = NULL;
+	socklen_t len = 0;
+	if (inet_pton(AF_INET, host, &v4.sin_addr) == 1) {
+		addr = (const struct sockaddr *)&v4;
+		len = sizeof(v4);
+	} else if (inet_pton(AF_INET6, host, &v6.sin6_addr) == 1) {
+		addr = (const struct sockaddr *)&v6;
+		len = sizeof(v6);
 	}
-	unsigned char address[16];
-	if (inet_pton(AF_INET, host, address) == 1 || inet_pton(AF_INET6, host, address) == 1) {
-		enum domain_verdict verdict = domain_filter_check_ip(rules, rules_all, host);
+	if (!addr) {
+		note_lookup(host);
+	} else if (init() && address_text(addr, len, text)) {
 		pthread_mutex_lock(&mutex);
-		note(host, verdict);
+		note(text);
 		pthread_mutex_unlock(&mutex);
-		return domain_verdict_blocked(verdict);
 	}
-	return 0;
 }
 
 #define REAL(name)                                   \
@@ -266,8 +226,7 @@ int getaddrinfo(const char *node, const char *service, const struct addrinfo *hi
 	REAL(getaddrinfo);
 	if (!real_getaddrinfo)
 		return EAI_FAIL;
-	if (!lookup_allowed(node))
-		return EAI_NONAME;
+	note_lookup(node);
 	int ret = real_getaddrinfo(node, service, hints, res);
 	if (!ret && res)
 		remember_addresses(node, *res);
@@ -277,42 +236,46 @@ int getaddrinfo(const char *node, const char *service, const struct addrinfo *hi
 struct hostent *gethostbyname(const char *name)
 {
 	REAL(gethostbyname);
-	if (!real_gethostbyname || !lookup_allowed(name)) {
-		h_errno = HOST_NOT_FOUND;
+	if (!real_gethostbyname) {
+		h_errno = NO_RECOVERY;
 		return NULL;
 	}
+	note_lookup(name);
 	return real_gethostbyname(name);
 }
 
 struct hostent *gethostbyname2(const char *name, int af)
 {
 	REAL(gethostbyname2);
-	if (!real_gethostbyname2 || !lookup_allowed(name)) {
-		h_errno = HOST_NOT_FOUND;
+	if (!real_gethostbyname2) {
+		h_errno = NO_RECOVERY;
 		return NULL;
 	}
+	note_lookup(name);
 	return real_gethostbyname2(name, af);
 }
 
 int gethostbyname_r(const char *name, struct hostent *ret, char *buf, size_t buflen, struct hostent **result, int *h_errnop)
 {
 	REAL(gethostbyname_r);
-	if (!real_gethostbyname_r || !lookup_allowed(name)) {
+	if (!real_gethostbyname_r) {
 		*result = NULL;
-		*h_errnop = HOST_NOT_FOUND;
-		return ENOENT;
+		*h_errnop = NO_RECOVERY;
+		return ENOSYS;
 	}
+	note_lookup(name);
 	return real_gethostbyname_r(name, ret, buf, buflen, result, h_errnop);
 }
 
 int gethostbyname2_r(const char *name, int af, struct hostent *ret, char *buf, size_t buflen, struct hostent **result, int *h_errnop)
 {
 	REAL(gethostbyname2_r);
-	if (!real_gethostbyname2_r || !lookup_allowed(name)) {
+	if (!real_gethostbyname2_r) {
 		*result = NULL;
-		*h_errnop = HOST_NOT_FOUND;
-		return ENOENT;
+		*h_errnop = NO_RECOVERY;
+		return ENOSYS;
 	}
+	note_lookup(name);
 	return real_gethostbyname2_r(name, af, ret, buf, buflen, result, h_errnop);
 }
 
@@ -323,9 +286,8 @@ int connect(int fd, const struct sockaddr *addr, socklen_t len)
 		errno = ENOSYS;
 		return -1;
 	}
-	if (!connect_allowed(addr, len)) {
-		errno = ECONNREFUSED;
-		return -1;
-	}
+	int saved = errno;
+	note_connect(addr, len);
+	errno = saved;
 	return real_connect(fd, addr, len);
 }
