@@ -31,6 +31,7 @@ conformance_srcs = files(
 	'src/de/nexumia/atl/conformance/IntentClipDataTest.java',
 	'src/de/nexumia/atl/conformance/ChildDrawingOrderTest.java',
 	'src/de/nexumia/atl/conformance/KeyframeTest.java',
+	'src/de/nexumia/atl/conformance/LayoutBarrierTest.java',
 	'src/de/nexumia/atl/conformance/LooperWakeTest.java',
 	'src/de/nexumia/atl/conformance/ViewBackgroundTest.java',
 	'src/de/nexumia/atl/conformance/ViewTransformTest.java',
