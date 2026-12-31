@@ -35,7 +35,8 @@ Three levels; the first one that says something about the name decides:
 Within a level the longest matching name wins: `+o1.ingest.sentry.io`
 beats `-sentry.io`. Syntax: comma-separated `-name` (block), `+name`
 (allow), `!list` (tracker list off). A name includes its subdomains, an
-IP address matches only itself.
+IP address matches only itself, however it is written (`::ffff:192.0.2.1`
+is `192.0.2.1`).
 
 The rules are variables of Flatpak user overrides, which the app cannot
 change:
@@ -129,19 +130,38 @@ the filter with the engine Flatpak.
 
 # Limits
 
-- Apps that resolve names themselves (DNS over HTTPS, own resolver) show
-  up only as IP addresses.
-- UDP without `connect` (`sendto`, QUIC), raw system calls and
-  `android_getaddrinfofornet` in native code are not seen.
-- A WebView's WebSocket connections and the requests of its service
-  workers do not pass `send-request`: they are neither blocked nor
-  logged. Seen with ATL's extension in WebKitGTK 2.52.6 on a desktop
-  (2026-12-31): both reached a local server, the extension reported
-  neither host. `sendBeacon`, `<a ping>` and dedicated workers did pass
-  it. Closing this needs another mechanism (WebKit content filters).
-- The log is written by the app's process, so a hostile app can change
-  or avoid it, and it can bypass the hooks. It cannot change the rules.
-- Runs outside a per-app Flatpak keep no log.
+The filter is **best effort against ordinary tracker SDKs, not a
+security boundary**. It runs inside the app's process, so code that wants
+to get around it can. Neither logged nor blocked:
+
+- native code with its own system calls, `android_getaddrinfofornet`, and
+  UDP without `connect` (`sendto`, QUIC);
+- a WebView's WebSocket connections and the requests of its service
+  workers, which do not pass `send-request`. Seen with ATL's extension in
+  WebKitGTK 2.52.6 on a desktop (2026-12-31): both reached a local
+  server, the extension reported neither host. `sendBeacon`, `<a ping>`
+  and dedicated workers did pass it. Closing this needs another mechanism
+  (WebKit content filters);
+- a WebView's `preconnect` and `dns-prefetch`: not tested whether they
+  pass `send-request`.
+
+Further gaps:
+
+- apps that resolve names themselves (DNS over HTTPS, own resolver) are
+  not filtered by name and show up only as IP addresses;
+- only the queried name is checked, not what a CNAME points to: a tracker
+  behind a first-party name that is an alias of a listed one passes;
+- the log is written by the app's process, so a hostile app can change or
+  avoid it. It cannot change the rules;
+- runs outside a per-app Flatpak keep no log.
+
+# With a DNS blocker
+
+A device-wide DNS blocker can be used alongside. Then two places block,
+and a server missing for an app may be blocked by either; the app's
+output names only ATL's (`ATL domain filter: blocked`). To leave the
+tracker list to the DNS blocker, switch "Block Known Trackers" off per
+app or for all apps; rules and log stay.
 
 # Tests
 

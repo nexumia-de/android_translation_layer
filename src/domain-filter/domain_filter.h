@@ -41,7 +41,7 @@ void domain_list_close(struct domain_list *list);
 bool domain_list_contains(const struct domain_list *list, const char *name);
 
 /* '+' or '-' of the rule for the longest of name and its parent domains, 0 if none; an IP address
- * matches only itself */
+ * matches only itself, however it is written (IPv4-mapped IPv6 is the IPv4 address) */
 char domain_rules_match(const char *rules, const char *name);
 /* rules contain "!list" */
 bool domain_rules_list_off(const char *rules);

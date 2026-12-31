@@ -21,6 +21,7 @@
 #include <glib.h>
 
 #include "../../src/domain-filter/domain_filter.h"
+#include "../../src/main-executable/domain_hooks.h"
 
 static int failures;
 
@@ -87,6 +88,19 @@ static void test_rules(void)
 	CHECK(domain_rules_list_off("-a.test, !list"));
 	CHECK(!domain_rules_list_off("-a.test,+list.test"));
 	CHECK(!domain_rules_list_off(NULL));
+
+	/* addresses are compared as addresses */
+	const char *written[] = {"-2001:db8:0:0::1", "-2001:0db8::1", "-2001:DB8::1", "-2001:db8::1."};
+	for (size_t i = 0; i < G_N_ELEMENTS(written); i++)
+		CHECK(domain_filter_check_ip(written[i], NULL, "2001:db8::1") == DOMAIN_BLOCKED_BY_RULE);
+	CHECK(domain_filter_check_ip("-::ffff:192.0.2.1", NULL, "192.0.2.1") == DOMAIN_BLOCKED_BY_RULE);
+	CHECK(domain_filter_check_ip(NULL, "-192.0.2.1", "::ffff:192.0.2.1") == DOMAIN_BLOCKED_BY_RULE_ALL);
+	CHECK(domain_filter_check_ip("-192.0.2.1", NULL, "::ffff:c000:201") == DOMAIN_BLOCKED_BY_RULE);
+	CHECK(domain_filter_check_ip("-2001:db8::1", NULL, "2001:db8::2") == DOMAIN_ALLOWED);
+	CHECK(domain_rules_match("-::ffff:192.0.2.1", "192.0.2.1") == '-');
+	char *same = domain_rules_set("-2001:0db8::1,-::ffff:192.0.2.1", "2001:db8::1", 0);
+	CHECK(same && !strcmp(same, "-::ffff:192.0.2.1"));
+	free(same);
 
 	char *set = domain_rules_set("-a.test, +b.test,-A.TEST,!list", "a.test", '+');
 	CHECK(set && !strcmp(set, "+b.test,!list,+a.test"));
@@ -241,6 +255,11 @@ static void scenario_basic(const char *dir)
 	CHECK(!(connect_to(AF_INET, "192.0.2.2") < 0 && errno == ECONNREFUSED));
 	connect_to(AF_INET, "127.0.0.1"); // not logged
 	connect_to(AF_INET6, "::1");
+	CHECK(atl_domain_filter_note("::ffff:192.0.2.1")); // a WebView URL's address
+	CHECK(!atl_domain_filter_note("2001:0db8:0:0::7"));
+	CHECK(!atl_domain_filter_note("127.0.0.1"));
+	CHECK(count_lines(log, "2001:db8::7") == 1);
+	CHECK(count_lines(log, "::ffff:192.0.2.1") == 0);
 	CHECK(count_lines(log, "x.tracker.test") == 1);
 	CHECK(count_lines(log, "www.blocked.test") == 1);
 	CHECK(count_lines(log, "a.all.test") == 1);

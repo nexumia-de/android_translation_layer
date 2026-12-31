@@ -127,6 +127,34 @@ static size_t without_dot(const char *name, size_t len)
 	return len && name[len - 1] == '.' ? len - 1 : len;
 }
 
+/* an address in one form, whichever way it is written: inet_ntop's, IPv4-mapped IPv6 as IPv4 */
+static bool ip_canonical(const char *text, size_t len, char *canonical)
+{
+	char copy[INET6_ADDRSTRLEN];
+	len = without_dot(text, len);
+	if (!len || len >= sizeof(copy))
+		return false;
+	memcpy(copy, text, len);
+	copy[len] = '\0';
+	unsigned char address[16];
+	if (inet_pton(AF_INET, copy, address) == 1)
+		return inet_ntop(AF_INET, address, canonical, INET6_ADDRSTRLEN);
+	if (inet_pton(AF_INET6, copy, address) != 1)
+		return false;
+	if (!memcmp(address, "\0\0\0\0\0\0\0\0\0\0\xff\xff", 12))
+		return inet_ntop(AF_INET, address + 12, canonical, INET6_ADDRSTRLEN);
+	return inet_ntop(AF_INET6, address, canonical, INET6_ADDRSTRLEN);
+}
+
+/* a rule's name (len bytes) means name (name_len bytes, without a trailing dot) */
+static bool same_server(const char *rule, size_t len, const char *name, size_t name_len)
+{
+	if (without_dot(rule, len) == name_len && !strncasecmp(rule, name, name_len))
+		return true;
+	char a[INET6_ADDRSTRLEN], b[INET6_ADDRSTRLEN];
+	return ip_canonical(rule, len, a) && ip_canonical(name, name_len, b) && !strcmp(a, b);
+}
+
 struct exact {
 	const char *name;
 	size_t len;
@@ -136,7 +164,7 @@ struct exact {
 static bool exact_rule(const char *entry, size_t len, void *data)
 {
 	struct exact *e = data;
-	if ((*entry == '+' || *entry == '-') && without_dot(entry + 1, len - 1) == e->len && !strncasecmp(entry + 1, e->name, e->len))
+	if ((*entry == '+' || *entry == '-') && same_server(entry + 1, len - 1, e->name, e->len))
 		e->answer = *entry; // the last one counts
 	return false;
 }
@@ -189,8 +217,7 @@ static bool keep_rule(const char *entry, size_t len, void *data)
 {
 	struct rebuild *r = data;
 	/* "!list" is the only '!' entry, and "list" is no server name */
-	bool same = (*entry == '+' || *entry == '-' || *entry == '!') && without_dot(entry + 1, len - 1) == r->len &&
-	            !strncasecmp(entry + 1, r->name, r->len);
+	bool same = (*entry == '+' || *entry == '-' || *entry == '!') && same_server(entry + 1, len - 1, r->name, r->len);
 	if (!same) {
 		if (r->used)
 			r->out[r->used++] = ',';

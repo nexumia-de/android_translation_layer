@@ -247,9 +247,18 @@ int atl_domain_filter_note(const char *host)
 	}
 	unsigned char address[16];
 	if (inet_pton(AF_INET, host, address) == 1 || inet_pton(AF_INET6, host, address) == 1) {
-		enum domain_verdict verdict = domain_filter_check_ip(rules, rules_all, host);
+		/* logged as connect() logs it: canonical, IPv4-mapped as IPv4 */
+		char text[INET6_ADDRSTRLEN];
+		struct sockaddr_in v4 = {.sin_family = AF_INET};
+		struct sockaddr_in6 v6 = {.sin6_family = AF_INET6};
+		bool is_v4 = inet_pton(AF_INET, host, &v4.sin_addr) == 1;
+		if (!is_v4)
+			memcpy(&v6.sin6_addr, address, sizeof(v6.sin6_addr));
+		if (!address_text(is_v4 ? (struct sockaddr *)&v4 : (struct sockaddr *)&v6, is_v4 ? sizeof(v4) : sizeof(v6), text))
+			return 0; // loopback
+		enum domain_verdict verdict = domain_filter_check_ip(rules, rules_all, text);
 		pthread_mutex_lock(&mutex);
-		note(host, verdict);
+		note(text, verdict);
 		pthread_mutex_unlock(&mutex);
 		return domain_verdict_blocked(verdict);
 	}

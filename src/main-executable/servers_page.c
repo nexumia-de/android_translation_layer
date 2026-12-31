@@ -345,7 +345,7 @@ static void refresh(struct servers_page *page)
 {
 	struct servers *s = page->s;
 	page->updating = TRUE;
-	gboolean list_off = domain_rules_list_off(s->rules);
+	gboolean list_off = domain_rules_list_off(s->rules) || domain_rules_list_off(s->rules_all);
 	adw_switch_row_set_active(ADW_SWITCH_ROW(page->list_row), s->list && !list_off);
 	gtk_widget_set_sensitive(page->list_row, s->list && !domain_rules_list_off(s->rules_all));
 	for (guint i = 0; i < s->servers->len; i++) {
@@ -689,7 +689,8 @@ void servers_page_show(GtkWidget *parent, const char *id, const char *package, G
 	                                          ? "The server log and filter are off: nothing is logged or blocked. Turn them on on the "
 	                                            "Android apps page."
 	                                          : "The servers this app looked up or connected to, first seen when. Only names and addresses "
-	                                            "are kept, on this phone. A switch off blocks the server; changes apply when the app starts.");
+	                                            "are kept, on this phone. A switch off blocks the server; changes apply when the app starts. "
+	                                            "Best effort against tracker libraries, not a security boundary.");
 	g_free(filter);
 	page->list_row = adw_switch_row_new();
 	adw_preferences_row_set_title(ADW_PREFERENCES_ROW(page->list_row), "Block Known Trackers");

@@ -78,14 +78,17 @@ Checks, F-Droid as its own Flatpak with internet
    for this app)` and F-Droid cannot add the repository.
    Fail: no such line.
 2. **Without the rule it is not blocked.** `flatpak override --user
-   --unset-env=ATL_DOMAIN_RULES $F`, run and try to add it again.
-   Pass: no `blocked example.com` line, and
+   --unset-env=ATL_DOMAIN_RULES $F`, `rm -f
+   ~/.var/app/$F/config/atl/domains*`, then `flatpak run $F 2>&1 | tee
+   fdroid2.log` and try to add it again.
+   Pass: no `blocked example.com` line in `fdroid2.log`, and
    `grep -P '^example\.com\t\d+$' ~/.var/app/$F/config/atl/domains`
    prints one line (F-Droid finds no repository there, which is right).
    Fail: anything else.
 3. **App info.** `--app-info org.fdroid.fdroid`: the "Servers" row's
    first number equals `cat ~/.var/app/$F/config/atl/domains* | cut -f1
-   | sort -u | wc -l`; the page lists `example.com`. With F-Droid
+   | sort -u | wc -l`; the page lists `example.com` and its text at the top ends with "Best
+   effort against tracker libraries, not a security boundary." With F-Droid
    running, switch `example.com` off: a restart banner appears, and
    `grep DOMAIN ~/.local/share/flatpak/overrides/$F` shows
    `ATL_DOMAIN_RULES=-example.com`. Then "App Not Working? Allow All and
