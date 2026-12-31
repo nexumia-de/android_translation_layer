@@ -4,7 +4,7 @@
 * **A runnable posted after a requested layout now runs after that layout**, as with Android's traversal barrier: `requestLayout()` puts a sync barrier into the main queue, which is removed after GTK's layout phase (after 50 ms without a frame). Duolingo's daily quest screen read its `RecyclerView` in a `View.post()` before the items were laid out and animated nothing.
 * Test `LayoutBarrierTest` (conformance, so it also runs on the Android emulator). The [app smoke test](ci-smoke-test.md#conformance-classes) now runs it in ATL with the engine of the same run.
 * Evidence: without the barrier the class [fails](https://github.com/nexumia-de/android_translation_layer/actions/runs/52897449604) (width 0 instead of 40), with it it [passes](https://github.com/nexumia-de/android_translation_layer/actions/runs/52897453329).
-* Found on the way: the engine Flatpak had no `test_runner.jar` (`meson.build` built it only after the install), so `--instrument` did not work with it; fixed. Not changed: ATL ends the process when the last activity finishes, also under instrumentation, so `ActivityInstrumentationTestCase2.tearDown()` ends a test run; `LayoutBarrierTest` therefore keeps its activity.
+* Found on the way: the engine Flatpak had no `test_runner.jar` (`meson.build` built it only after the install), so `--instrument` did not work with it; fixed. And ATL ended the process when the last activity finished, also under instrumentation, so a test's `tearDown()` could end the run without a result; now only the instrumentation ends it, as on Android.
 * Not tried on an app: Duolingo and the feel of daily use are a [phone check](owner-checks.md); the PR waits for it.
 
 ## 2026-12-30 (app smoke test in CI)
