@@ -9,9 +9,15 @@
 //   stall   draw one frame, then none
 //   blank   one colour in the whole window, no SurfaceView
 //   crash   throw in onCreate
+//   bitmap        no Compose: draw into a 1024x1024 bitmap, show it, log whether its pixels are right
+//   bitmap-small  the same with 256x256, which ATL draws without the GPU renderer
 package de.nexumia.atl.smoke
 
+import android.app.Activity
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.opengl.EGL14
 import android.opengl.EGLConfig
 import android.opengl.GLES20
@@ -19,6 +25,7 @@ import android.os.Bundle
 import android.util.Log
 import android.view.SurfaceHolder
 import android.view.SurfaceView
+import android.widget.ImageView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -45,6 +52,10 @@ class MainActivity : ComponentActivity() {
 		Log.i(TAG, "mode $mode")
 		if (mode == "crash")
 			throw IllegalStateException("smoke test: crash on purpose")
+		if (mode == "bitmap" || mode == "bitmap-small") {
+			showBitmap(if (mode == "bitmap") 1024 else 256)
+			return
+		}
 		setContent {
 			if (mode == "blank") {
 				Box(Modifier.fillMaxSize().background(Color.Black))
@@ -64,6 +75,32 @@ class MainActivity : ComponentActivity() {
 			}
 		}
 	}
+}
+
+// A bitmap the app draws into on the main thread: four colour quarters and a white circle. ATL
+// renders it when it is first used, here by getPixel.
+private fun Activity.showBitmap(size: Int) {
+	val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+	val canvas = Canvas(bitmap)
+	val paint = Paint()
+	val half = size / 2f
+	val colors = intArrayOf(0xFFD02020.toInt(), 0xFF20B030.toInt(), 0xFF2050D0.toInt(), 0xFFE0A030.toInt())
+	for (i in 0 until 4) {
+		paint.color = colors[i]
+		canvas.drawRect((i % 2) * half, (i / 2) * half, (i % 2 + 1) * half, (i / 2 + 1) * half, paint)
+	}
+	paint.color = 0xFFFFFFFF.toInt()
+	canvas.drawCircle(half, half, size / 8f, paint)
+
+	val points = listOf(size / 8 to size / 8, size * 7 / 8 to size / 8, size / 8 to size * 7 / 8, size * 7 / 8 to size * 7 / 8, size / 2 to size / 2)
+	val expected = colors.toList() + 0xFFFFFFFF.toInt()
+	val got = points.map { (x, y) -> bitmap.getPixel(x, y) }
+	val right = got.zip(expected).all { (a, b) ->
+		intArrayOf(24, 16, 8, 0).all { shift -> Math.abs((a shr shift and 0xFF) - (b shr shift and 0xFF)) <= 2 }
+	}
+	val pixels = got.joinToString { Integer.toHexString(it) }
+	Log.i(TAG, "bitmap ${size}x$size pixels ${if (right) "right" else "wrong"}: $pixels")
+	setContentView(ImageView(this).apply { setImageBitmap(bitmap) })
 }
 
 class FrameView(context: Context, private val stall: Boolean) : SurfaceView(context), SurfaceHolder.Callback {

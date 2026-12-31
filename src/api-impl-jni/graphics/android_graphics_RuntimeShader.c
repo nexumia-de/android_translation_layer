@@ -234,13 +234,17 @@ static GLuint content_texture(GskRenderNode *content, float x, float y, double s
 	gsk_transform_unref(transform);
 	GdkTexture *texture = gsk_renderer_render_texture(renderer, scaled, &GRAPHENE_RECT_INIT(0, 0, width, height));
 	gsk_render_node_unref(scaled);
-	if (!texture)
+	if (!texture) {
+		gdk_gl_context_make_current(context);
 		return 0;
+	}
 	GdkTextureDownloader *downloader = gdk_texture_downloader_new(texture);
 	gdk_texture_downloader_set_format(downloader, GDK_MEMORY_R8G8B8A8_PREMULTIPLIED);
 	gsize stride;
 	GBytes *bytes = gdk_texture_downloader_download_bytes(downloader, &stride);
 	gdk_texture_downloader_free(downloader);
+	/* GTK draws and downloads with the display's own GL context and may leave it current */
+	gdk_gl_context_make_current(context);
 	GLuint id = new_texture(gdk_texture_get_width(texture), gdk_texture_get_height(texture), g_bytes_get_data(bytes, NULL), stride / 4);
 	g_bytes_unref(bytes);
 	g_object_unref(texture);

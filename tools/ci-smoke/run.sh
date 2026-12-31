@@ -18,11 +18,15 @@
 #   blank    the last screenshot is one colour, or nearly (check-shot.py)
 #   stalled  the test app only: two of the three screenshots are the same, so its SurfaceView
 #            inside Compose showed no new frame, or went back to an old one
+#   pixels   the bitmap modes only: the app did not log that its bitmap's pixels are right
+#   cpu      the bitmap modes only: the pixels are right, but ATL did not say that it drew with the
+#            renderer of the default display
 #   fail     a conformance class only: a test failed, or the run did not finish
 #
-# The test app is started four times: once as it is, and three times in a mode that fails on
-# purpose (-e mode=stall, blank, crash), which must give exactly that result. So every run shows
-# that the checks trip. Exit status 0 when every start gave the result expected of it.
+# The test app is started six times: as it is; with a large bitmap (-e mode=bitmap), which ATL
+# draws with the GPU renderer of the default display; and four times in a mode that must give
+# another result than ok (-e mode=stall, blank, crash, bitmap-small: a bitmap too small for that
+# renderer, so "cpu"). So every run shows that the checks trip. Exit status 0 when every start gave the result expected of it.
 set -u
 tools=$(cd "$(dirname "$0")/.." && pwd)
 engine=de.nexumia.atl.BaseApp
@@ -73,6 +77,14 @@ start() {
 	if [ "$result" = ok ] && ! "$tools/ci-smoke/check-shot.py" blank "$out/$name-3.png"; then
 		result=blank
 	fi
+	if [ "$result" = ok ] && [ "$moving" = bitmap ]; then
+		if ! tr -d '\000' <"$out/$name.log" | grep -a -q 'bitmap [0-9x]* pixels right'; then
+			result=pixels
+		elif ! tr -d '\000' <"$out/$name.log" | grep -a -q '^ATL: off-screen drawing uses '; then
+			result=cpu
+		fi
+		tr -d '\000' <"$out/$name.log" | grep -a 'bitmap [0-9x]* pixels'
+	fi
 	if [ "$result" = ok ] && [ "$moving" = moving ]; then
 		for pair in "1 2" "2 3" "1 3"; do
 			"$tools/ci-smoke/check-shot.py" same "$out/$name-${pair% *}.png" "$out/$name-${pair#* }.png" || result=stalled
@@ -117,6 +129,8 @@ start smoke-frames ok moving 45 "$smoke_apk"
 start smoke-stall stalled moving 45 "$smoke_apk" -e mode=stall
 start smoke-blank blank still 45 "$smoke_apk" -e mode=blank
 start smoke-crash crash still 45 "$smoke_apk" -e mode=crash
+start smoke-bitmap ok bitmap 45 "$smoke_apk" -e mode=bitmap
+start smoke-bitmap-small cpu bitmap 45 "$smoke_apk" -e mode=bitmap-small
 conformance LayoutBarrierTest
 
 echo

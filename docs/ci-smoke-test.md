@@ -13,7 +13,7 @@ The job `App smoke test` of the workflow `Engine Flatpak`
 (`.github/workflows/engine-flatpak.yml`) runs for every pull request
 against `phosh` that changes more than documentation. On the runner
 `ubuntu-24.04-arm` it installs the engine Flatpak the job `Build` of the
-same run made, and `tools/ci-smoke/run.sh` starts seven times, each with
+same run made, and `tools/ci-smoke/run.sh` starts nine times, each with
 empty app data and without network:
 
 | Start | What | Must give |
@@ -24,9 +24,11 @@ empty app data and without network:
 | `smoke-stall` | the test app, `-e mode=stall`: one frame, then none | `stalled` |
 | `smoke-blank` | the test app, `-e mode=blank`: one colour | `blank` |
 | `smoke-crash` | the test app, `-e mode=crash`: throws in `onCreate` | `crash` |
+| `smoke-bitmap` | the test app, `-e mode=bitmap`: draws into a 1024x1024 bitmap and shows it | `ok` |
+| `smoke-bitmap-small` | the test app, `-e mode=bitmap-small`: the same with 256x256 | `cpu` |
 | `conformance-LayoutBarrierTest` | that class of the [conformance tests](conformance-tests.md), in ATL | `ok` |
 
-The three test app modes fail on purpose. They show in every run that the checks
+`stall`, `blank`, `crash` and `bitmap-small` must not give `ok`. They show in every run that the checks
 trip; the job fails when any start gives another result than the table
 says. The results are in the job's summary, and the artifact
 `app-smoke-test` has three screenshots and the log of every start and
@@ -38,6 +40,11 @@ says. The results are in the job's summary, and the artifact
 first start compiles the app with dex2oat), then takes three screenshots
 about 2.5 and 2 seconds apart.
 
+- `pixels`, the bitmap starts only: the app did not log
+  `bitmap ... pixels right` (it reads five pixels back with `getPixel`).
+- `cpu`, the bitmap starts only: the pixels are right, but ATL did not
+  log `ATL: off-screen drawing uses ... on the default display`, so the
+  GPU renderer for bitmaps (#289) was not used.
 - `crash`: the app exited before the last screenshot, or its log has a
   crash line (a fatal signal, `FATAL EXCEPTION`, an exception out of the
   activity's start, a library that does not load).
