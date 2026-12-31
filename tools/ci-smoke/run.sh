@@ -96,10 +96,10 @@ conformance() {
 	: >"$out/$name.log"
 	: >"$out/no-known-failures"
 	# The instrumentation ends on its own and headless-shot.sh wants a running app, so sleep
-	# after it, and wait in a step for its last line.
+	# after it, and wait in a step for its last line (or for ATL to end without one).
 	WLR_RENDERER=pixman "$tools/headless-shot.sh" -c sway -d 5 -w 1 -o "$out/$name.png" \
-		-x "i=0; until grep -a -q '^INSTRUMENTATION_CODE' '$out/$name.log' || [ \$i -ge 180 ]; do i=\$((i + 1)); sleep 1; done" -- \
-		sh -c 'log=$1; shift; "$@" >"$log" 2>&1; exec sleep 600' sh "$out/$name.log" \
+		-x "i=0; until grep -a -q -E '^(INSTRUMENTATION_CODE|ATL ENDED)' '$out/$name.log' || [ \$i -ge 180 ]; do i=\$((i + 1)); sleep 1; done" -- \
+		sh -c 'log=$1; shift; "$@" >"$log" 2>&1; echo "ATL ENDED" >>"$log"; exec sleep 600' sh "$out/$name.log" \
 		flatpak run --user --socket=wayland --share=ipc --device=dri --unshare=network \
 		--filesystem="$(dirname "$conformance_apk"):ro" \
 		"$engine" -w 360 -h 720 --instrument android.test.InstrumentationTestRunner \
