@@ -81,6 +81,11 @@ gets corrected, never listed. The script works the same with a phone on USB
 (`ANDROID_HOME` set, USB debugging on). The emulator action is
 `ReactiveCircus/android-emulator-runner` (Apache-2.0), pinned by commit.
 
+A test class with an activity must not finish it while the run goes on:
+ATL ends the process when the last activity finishes, also under
+instrumentation (not on Android), and no result is reported.
+`LayoutBarrierTest` overrides `tearDown()` for that.
+
 # Known failures
 
 `tests/conformance/known-failures.txt` lists the tests that fail in ATL,

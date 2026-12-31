@@ -147,3 +147,10 @@ Runs of 2026-12-30 on the branch of #384:
 | [52840457781](https://github.com/nexumia-de/android_translation_layer/actions/runs/52840457781) | without the fix of #363 (`frameUpdated` does not invalidate) | `smoke-frames` `stalled`, job red |
 | [52833628030](https://github.com/nexumia-de/android_translation_layer/actions/runs/52833628030) | before the GL texture fix | `smoke-frames` `stalled`, job red |
 | [52832359121](https://github.com/nexumia-de/android_translation_layer/actions/runs/52832359121) | before the export fix | the test app aborts at its first frame, job red |
+
+The conformance class, 2026-12-31, PR #323 (layout barrier):
+
+| Run | Engine | Result |
+|---|---|---|
+| [52897449604](https://github.com/nexumia-de/android_translation_layer/actions/runs/52897449604) | `phosh` with the test, without the barrier | `conformance-LayoutBarrierTest` `fail`: width 0 instead of 40, 40 instead of 60 |
+| [52897453329](https://github.com/nexumia-de/android_translation_layer/actions/runs/52897453329) | with the barrier | 2 of 2 pass, job green |
