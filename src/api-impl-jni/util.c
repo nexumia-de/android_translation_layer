@@ -562,3 +562,29 @@ PangoContext *atl_pango_context(void)
 	}
 	return thread_pango->context;
 }
+
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+/* The widget's own style rules for one purpose (key), NULL for none. One provider per widget and
+ * key is kept and loaded again; rules that did not change cost nothing (apps set the same padding
+ * or background again and again). */
+void widget_set_css(GtkWidget *widget, const char *key, const char *css)
+{
+	GtkCssProvider *provider = g_object_get_data(G_OBJECT(widget), key);
+	if (!css) {
+		if (provider)
+			gtk_style_context_remove_provider(gtk_widget_get_style_context(widget), GTK_STYLE_PROVIDER(provider));
+		g_object_set_data(G_OBJECT(widget), key, NULL);
+		return;
+	}
+	if (!provider) {
+		provider = gtk_css_provider_new();
+		gtk_style_context_add_provider(gtk_widget_get_style_context(widget), GTK_STYLE_PROVIDER(provider), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+		g_object_set_data_full(G_OBJECT(widget), key, provider, g_object_unref);
+	} else if (!g_strcmp0(g_object_get_data(G_OBJECT(provider), "atl_css"), css)) {
+		return;
+	}
+	g_object_set_data_full(G_OBJECT(provider), "atl_css", g_strdup(css), g_free);
+	gtk_css_provider_load_from_string(provider, css);
+}
+#pragma GCC diagnostic pop
