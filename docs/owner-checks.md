@@ -49,74 +49,20 @@ Setup and how to run long series without the login being killed:
    installed, `dumpsys meminfo nodomain.freeyourgadget.gadgetbridge`
    in it.
 
-## PR #321: domain filter (not merged, waits for this)
+## PR #321: domain filter
 
-[Domain filter](domain-filter.md). CI checks Java lookups, sockets and a
-WebView request in the engine; only the phone shows real apps, native
-code and App info. Setup:
+[Domain filter](domain-filter.md). Checks 1 to 4 (a rule blocks, App info's
+"Servers" page, tracker list off and on) passed on the phone on 2026-12-31,
+see the comment in the PR. Left, with an engine that has the filter:
 
-- Engine: the artifact `de.nexumia.atl.BaseApp-aarch64` of the PR's last
-  `Engine Flatpak` run; `flatpak uninstall --user -y
-  de.nexumia.atl.BaseApp`, `flatpak install --user -y
-  de.nexumia.atl.BaseApp-aarch64.flatpak`, then `flatpak/update-apps.sh -f`.
-  `flatpak run --command=wc de.nexumia.atl.BaseApp -l
-  /app/share/atl/blocked-domains` must print about 91000.
-- App info (host side): build the PR's branch into `~/.local`
-  ([dev environment](dev-environment.md#building-into-local), with
-  `libpsl-dev` installed) and run
-  `~/.local/bin/android-translation-layer --app-info <package>`.
-
-Checks, F-Droid as its own Flatpak with internet
-(`F=de.nexumia.atl.org.fdroid.fdroid`):
-
-1. **A rule blocks.** F-Droid's own repositories have mirrors on other
-   hosts, so use an address only one host serves. `flatpak override
-   --user --env=ATL_DOMAIN_RULES=-example.com $F`, then `flatpak run $F
-   2>&1 | tee fdroid.log`, and in F-Droid add the repository
-   `https://example.com/fdroid/repo`.
-   Pass: `fdroid.log` has `ATL domain filter: blocked example.com (rule
-   for this app)` and F-Droid cannot add the repository.
-   Fail: no such line.
-2. **Without the rule it is not blocked.** `flatpak override --user
-   --unset-env=ATL_DOMAIN_RULES $F`, `rm -f
-   ~/.var/app/$F/config/atl/domains*`, then `flatpak run $F 2>&1 | tee
-   fdroid2.log` and try to add it again.
-   Pass: no `blocked example.com` line in `fdroid2.log`, and
-   `grep -P '^example\.com\t\d+$' ~/.var/app/$F/config/atl/domains`
-   prints one line (F-Droid finds no repository there, which is right).
-   Fail: anything else.
-3. **App info.** `--app-info org.fdroid.fdroid`: the "Servers" row's
-   first number equals `cat ~/.var/app/$F/config/atl/domains* | cut -f1
-   | sort -u | wc -l`; the page lists `example.com` and its text at the top ends with "Best
-   effort against tracker libraries, not a security boundary." With F-Droid
-   running, switch `example.com` off: a restart banner appears, and
-   `grep DOMAIN ~/.local/share/flatpak/overrides/$F` shows
-   `ATL_DOMAIN_RULES=-example.com`. Then "App Not Working? Allow All and
-   Restart": F-Droid restarts and the line reads `ATL_DOMAIN_RULES=!list`.
-   Then the row menu's "Block for All Apps": `grep DOMAIN
-   ~/.local/share/flatpak/overrides/global` shows
-   `ATL_DOMAIN_RULES_ALL=-example.com` (undo on the "Android apps" page).
-   Fail: any of these differs.
-4. **Tracker list off and on again**, one app. On the "Servers" page
-   switch "Block Known Trackers" off, close the page, open it again; then
-   switch it on, close and open again. After off:
-   `grep ^ATL_DOMAIN_RULES= ~/.local/share/flatpak/overrides/$F` has
-   `!list` and the switch is off. After on: that command shows no `!list`
-   and the switch is on. Do the same after "Allow All and Restart".
-   Then all apps, on the "Android apps" page: the same with
-   `grep ^ATL_DOMAIN_RULES_ALL= ~/.local/share/flatpak/overrides/global`,
-   closing and opening the whole window.
-   Fail: `!list` stays, or the switch is off again after reopening.
-5. **Native code** (FluffyChat, Dart's own network code): enter the
+1. **Native code** (FluffyChat, Dart's own network code): enter the
    homeserver `matrix.org`. Pass:
    `grep -P '^matrix\.org\t' ~/.var/app/de.nexumia.atl.chat.fluffy.fluffychat/config/atl/domains`
    prints a line. Fail: it prints nothing although the server was found.
-6. **Trackers without breakage**: use DB Navigator, DHL, komoot and
+2. **Trackers without breakage**: use DB Navigator, DHL, komoot and
    Duolingo as usual for a few days. Pass: everything that worked before
    works. Fail: something works only after "Allow All"; note the app and
    the servers marked "Tracker list".
-   Remove the test rules afterwards (`flatpak override --user
-   --unset-env=ATL_DOMAIN_RULES $F`).
 
 ## PR #384: SurfaceView buffers without dmabufs
 
@@ -149,3 +95,4 @@ app's log and in the job's output.
    result into [performance.md](performance.md).
 4. Either way the map appears and follows the swipe in the screenshot;
    the same for DB Navigator's "Nearby".
+

@@ -141,7 +141,8 @@ jobs:
 
   # The test app of the smoke test (tests/smoke-app, a SurfaceView inside
   # Jetpack Compose). Needs the Android SDK of the x64 runner; rebuilt only
-  # when tests/smoke-app changes.
+  # when tests/smoke-app changes. The conformance APK, of which the smoke
+  # test runs a class in ATL, is built here too (seconds, not cached).
   smoke-app:
     name: Smoke test app
     runs-on: ubuntu-24.04
@@ -169,6 +170,21 @@ jobs:
           path: smoke-app-out
           # the key computed before the build, which writes into tests/smoke-app
           key: ${{ steps.cache.outputs.cache-primary-key }}
+
+      - name: Build the conformance APK
+        run: |
+          export JAVA_HOME=$JAVA_HOME_17_X64
+          export PATH=$JAVA_HOME/bin:$PATH
+          tools/conformance/run-android.sh --build-only "$RUNNER_TEMP/conformance"
+          mkdir -p conformance-out
+          cp "$RUNNER_TEMP/conformance/conformance.apk" conformance-out/
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: conformance-apk
+          path: conformance-out
+          retention-days: 14
+          if-no-files-found: error
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -209,6 +225,11 @@ jobs:
           name: smoke-app
           path: smoke-app-out
 
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: conformance-apk
+          path: conformance-out
+
       - name: Install the engine
         run: flatpak install --user -y --noninteractive "bundles/$APP_ID-$ARCH.flatpak"
 
@@ -231,7 +252,7 @@ jobs:
           key: ${{ steps.apks.outputs.cache-primary-key }}
 
       - name: Start the apps
-        run: tools/ci-smoke/run.sh -o smoke-out smoke-apks smoke-app-out/atl-smoke-app.apk
+        run: tools/ci-smoke/run.sh -o smoke-out smoke-apks smoke-app-out/atl-smoke-app.apk conformance-out/conformance.apk
 
       # the domain filter end to end (docs/domain-filter.md)
       - name: Check the domain filter

@@ -3,7 +3,8 @@
 
 #include <gtk/gtk.h>
 
-/* main thread only: a GPU renderer for gsk_renderer_render_texture() (android_graphics_Bitmap.c) */
+/* main thread only: the renderer of the default display for gsk_renderer_render_texture(), or NULL
+ * (android_graphics_Bitmap.c) */
 GskRenderer *atl_off_screen_renderer(void);
 
 #endif
