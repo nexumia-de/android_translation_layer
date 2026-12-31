@@ -49,6 +49,59 @@ Setup and how to run long series without the login being killed:
    installed, `dumpsys meminfo nodomain.freeyourgadget.gadgetbridge`
    in it.
 
+## PR #321: domain filter (not merged, waits for this)
+
+[Domain filter](domain-filter.md). CI checks Java lookups, sockets and a
+WebView request in the engine; only the phone shows real apps, native
+code and App info. Setup:
+
+- Engine: the artifact `de.nexumia.atl.BaseApp-aarch64` of the PR's last
+  `Engine Flatpak` run; `flatpak uninstall --user -y
+  de.nexumia.atl.BaseApp`, `flatpak install --user -y
+  de.nexumia.atl.BaseApp-aarch64.flatpak`, then `flatpak/update-apps.sh -f`.
+  `flatpak run --command=wc de.nexumia.atl.BaseApp -l
+  /app/share/atl/blocked-domains` must print about 91000.
+- App info (host side): build the PR's branch into `~/.local`
+  ([dev environment](dev-environment.md#building-into-local), with
+  `libpsl-dev` installed) and run
+  `~/.local/bin/android-translation-layer --app-info <package>`.
+
+Checks, F-Droid as its own Flatpak with internet
+(`F=de.nexumia.atl.org.fdroid.fdroid`):
+
+1. **A rule blocks.** `flatpak override --user
+   --env=ATL_DOMAIN_RULES=-f-droid.org $F`, then `flatpak run $F 2>&1 |
+   tee fdroid.log` and update the repositories in F-Droid.
+   Pass: `fdroid.log` has `ATL domain filter: blocked f-droid.org (rule
+   for this app)` and the update of f-droid.org fails.
+   Fail: no such line, or the update succeeds.
+2. **Without the rule it works.** `flatpak override --user
+   --unset-env=ATL_DOMAIN_RULES $F`, run and update again.
+   Pass: the update succeeds, no `blocked f-droid.org` line, and
+   `grep -P '^f-droid\.org\t\d+$' ~/.var/app/$F/config/atl/domains`
+   prints one line. Fail: anything else.
+3. **App info.** `--app-info org.fdroid.fdroid`: the "Servers" row's
+   first number equals `cat ~/.var/app/$F/config/atl/domains* | cut -f1
+   | sort -u | wc -l`; the page lists `f-droid.org`. With F-Droid
+   running, switch `f-droid.org` off: a restart banner appears, and
+   `grep DOMAIN ~/.local/share/flatpak/overrides/$F` shows
+   `ATL_DOMAIN_RULES=-f-droid.org`. Then "App Not Working? Allow All and
+   Restart": F-Droid restarts and the line reads `ATL_DOMAIN_RULES=!list`.
+   Then the row menu's "Block for All Apps": `grep DOMAIN
+   ~/.local/share/flatpak/overrides/global` shows
+   `ATL_DOMAIN_RULES_ALL=-f-droid.org` (undo on the "Android apps" page).
+   Fail: any of these differs.
+4. **Native code** (FluffyChat, Dart's own network code): enter the
+   homeserver `matrix.org`. Pass:
+   `grep -P '^matrix\.org\t' ~/.var/app/de.nexumia.atl.chat.fluffy.fluffychat/config/atl/domains`
+   prints a line. Fail: it prints nothing although the server was found.
+5. **Trackers without breakage**: use DB Navigator, DHL, komoot and
+   Duolingo as usual for a few days. Pass: everything that worked before
+   works. Fail: something works only after "Allow All"; note the app and
+   the servers marked "Tracker list".
+   Remove the test rules afterwards (`flatpak override --user
+   --unset-env=ATL_DOMAIN_RULES $F`).
+
 ## PR #384: SurfaceView buffers without dmabufs
 
 The CI smoke test ([ci-smoke-test.md](ci-smoke-test.md)) changed

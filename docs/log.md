@@ -1,5 +1,10 @@
 # Directory Update Log
 
+## 2026-12-31 (domain filter, #254)
+* **Per-app server log and tracker blocking** ([domain filter](domain-filter.md), PR #321): lookups, connections and WebView requests of an app are logged and checked against HaGeZi Multi LIGHT and the owner's rules; App info has a "Servers" page, the "Android apps" page rules for all apps.
+* Closed against the design: "Block for All Apps" on an app's page, "Allow All and Restart" (it did not restart), the headless end-to-end test (`flatpak/domain-filter-test.sh`, run by the CI smoke job), the suggestions directory, a notice when the filter is off, and the docs. App info now reads only regular log files of limited size, since the app writes them.
+* Lessons: the unit test had only been compiled where IPv6 exists, and its forked scenarios inherited the parent's failure count, so one failure looked like five. Ubuntu 24.04's libadwaita 1.5 lacks `AdwButtonRow`; a `-include` shim mapping it to `AdwActionRow` is enough to run one page on a desktop.
+
 ## 2026-12-30 (app smoke test in CI)
 * **New CI job `App smoke test`** in the workflow `Engine Flatpak`: on `ubuntu-24.04-arm` it installs the engine the same run built and starts F-Droid, CoMaps and an own test app (`tests/smoke-app`, a `SurfaceView` in Compose that keeps drawing) with empty data, without network and without a GPU (sway headless, pixman, llvmpipe and lavapipe). It fails on a crash, a blank picture or a `SurfaceView` whose picture does not change, and starts the test app three more times in modes that must trip each check. Details: [App smoke test in CI](ci-smoke-test.md).
 * **The engine had never run without a GPU.** Two bugs in the path without dmabufs, both fixed: an export that llvmpipe reports as done without a file descriptor became a dmabuf texture and GTK aborted at the first frame; and a buffer's GL texture was kept per buffer, which GTK's Vulkan renderer copies once per texture object, so the view alternated between its first two frames. The phone's buffers are dmabufs and do not take this path.

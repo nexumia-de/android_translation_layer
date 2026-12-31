@@ -49,6 +49,9 @@ bool domain_rules_list_off(const char *rules);
  * 0: '+' allow, '-' block; '!' with name "list" is "!list". Spaces and empty entries are dropped.
  * Returns a new string (free()), NULL without memory. */
 char *domain_rules_set(const char *rules, const char *name, char op);
+/* "App not working?": "!list" and the '+' entries of rules; the '-' entries go. Returns a new string
+ * (free()), NULL without memory. */
+char *domain_rules_allow_all(const char *rules);
 /* every entry of rules is "+name", "-name" (a host name or IP) or "!list" */
 bool domain_rules_valid(const char *rules);
 

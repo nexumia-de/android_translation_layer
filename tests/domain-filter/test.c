@@ -103,6 +103,12 @@ static void test_rules(void)
 	set = domain_rules_set("", "192.0.2.1", '-');
 	CHECK(set && !strcmp(set, "-192.0.2.1"));
 	free(set);
+	set = domain_rules_allow_all("-a.test, +b.test,!list,-192.0.2.1,+c.test");
+	CHECK(set && !strcmp(set, "!list,+b.test,+c.test"));
+	free(set);
+	set = domain_rules_allow_all(NULL);
+	CHECK(set && !strcmp(set, "!list"));
+	free(set);
 	CHECK(domain_rules_valid("-sentry.io, +api.dhl.de,!list,-192.0.2.1,-2001:db8::1"));
 	CHECK(domain_rules_valid(""));
 	CHECK(!domain_rules_valid("sentry.io"));
@@ -150,6 +156,9 @@ static int lookup(const char *name)
 static int connect_to(int family, const char *ip)
 {
 	int fd = socket(family, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
+	/* a kernel without IPv6: the hook decides before the kernel sees the address */
+	if (fd < 0 && family == AF_INET6 && errno == EAFNOSUPPORT)
+		fd = socket(AF_INET, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
 	if (fd < 0)
 		return -1;
 	int ret;
@@ -241,6 +250,29 @@ static void scenario_existing_log(const char *dir)
 	g_free(log);
 }
 
+/* a server the log already has is still named in the output when it is blocked, once */
+static void scenario_blocked_known(const char *dir)
+{
+	char *log = g_build_filename(dir, "domains", NULL);
+	char *output = g_build_filename(dir, "stderr", NULL);
+	g_file_set_contents(log, "x.tracker.test\t1700000000\n", -1, NULL);
+	setenv("ATL_DOMAIN_LOG", log, 1);
+	CHECK(freopen(output, "w", stderr));
+	lookup("x.tracker.test");
+	lookup("x.tracker.test");
+	fflush(stderr);
+	char *contents = NULL;
+	g_file_get_contents(output, &contents, NULL, NULL);
+	/* failures from here on go to stdout: stderr is the file under test */
+	if (g_strcmp0(contents, "ATL domain filter: blocked x.tracker.test (tracker list)\n") || count_lines(log, "x.tracker.test") != 1) {
+		printf("blocked known server: output \"%s\"\n", contents);
+		failures++;
+	}
+	g_free(contents);
+	g_free(output);
+	g_free(log);
+}
+
 static void scenario_rotation(const char *dir)
 {
 	char *log = g_build_filename(dir, "domains", NULL);
@@ -293,6 +325,7 @@ static void run_child(const char *name, void (*scenario)(const char *dir))
 		unsetenv("ATL_DOMAIN_RULES");
 		unsetenv("ATL_DOMAIN_RULES_ALL");
 		setenv("ATL_DOMAIN_LIST", list_path, 1);
+		failures = 0; // only this scenario's
 		scenario(dir);
 		_exit(failures ? 1 : 0);
 	}
@@ -315,6 +348,7 @@ int main(int argc, char **argv)
 	test_rules();
 	run_child("basic", scenario_basic);
 	run_child("existing log", scenario_existing_log);
+	run_child("blocked, known", scenario_blocked_known);
 	run_child("rotation", scenario_rotation);
 	run_child("off", scenario_off);
 	run_child("no list, no log", scenario_no_list_no_log);

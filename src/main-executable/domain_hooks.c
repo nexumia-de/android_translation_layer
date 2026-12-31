@@ -49,6 +49,7 @@ static const char *rules, *rules_all;
 static char *log_path;
 static off_t log_size;
 static GHashTable *seen;      // names and IPs already in the log
+static GHashTable *reported;  // blocked names and IPs named in the output since the start
 static GHashTable *addresses; // address text -> name it was looked up for
 
 /* ~/.var/app/<id>/config/atl/domains in the app's Flatpak; without GLib, which may be busy */
@@ -101,6 +102,7 @@ static void filter_init(void)
 	const char *path = getenv("ATL_DOMAIN_LOG");
 	log_path = path && *path ? g_strdup(path) : default_log_path();
 	seen = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+	reported = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
 	addresses = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
 	if (log_path)
 		load_log();
@@ -141,15 +143,19 @@ static void append_line(const char *entry)
 	g_free(line);
 }
 
+/* a blocked server is named once per start, also one the log has; called with the mutex held */
+static void report(const char *entry, enum domain_verdict verdict)
+{
+	if (domain_verdict_blocked(verdict) && g_hash_table_add(reported, g_strdup(entry)))
+		fprintf(stderr, "ATL domain filter: blocked %s (%s)\n", entry, verdict_reason(verdict));
+}
+
 /* called with the mutex held */
 static void note(const char *entry, enum domain_verdict verdict)
 {
-	if (g_hash_table_contains(seen, entry))
-		return;
-	g_hash_table_add(seen, g_strdup(entry));
-	if (domain_verdict_blocked(verdict))
-		fprintf(stderr, "ATL domain filter: blocked %s (%s)\n", entry, verdict_reason(verdict));
-	append_line(entry);
+	report(entry, verdict);
+	if (g_hash_table_add(seen, g_strdup(entry)))
+		append_line(entry);
 }
 
 static bool init(void)
@@ -221,8 +227,8 @@ static bool connect_allowed(const struct sockaddr *addr, socklen_t len)
 	pthread_mutex_lock(&mutex);
 	if (!g_hash_table_contains(addresses, text))
 		note(text, verdict); // a fixed IP, not from a lookup
-	else if (domain_verdict_blocked(verdict))
-		fprintf(stderr, "ATL domain filter: blocked %s (%s)\n", text, verdict_reason(verdict));
+	else
+		report(text, verdict);
 	pthread_mutex_unlock(&mutex);
 	return !domain_verdict_blocked(verdict);
 }

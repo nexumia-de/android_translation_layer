@@ -214,6 +214,29 @@ char *domain_rules_set(const char *rules, const char *name, char op)
 	return r.out;
 }
 
+static bool keep_allow_rule(const char *entry, size_t len, void *data)
+{
+	struct rebuild *r = data;
+	if (*entry == '+') {
+		r->out[r->used++] = ',';
+		memcpy(r->out + r->used, entry, len);
+		r->used += len;
+	}
+	return false;
+}
+
+char *domain_rules_allow_all(const char *rules)
+{
+	struct rebuild r = {.out = malloc((rules ? strlen(rules) : 0) + sizeof("!list") + 1)};
+	if (!r.out)
+		return NULL;
+	r.used = strlen("!list");
+	memcpy(r.out, "!list", r.used);
+	each_rule(rules, keep_allow_rule, &r);
+	r.out[r.used] = '\0';
+	return r.out;
+}
+
 static bool invalid_rule(const char *entry, size_t len, void *data)
 {
 	if (len == 5 && !memcmp(entry, "!list", 5))

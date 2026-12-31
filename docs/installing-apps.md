@@ -297,6 +297,10 @@ android-translation-layer --install-flatpak [-w 360 -h 720] [--sdk-int N] [-l AC
   to open its own App info on the host. Open: the "Android apps" page
   that lists apps. Headless check:
   `flatpak/app-info-test.sh`.
+- Servers ([domain filter](domain-filter.md)): App info's **Servers**
+  row lists what the app contacted and blocks or allows each server;
+  known trackers are blocked by default. Rules for all apps are on the
+  "Android apps" page.
 - "Android apps" page (`android-translation-layer --android-apps`,
   [screenshot](screenshots/android-apps-2026-11-04.png); opened from
   every app's App info, **All Android Apps**, since there is no third

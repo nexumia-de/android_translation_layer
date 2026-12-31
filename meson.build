@@ -436,6 +436,9 @@ shared_module('atl-webkit-extension', ['src/webkit-extension/atl-webkit-extensio
               install: true,
               install_dir: atl_webkit_extension_dir)
 
+# suggested rules per app, shown on App info's Servers page (res/domain-rules/README)
+install_subdir('res/domain-rules', install_dir: get_option('datadir') / 'atl', exclude_files: ['README'])
+
 # base domains on App info's Servers page (src/main-executable/servers_page.c); without it the last two labels
 libpsl_dep = dependency('libpsl', required: false)
 

@@ -195,9 +195,16 @@ static void servers_changed(gpointer data)
 	changed_static_permission(data);
 }
 
+static void servers_restart(gpointer data)
+{
+	struct app_info *info = data;
+	if (app_running(info))
+		restart_clicked(info->restart_banner, info);
+}
+
 static void servers_activated(AdwActionRow *row, struct app_info *info)
 {
-	servers_page_show(GTK_WIDGET(info->window), info->id, info->package, GTK_WIDGET(row), servers_changed, info);
+	servers_page_show(GTK_WIDGET(info->window), info->id, info->package, GTK_WIDGET(row), servers_changed, servers_restart, info);
 }
 
 /* -------- language and region -------- */

@@ -5,8 +5,12 @@
  * of the global override. The app cannot change them; they apply when the app starts. */
 
 #include <adwaita.h>
+#include <fcntl.h>
+#include <glib/gstdio.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <time.h>
+#include <unistd.h>
 
 #ifdef HAVE_LIBPSL
 #include <libpsl.h>
@@ -138,10 +142,31 @@ static char *base_domain(const char *name)
 	return g_strdup(start);
 }
 
+/* the app writes its log and the host reads it: only a regular file of the size the app's own code
+ * stops at, so a FIFO or an endless file in its place does not hang or fill App info */
+#define LOG_READ_MAX (2 * 1024 * 1024)
+
+static char *read_app_log(const char *path)
+{
+	int fd = g_open(path, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC, 0);
+	if (fd < 0)
+		return NULL;
+	struct stat st;
+	char *contents = NULL;
+	if (!fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_size <= LOG_READ_MAX) {
+		contents = g_malloc0(st.st_size + 1);
+		ssize_t len = 0, n;
+		while (len < st.st_size && (n = read(fd, contents + len, st.st_size - len)) > 0)
+			len += n;
+	}
+	close(fd);
+	return contents;
+}
+
 static void read_log(struct servers *s, const char *path)
 {
-	char *contents = NULL;
-	if (!g_file_get_contents(path, &contents, NULL, NULL))
+	char *contents = read_app_log(path);
+	if (!contents)
 		return;
 	char **lines = g_strsplit(contents, "\n", -1);
 	for (char **line = lines; *line; line++) {
@@ -293,6 +318,7 @@ struct servers_page {
 	void (*changed)(gpointer data);
 	gpointer changed_data;
 	GtkWidget *summary_row;
+	void (*restart)(gpointer data);
 };
 
 static void toast(struct servers_page *page, const char *text)
@@ -312,6 +338,8 @@ static char *row_subtitle(struct servers_page *page, struct server *server)
 	return subtitle;
 }
 
+static void update_block_all_menu(struct servers_page *page, GtkWidget *row);
+
 /* switches and reasons after a change of the rules */
 static void refresh(struct servers_page *page)
 {
@@ -329,6 +357,7 @@ static void refresh(struct servers_page *page)
 		adw_action_row_set_subtitle(ADW_ACTION_ROW(server->row), subtitle);
 		g_free(subtitle);
 		adw_switch_row_set_active(ADW_SWITCH_ROW(server->row), allowed);
+		update_block_all_menu(page, server->row);
 	}
 	for (guint i = 0; i < page->groups->len; i++) {
 		GtkWidget *expander = g_ptr_array_index(page->groups, i);
@@ -343,10 +372,11 @@ static void refresh(struct servers_page *page)
 			new |= server->first_seen > s->last_visit;
 		}
 		enum domain_verdict verdict = verdict_for(s, base, FALSE);
-		char *subtitle = g_strdup_printf("%s · %u servers, %d blocked%s", reason(verdict), members->len, blocked, new ? " · New" : "");
+		char *subtitle = g_strdup_printf("%s · %u %s, %d blocked%s", reason(verdict), members->len, members->len == 1 ? "server" : "servers", blocked, new ? " · New" : "");
 		adw_expander_row_set_subtitle(ADW_EXPANDER_ROW(expander), subtitle);
 		g_free(subtitle);
 		gtk_switch_set_active(GTK_SWITCH(toggle), !domain_verdict_blocked(verdict));
+		update_block_all_menu(page, expander);
 	}
 	if (page->summary_row) {
 		char *summary = servers_summary(s->id);
@@ -410,6 +440,71 @@ static void list_toggled(AdwSwitchRow *row, GParamSpec *pspec, struct servers_pa
 	save_rules(page, rules_set(page->s->rules, "list", adw_switch_row_get_active(row) ? 0 : '!'));
 }
 
+/* the rule for all apps about name: '+', '-' or 0 */
+static char rule_for_all(struct servers *s, const char *name)
+{
+	char *without = rules_set(s->rules_all, name, 0);
+	gboolean own = g_strcmp0(without, s->rules_all ? s->rules_all : "") != 0;
+	g_free(without);
+	return own ? domain_rules_match(s->rules_all, name) : 0;
+}
+
+/* "Block for all apps" on an app's page: the rule for all apps, and this app's own rule about the
+ * name goes, which would come first */
+static void block_all_clicked(GtkButton *button, struct servers_page *page)
+{
+	const char *name = g_object_get_data(G_OBJECT(button), "name");
+	gtk_popover_popdown(GTK_POPOVER(gtk_widget_get_ancestor(GTK_WIDGET(button), GTK_TYPE_POPOVER)));
+	/* read again: the Android apps page may have changed them meanwhile */
+	char *old = override_env(NULL, RULES_ALL);
+	char *rules_all = rules_set(old, name, '-');
+	g_free(old);
+	if (!domain_rules_valid(rules_all) || !set_override_env(NULL, RULES_ALL, rules_all)) {
+		toast(page, "Could not save the change");
+		g_free(rules_all);
+		return;
+	}
+	g_free(page->s->rules_all);
+	page->s->rules_all = rules_all;
+	char *own = rules_set(page->s->rules, name, 0);
+	if (g_strcmp0(own, page->s->rules ? page->s->rules : "")) {
+		if (!save_rules(page, own))
+			return;
+	} else {
+		g_free(own);
+		refresh(page);
+		if (page->changed)
+			page->changed(page->changed_data);
+	}
+	toast(page, "Blocked for all apps from their next start");
+}
+
+/* the row's menu with "Block for All Apps" */
+static GtkWidget *block_all_menu(struct servers_page *page, const char *name)
+{
+	GtkWidget *button = gtk_button_new_with_mnemonic("_Block for All Apps");
+	gtk_widget_add_css_class(button, "flat");
+	g_object_set_data_full(G_OBJECT(button), "name", g_strdup(name), g_free);
+	g_signal_connect(button, "clicked", G_CALLBACK(block_all_clicked), page);
+	GtkWidget *popover = gtk_popover_new();
+	gtk_popover_set_child(GTK_POPOVER(popover), button);
+	GtkWidget *menu = gtk_menu_button_new();
+	gtk_menu_button_set_icon_name(GTK_MENU_BUTTON(menu), "view-more-symbolic");
+	gtk_menu_button_set_popover(GTK_MENU_BUTTON(menu), popover);
+	gtk_widget_set_valign(menu, GTK_ALIGN_CENTER);
+	gtk_widget_add_css_class(menu, "flat");
+	gtk_accessible_update_property(GTK_ACCESSIBLE(menu), GTK_ACCESSIBLE_PROPERTY_LABEL, name, -1);
+	g_object_set_data(G_OBJECT(menu), "block-button", button);
+	return menu;
+}
+
+static void update_block_all_menu(struct servers_page *page, GtkWidget *row)
+{
+	GtkWidget *menu = g_object_get_data(G_OBJECT(row), "menu");
+	GtkWidget *button = g_object_get_data(G_OBJECT(menu), "block-button");
+	gtk_widget_set_sensitive(button, rule_for_all(page->s, g_object_get_data(G_OBJECT(button), "name")) != '-');
+}
+
 static GtkWidget *server_row(struct servers_page *page, struct server *server)
 {
 	GtkWidget *row = adw_switch_row_new();
@@ -417,6 +512,9 @@ static GtkWidget *server_row(struct servers_page *page, struct server *server)
 	adw_preferences_row_set_use_markup(ADW_PREFERENCES_ROW(row), FALSE);
 	g_object_set_data(G_OBJECT(row), "server", server);
 	g_signal_connect(row, "notify::active", G_CALLBACK(server_toggled), page);
+	GtkWidget *menu = block_all_menu(page, server->name);
+	adw_action_row_add_suffix(ADW_ACTION_ROW(row), menu);
+	g_object_set_data(G_OBJECT(row), "menu", menu);
 	server->row = row;
 	return row;
 }
@@ -487,28 +585,24 @@ static void allow_all_response(AdwAlertDialog *dialog, const char *response, str
 {
 	if (strcmp(response, "allow"))
 		return;
-	/* the '+' rules stay, the '-' rules go, the list is turned off */
-	char *rules = g_strdup("!list");
-	char **entries = g_strsplit(page->s->rules ? page->s->rules : "", ",", -1);
-	for (char **entry = entries; *entry; entry++) {
-		char *e = g_strstrip(*entry);
-		if (*e == '+') {
-			char *next = rules_set(rules, e + 1, '+');
-			g_free(rules);
-			rules = next;
-		}
-	}
-	g_strfreev(entries);
-	if (save_rules(page, rules))
-		toast(page, "All servers allowed from the next start");
+	char *set = domain_rules_allow_all(page->s->rules);
+	if (!set)
+		return;
+	char *rules = g_strdup(set);
+	free(set);
+	if (!save_rules(page, rules))
+		return;
+	toast(page, "All servers allowed from the next start");
+	if (page->restart)
+		page->restart(page->changed_data);
 }
 
 static void allow_all_clicked(AdwButtonRow *row, struct servers_page *page)
 {
 	AdwDialog *dialog = adw_alert_dialog_new("Allow All Servers?",
 	                                         "The tracker list is turned off for this app and your block rules for it are removed. "
-	                                         "Rules for all apps still apply.");
-	adw_alert_dialog_add_responses(ADW_ALERT_DIALOG(dialog), "cancel", "_Cancel", "allow", "_Allow All", NULL);
+	                                         "Rules for all apps still apply. A running app restarts.");
+	adw_alert_dialog_add_responses(ADW_ALERT_DIALOG(dialog), "cancel", "_Cancel", "allow", "_Allow All and Restart", NULL);
 	adw_alert_dialog_set_response_appearance(ADW_ALERT_DIALOG(dialog), "allow", ADW_RESPONSE_DESTRUCTIVE);
 	g_signal_connect(dialog, "response", G_CALLBACK(allow_all_response), page);
 	adw_dialog_present(dialog, GTK_WIDGET(page->dialog));
@@ -565,12 +659,13 @@ static void page_free(struct servers_page *page)
 }
 
 void servers_page_show(GtkWidget *parent, const char *id, const char *package, GtkWidget *summary_row, void (*changed)(gpointer data),
-                       gpointer data)
+                       void (*restart)(gpointer data), gpointer data)
 {
 	struct servers_page *page = g_new0(struct servers_page, 1);
 	page->s = servers_load(id, package);
 	page->groups = g_ptr_array_new();
 	page->changed = changed;
+	page->restart = restart;
 	page->changed_data = data;
 	page->summary_row = summary_row;
 	struct servers *s = page->s;
@@ -585,9 +680,17 @@ void servers_page_show(GtkWidget *parent, const char *id, const char *package, G
 	GtkWidget *prefs = adw_preferences_page_new();
 
 	GtkWidget *top = adw_preferences_group_new();
+	/* the app's own override beats the global one, as for any variable */
+	char *filter = override_env(id, DOMAIN_FILTER_ENV);
+	if (!filter)
+		filter = override_env(NULL, DOMAIN_FILTER_ENV);
 	adw_preferences_group_set_description(ADW_PREFERENCES_GROUP(top),
-	                                      "The servers this app looked up or connected to, first seen when. Only names and addresses "
-	                                      "are kept, on this phone. A switch off blocks the server; changes apply when the app starts.");
+	                                      domain_filter_value_off(filter)
+	                                          ? "The server log and filter are off: nothing is logged or blocked. Turn them on on the "
+	                                            "Android apps page."
+	                                          : "The servers this app looked up or connected to, first seen when. Only names and addresses "
+	                                            "are kept, on this phone. A switch off blocks the server; changes apply when the app starts.");
+	g_free(filter);
 	page->list_row = adw_switch_row_new();
 	adw_preferences_row_set_title(ADW_PREFERENCES_ROW(page->list_row), "Block Known Trackers");
 	char *list_subtitle = !s->list                                ? g_strdup("No tracker list in this app's engine")
@@ -642,6 +745,9 @@ void servers_page_show(GtkWidget *parent, const char *id, const char *package, G
 		g_object_set_data_full(G_OBJECT(toggle), "base", g_strdup(base), g_free);
 		g_signal_connect(toggle, "notify::active", G_CALLBACK(group_toggled), page);
 		adw_expander_row_add_suffix(ADW_EXPANDER_ROW(expander), toggle);
+		GtkWidget *menu = block_all_menu(page, base);
+		adw_expander_row_add_suffix(ADW_EXPANDER_ROW(expander), menu);
+		g_object_set_data(G_OBJECT(expander), "menu", menu);
 		g_object_set_data_full(G_OBJECT(expander), "servers", g_ptr_array_ref(members), (GDestroyNotify)g_ptr_array_unref);
 		g_object_set_data_full(G_OBJECT(expander), "base", g_strdup(base), g_free);
 		g_object_set_data(G_OBJECT(expander), "toggle", toggle);
@@ -679,7 +785,7 @@ void servers_page_show(GtkWidget *parent, const char *id, const char *package, G
 	g_signal_connect(paste, "activated", G_CALLBACK(paste_clicked), page);
 	adw_preferences_group_add(ADW_PREFERENCES_GROUP(actions), paste);
 	GtkWidget *allow_all = adw_button_row_new();
-	adw_preferences_row_set_title(ADW_PREFERENCES_ROW(allow_all), "App Not Working? _Allow All");
+	adw_preferences_row_set_title(ADW_PREFERENCES_ROW(allow_all), "App Not Working? _Allow All and Restart");
 	adw_preferences_row_set_use_underline(ADW_PREFERENCES_ROW(allow_all), TRUE);
 	gtk_widget_add_css_class(allow_all, "destructive-action");
 	g_signal_connect(allow_all, "activated", G_CALLBACK(allow_all_clicked), page);
