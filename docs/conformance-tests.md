@@ -50,7 +50,8 @@ A test belongs here when:
 # Running it
 
 In ATL, with the other tests (the phone needs the environment of
-`tools/phone-setup.sh env`):
+`tools/phone-setup.sh env`, a cloud session
+[`tools/cloud-setup.sh`](dev-environment.md#cloud-sessions)):
 
 ```sh
 meson test -C builddir conformance

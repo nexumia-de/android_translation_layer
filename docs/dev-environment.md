@@ -1,17 +1,23 @@
 ---
 type: Playbook
 title: Development environment
-description: The owner's Phosh phone as build and test device - separate user, build into ~/.local, headless test display, required hosts.
-tags: [development, phone, testing, network]
-generated: { by: claude-code/2.1.319, at: 2026-11-08T11:00:00Z }
+description: The owner's Phosh phone as build and test device - separate user, build into ~/.local, headless test display - and cloud sessions, which build ATL and run its tests on x86_64; required hosts.
+tags: [development, phone, cloud, testing, network]
+generated: { by: claude-code/2.1.358, at: 2027-01-01T11:10:00Z }
+sources:
+  - id: cloud-environments
+    resource: https://code.claude.com/docs/en/cloud-environments.md
+    title: Claude Code documentation, cloud environments (setup scripts and environment caching)
 ---
 
 # Why the phone
 
-ATL runs the app's ARM64 native libraries directly, so tests need an
-aarch64 machine. The phone is real hardware with the real Phosh; the
-cloud dev container is x86_64 and could only emulate aarch64 with
-qemu-user, 5-20 times slower and without a GPU.
+ATL runs the app's ARM64 native libraries directly, so testing an app
+that has some needs an aarch64 machine. The phone is real hardware with
+the real Phosh. A [cloud session](#cloud-sessions) has an x86_64
+container: it builds ATL, runs `meson test` and starts APKs without
+native libraries, but could run ARM64 ones only in qemu-user, 5-20 times
+slower and without a GPU.
 
 # Rules on the phone
 
@@ -448,6 +454,86 @@ needs `#include <algorithm>` in `art/dexdump/dexdump.cc` and
 from a temporary hook shows where threads wait; SIGQUIT gives no dump and
 there is no JDWP agent.
 
+# Cloud sessions
+
+A Claude Code cloud session runs as root in a container with Ubuntu
+24.04 (x86_64, 4 cores, 15 GB RAM). When the cloud environment "ATL"
+makes a new container, its setup script starts `tools/cloud-setup.sh`.
+That installs what building and testing ATL needs: Ubuntu packages (GTK
+4.14, libadwaita 1.5, WebKitGTK 2.52, cage, sway, JDK 8 for ART), and
+into `/usr/local` meson, libunwind, wolfSSL with JNI,
+bionic_translation, libopensles-standalone, `wl-pointer` and ART. Finish
+it in the session before the first build:
+
+```sh
+tools/cloud-setup.sh
+```
+
+After that the checkout builds and tests without further settings:
+
+```sh
+meson setup builddir
+meson compile -C builddir
+meson test -C builddir
+```
+
+**Why it runs twice.** The environment keeps what its setup script
+installed for later sessions, but only if the script ends within about
+five minutes; a longer one runs again for every session and can keep it
+from starting.[^cloud-environments] ART alone takes longer, so the
+script stops its build 240 seconds after the start (`LIMIT`) and prints
+`unfinished`. In a session there is no limit, and what is up to date is
+skipped. Measured on 2027-01-01 in a new container:
+
+| Step | Time |
+|---|---|
+| Ubuntu packages, libunwind and wolfSSL, side by side | 48 s |
+| bionic_translation, libopensles-standalone, `wl-pointer` | 7 s |
+| ART until the limit | 185 s |
+| ART, the rest, in the session | 154 s |
+| `meson setup`, `meson compile`, `meson test` | 3 s, 27 s, 15 s |
+
+**Logs.** `/var/log/atl-cloud-setup.log` has one line per step of the
+environment's run, `/var/log/atl-cloud-setup/<step>.log` the output of
+the last run of each step.
+
+**Changes in the dependencies.** bionic_translation and art_standalone
+are built from the checkouts next to this one, or without them from the
+forks on GitHub. The script takes what is committed there: commit, run it
+again, and only the changed files are compiled (one file of ART: 10 s).
+ART's large modules are built with `-O1 -g1` to save time, so do not
+measure speed here.
+
+## Tests in the container
+
+State of 2027-01-01: 8 of the 9 meson tests pass. `conformance` fails,
+with 191 of its 194 tests passed:
+
+| Failing test | Cause |
+|---|---|
+| `AppUpdateTest#testEmptySslParameters` | The container's kernel has no IPv6 (`ipv6.disable=1`), and Android's Java library opens every socket as an IPv6 one (`EAFNOSUPPORT`) |
+| `SaveLayerTest#testDstInLayerMasksContent` | Ubuntu has GTK 4.14; ATL combines layers with a function of GTK 4.22 |
+| `LocaleTest#testResourcesFollowLocale` | Not the container: ATL's `framework-res.apk` has no German strings, so the test fails everywhere |
+
+An APK without native libraries can be started (tried with a small one:
+text, a button, a tap), in sway because Ubuntu's cage cannot set the size
+([above](#headless-test-display)). Keep the default wait of 15 seconds
+for an app's first start; a tap after 4 came too early:
+
+```sh
+meson install -C builddir && ldconfig
+tools/headless-shot.sh -c sway -o shot.png -l app.log -- android-translation-layer app.apk
+```
+
+What the container cannot test:
+
+- apps with ARM64 native libraries;
+- network access from an app's Java code (no IPv6, see above);
+- what needs a GPU, a GTK newer than 4.14 or a libadwaita newer than 1.5;
+  both are older than in the engine Flatpak, so compare pictures there;
+- `android_atl_ATLKeyboardDialog.c`, which is not even compiled: Ubuntu
+  24.04 has no `gtk4-layer-shell`.
+
 # App Flatpaks
 
 For the [hardening roadmap](hardening-roadmap.md) apps run as their own
@@ -628,6 +714,18 @@ Tested from the cloud dev container on 2026-10-28:
 | `dl-cdn.alpinelinux.org` | Alpine packages (ATL is packaged in Alpine) | blocked by the proxy (`403`) |
 | `mirror.postmarketos.org` | postmarketOS packages | connection failed |
 | `community.e.foundation`, `community.iode.tech`, `discuss.grapheneos.org`, `forum.sailfishos.org` | App compatibility reports from de-Googled Android systems (Duolingo login) | blocked by the proxy (`403`) until added to the cloud environment on 2026-11-08; Discourse threads read as `<thread url>.json`, Flarum as `/api/posts?filter[discussion]=<id>` |
+
+Tested from a cloud session on 2027-01-01, all but the last two rows
+needed by `tools/cloud-setup.sh`:
+
+| Host | Used for | State |
+|---|---|---|
+| `archive.ubuntu.com`, `security.ubuntu.com` | Ubuntu packages (http) | reachable |
+| `pypi.org`, `files.pythonhosted.org` | meson | reachable |
+| `github.com`, `release-assets.githubusercontent.com` | libunwind, wolfSSL, and the forks of ART and bionic_translation if they are not checked out | reachable |
+| `gitlab.com` | libopensles-standalone | reachable |
+| `repo.maven.apache.org`, `repo1.maven.org` | `-Ddownload_tool_deps=true` | answered `429` (too many requests); the script installs these Java libraries from Ubuntu instead |
+| `gitlab.gnome.org` | GTK's source code | blocked by the proxy (`403`); the GitHub mirror `GNOME/gtk` works |
 
 The phone itself has unrestricted network access.
 
