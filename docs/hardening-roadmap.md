@@ -168,7 +168,7 @@ Principles:
 
 Sizes: S = a day, M = a few days, L = a week or more of agent work plus
 phone tests. Every phase ends with a phone test by the owner and an entry
-in [log.md](log.md) and the status table above.
+in [log.d/](log.d/) and the status table above.
 
 ## Phase 0 - Facts, sign-off and prototype (M)
 
