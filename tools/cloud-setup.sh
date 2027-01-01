@@ -51,11 +51,10 @@ DONE=$SRC/.cloud-setup # what each step installed last
 MESON=1.13.1
 LIBUNWIND=1.8.4
 LIBUNWIND_SHA256=4a0e1ce7e945f6b484852aae2c9b34a74732c58f2f84eb074afe2a2ea6985e1b
-# The forks, for a session without their checkouts. ART's is the head of
-# art_standalone#23 (liblog: build with compilers before GCC 15): move it to
-# the merge commit on phosh when that is merged.
+# The forks at phosh, for a session without their checkouts. ART needs
+# "liblog: build with compilers before GCC 15" for Ubuntu's GCC 13.
 BIONIC_COMMIT=4f6d5e4808c96a3e2bd827e16a3130217a442dd3
-ART_COMMIT=f1c365d2df9878c8ab1f28b15de0de7ea2af130e
+ART_COMMIT=09300d600810a0daac7014ea55dbae2a8b653833
 
 # The JDK that ATL is built with is the container's own (21).
 packages="build-essential clang ninja-build pkg-config zip unzip autoconf automake libtool openjdk-8-jdk-headless
