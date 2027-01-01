@@ -20,13 +20,31 @@ mkdir -p "$work/data" "$work/cache"
 # not in the build directory: WebKit's sandbox mounts every directory of
 # LD_LIBRARY_PATH read-only, and its D-Bus proxy needs a socket in here
 run=$(mktemp -d)
-# -xdev: the document portal may still have the user's files mounted in there
-trap 'find "$run" -xdev -delete 2>/dev/null || true' EXIT
+pid=
+mounts() { awk -v dir="$run/" 'index($2, dir) == 1 { print $2 }' /proc/self/mounts; }
+cleanup() {
+	# after a signal cage still runs
+	[ -z "$pid" ] || { kill "$pid" && wait "$pid"; } 2>/dev/null || true
+	# gvfs and the document portal mount FUSE file systems in here and can
+	# leave them, like in tools/headless-shot.sh
+	for mount in $(mounts); do
+		fusermount3 -uz "$mount" 2>/dev/null || true
+	done
+	# one that is still there may show the user's files
+	[ -n "$(mounts)" ] || rm -rf "$run"
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
 cd "$build"
+# in the background, because a shell runs a trap only after the command in
+# the foreground has ended
 XDG_RUNTIME_DIR=$run XDG_CACHE_HOME=$work/cache ANDROID_APP_DATA_DIR=$work/data \
 	RUN_FROM_BUILDDIR=1 LD_LIBRARY_PATH=$build:${LD_LIBRARY_PATH:-} \
 	WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 \
 	timeout 300 cage -- dbus-run-session -- ./android-translation-layer \
 	--instrument android.test.InstrumentationTestRunner "$@" tests/conformance/conformance.apk \
-	>"$work/log" 2>&1 || true
+	>"$work/log" 2>&1 &
+pid=$!
+wait "$pid" || true
+pid=
 python3 -I "$here/report.py" "$work/log" "$here/../../tests/conformance/known-failures.txt"
