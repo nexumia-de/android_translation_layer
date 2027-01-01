@@ -144,8 +144,12 @@ owner does not want to flood the maintainers.
 
 `.github/workflows/mirror-gitlab.yml` pushes `phosh` and `master` to the
 owner's GitLab fork (`gitlab.com/Xilance/android_translation_layer`) on
-every push, so upstream developers find this fork's work on GitLab. It
-uses a deploy key limited to that project:
+every push, so upstream developers find this fork's work on GitLab. While
+GitHub has no `master` (deleted with the merged sync pull request until
+the next daily sync creates it again), only `phosh` is pushed. The sync's
+own push starts no workflow, so GitLab's `master` follows with the next
+push to `phosh` after it. The mirror uses a deploy key limited to that
+project:
 
 1. `ssh-keygen -t ed25519 -N '' -C atl-mirror -f atl-mirror`
 2. GitLab fork: Settings, Repository, Deploy keys: add `atl-mirror.pub`

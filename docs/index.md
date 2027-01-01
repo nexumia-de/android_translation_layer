@@ -8,7 +8,8 @@ okf_version: "0.2"
 (OKF v0.2) bundle of this fork. Upstream's own documentation is in
 [../doc/](../doc/). Shared Phosh knowledge lives in
 [../../phosh-toolkit/docs/index.md](../../phosh-toolkit/docs/index.md).
-Change history is in [log.md](log.md).
+Change history: one file per entry in [log.d/](log.d/), entries until
+2026-12 in [log.md](log.md).
 
 # Development
 

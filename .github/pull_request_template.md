@@ -20,6 +20,6 @@
 
 - [ ] ATL builds; `meson test -C builddir` passes
 - [ ] The apps of `docs/apps.md` start as before (`tools/app-smoke.sh -c OLD_DIR`), or a reason why this cannot affect them
-- [ ] `docs/apps.md` and `docs/log.md` updated
+- [ ] `docs/apps.md` updated; log entry as a new file `docs/log.d/<date>-<slug>.md` (not in `docs/log.md`)
 
 Closes #
