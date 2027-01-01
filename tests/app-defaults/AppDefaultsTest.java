@@ -24,6 +24,7 @@ public class AppDefaultsTest {
 		check(ab.size() == 1 && "1".equals(ab.get("ATL_GMS_STUB")), "a.b");
 		check("0".equals(AppDefaults.parse(new StringReader(text), "c.d").get("ATL_GMS_STUB")), "c.d");
 		check(AppDefaults.parse(new StringReader(text), "a").isEmpty(), "prefix of a package name");
+		check("5".equals(AppDefaults.parse(new StringReader("a.b: ATL_TEXTURE_VIEW_MAX_PIXELS=5\n"), "a.b").get("ATL_TEXTURE_VIEW_MAX_PIXELS")), "pixels");
 		rejects("no colon\n");
 		rejects("a.b: ATL_GMS_STUB\n");
 		rejects("a.b: ATL_GOOGLE_SERVICES=1\n");

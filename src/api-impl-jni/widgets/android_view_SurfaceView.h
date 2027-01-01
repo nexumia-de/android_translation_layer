@@ -24,12 +24,16 @@ struct _SurfaceViewWidget {
 	/* TextureView.setTransform(): the content drawn through this matrix, clipped to the view */
 	gboolean has_transform;
 	graphene_matrix_t transform;
+	/* a TextureView's buffers have at most this many pixels, 0: no limit, see surface_view_widget_get_buffer_size */
+	int max_pixels;
 };
 
 struct _SurfaceViewWidgetClass {
 	GtkWidgetClass parent_class;
 };
 
+/* the size of the buffers the app renders into: the widget's, or smaller in the same proportions with max_pixels */
+void surface_view_widget_get_buffer_size(SurfaceViewWidget *surface_view_widget, int *width, int *height);
 /* redraw: also call surface_view_widget_redraw */
 void surface_view_widget_set_texture(SurfaceViewWidget *surface_view_widget, GdkTexture *texture, gboolean needs_flip, gboolean redraw);
 /* draw the widget again and tell the view about the new frame */

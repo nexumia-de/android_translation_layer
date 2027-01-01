@@ -40,7 +40,7 @@ Before, the list was a Java array in `ATLToggles` (`GMS_STUB_APPS`).
 - Only settings an app cannot work without, each with a comment above it:
   what fails without it, and since when.
 - Allowed variables are those in `AppDefaults.ALLOWED`, today
-  `ATL_GMS_STUB`. A variable that sends data to someone
+  `ATL_GMS_STUB` and `ATL_TEXTURE_VIEW_MAX_PIXELS`. A variable that sends data to someone
   (`ATL_GOOGLE_SERVICES`) or disguises the environment is never a default:
   those stay the owner's choice per app
   ([decision](decisions/gms-local-only.md)).

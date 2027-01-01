@@ -23,6 +23,7 @@ public final class AppDefaults {
 	/** The variables the file may set. None that sends data to someone. */
 	public static final Set<String> ALLOWED = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(new String[] {
 	    "ATL_GMS_STUB",
+	    "ATL_TEXTURE_VIEW_MAX_PIXELS",
 	})));
 
 	private static Map<String, String> primary;

@@ -22,3 +22,8 @@ com.bumble.app: ATL_GMS_STUB=1
 # Its Packstation and branch finder map is Google Maps, drawn by microG's
 # Maps on MapLibre (2026-12-01)
 de.dhl.paket: ATL_GMS_STUB=1
+
+# The picture at the end of a lesson is a TextureView 3.5 times as wide as the
+# window; Mesa's freedreno (Adreno 810) takes 240 ms per frame for it, the
+# page stood still for up to 7 s (2026-12-31)
+com.duolingo: ATL_TEXTURE_VIEW_MAX_PIXELS=2200000
