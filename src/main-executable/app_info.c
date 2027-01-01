@@ -9,6 +9,7 @@
 #include <adwaita.h>
 #include <string.h>
 
+#include "adw_compat.h"
 #include "app_info.h"
 #include "servers_page.h"
 

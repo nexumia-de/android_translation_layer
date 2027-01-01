@@ -17,6 +17,7 @@
 #endif
 
 #include "../domain-filter/domain_filter.h"
+#include "adw_compat.h"
 #include "servers_page.h"
 
 #define RULES     DOMAIN_FILTER_RULES_ENV

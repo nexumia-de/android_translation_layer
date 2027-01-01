@@ -1,5 +1,6 @@
 #include <adwaita.h>
 
+#include "adw_compat.h"
 #include "prompt_page.h"
 
 #define ICON_SIZE 128
