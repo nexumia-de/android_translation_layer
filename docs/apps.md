@@ -68,6 +68,13 @@ start of every app ([stub log](stub-log.md)).
 System packages to install and decisions only the owner can make. Each
 entry: date, what, why. Remove an entry once it is done.
 
+- 2027-01-01: Before the next `android-translation-layer` package is
+  installed, run `sudo apk add art_standalone@nexumia` once
+  (`apk policy art_standalone` shows whether Alpine's is installed). ATL
+  built against the ART with Java 9's collection factories does not start
+  on Alpine's older `art_standalone`, and `apk upgrade` alone keeps that
+  one ([details](dev-environment.md#building-into-local)). The engine
+  Flatpak is not affected.
 - 2027-01-01: ING Deutschland (`de.ingdiba.bankingapp`). Decide whether to go on:
   the first blocker, a missing Java library method, is fixed but was not
   tried with the app yet. What comes after it is unknown, and the app has

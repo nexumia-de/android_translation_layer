@@ -686,9 +686,12 @@ a commit of `phosh` and publishes a signed apk repository at
 `https://apk.nexumia.de/edge` (tag `@nexumia`); how it works is in that
 repository's `docs/repository.md`. After a fix is merged into `phosh`,
 its daily update check (or `scripts/update.sh android-translation-layer`
-there) moves the pin. Always upgrade it together with `art_standalone`: it
-may not start on an older one than it was built against
-([details](#building-into-local)). Alpine's own `android-translation-layer`
+there) moves the pin. It needs the `art_standalone` of the same
+repository: it does not start on an older one than it was built against
+([details](#building-into-local)), and `apk upgrade` alone keeps Alpine's
+`art_standalone`, because the package's dependency names no version. Once:
+`sudo apk add art_standalone@nexumia`; `apk policy art_standalone` shows
+which one is installed. Alpine's own `android-translation-layer`
 lacks the fork's fixes. The owner runs root commands themselves with `sudo`.
 # Tests with the owner on the real screen
 

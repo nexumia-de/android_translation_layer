@@ -56,7 +56,7 @@ LIBUNWIND_SHA256=4a0e1ce7e945f6b484852aae2c9b34a74732c58f2f84eb074afe2a2ea6985e1
 # "libcore: add the covariant *Buffer methods" and the commit before it for
 # the conformance tests Java9Test and BufferTest.
 BIONIC_COMMIT=4f6d5e4808c96a3e2bd827e16a3130217a442dd3
-ART_COMMIT=bfa7d4e75d32cbcfc4f9ada0bae81c75d47f535f
+ART_COMMIT=bf550ca43e35804c7f5639f70effacc09ed0a681
 
 # The JDK that ATL is built with is the container's own (21).
 packages="build-essential clang ninja-build pkg-config zip unzip autoconf automake libtool openjdk-8-jdk-headless
