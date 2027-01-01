@@ -736,7 +736,7 @@ Tested from the cloud dev container on 2026-10-28:
 | `mirror.postmarketos.org` | postmarketOS packages | connection failed |
 | `community.e.foundation`, `community.iode.tech`, `discuss.grapheneos.org`, `forum.sailfishos.org` | App compatibility reports from de-Googled Android systems (Duolingo login) | blocked by the proxy (`403`) until added to the cloud environment on 2026-11-08; Discourse threads read as `<thread url>.json`, Flarum as `/api/posts?filter[discussion]=<id>` |
 
-Tested from a cloud session on 2027-01-01, all but the last two rows
+Tested from a cloud session on 2027-01-01, all but the last three rows
 needed by `tools/cloud-setup.sh`:
 
 | Host | Used for | State |
@@ -747,6 +747,7 @@ needed by `tools/cloud-setup.sh`:
 | `gitlab.com` | libopensles-standalone | reachable |
 | `repo.maven.apache.org`, `repo1.maven.org` | `-Ddownload_tool_deps=true` | answered `429` (too many requests); the script installs these Java libraries from Ubuntu instead |
 | `gitlab.gnome.org` | GTK's source code | blocked by the proxy (`403`); the GitHub mirror `GNOME/gtk` works |
+| `android.clients.google.com`, `auroraoss.com` | Google Play downloads with Aurora Store's anonymous login, to get an app's APK for the static list | allowed since 2027-01-01; `auroraoss.com/api/auth` itself answers requests from the cloud container with Cloudflare's block page (`403`), so no anonymous login and no Play download there. Get Play apps on the phone |
 
 The phone itself has unrestricted network access.
 
