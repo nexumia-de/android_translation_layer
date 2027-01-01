@@ -70,6 +70,16 @@ to `~/scratch-gaps/<name>`. Dumps of a big app take about 1.3 GB and the run
 about 10 minutes. The dump cache is per framework build: delete `OUT/dump`
 after changing ATL.
 
+Since every build's `api-impl.jar` carries the [stub log](stub-log.md), its
+stubs no longer have an empty body and the tool lists almost none of them
+(ING: 5 instead of 620). Until the tool knows the stub log's call, give it a
+dex of the uninstrumented jar:
+
+```sh
+dx --dex --output=/path/to/plain/api-impl.jar builddir/src/api-impl/hax.jar
+python3 -I tools/atl-gaps.py <apk dir> --framework /path/to/plain/api-impl.jar <ART's boot jars>
+```
+
 Each entry is `class`, `method` or `field` (ATL lacks it) or `stub` (ATL has
 an empty body). `gaps.md` starts with a table by feature. A class in a
 framework package that only the app ships, such as `android.support`, is not
