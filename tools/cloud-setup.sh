@@ -18,13 +18,14 @@
 #   art        art_standalone, the long one
 #
 # bionic_translation and art_standalone come from the checkouts next to this
-# one (what is committed there), or else from the forks on GitHub.
+# one (what is committed there), or else from the forks on GitHub (the commits
+# pinned below).
 #
 # The cloud environment runs this for a new container and keeps the result for
-# later sessions, but only if that ends within about five minutes. ART takes
-# longer, so its build stops LIMIT seconds after the start; run the script
-# again in the session to finish it. LIMIT is 240 by default, and 0 (none) in
-# a session.
+# later sessions, but only if that ends within about five minutes. So a step
+# is stopped LIMIT seconds after the start, though not in its first minute.
+# ART takes longer than that; run the script again in the session to finish
+# it. LIMIT is 240 by default, and 0 (none) in a session.
 #
 # The log of each step is in /var/log/atl-cloud-setup. Exits non-zero if one
 # failed.
@@ -43,11 +44,18 @@ JOBS=$(nproc)
 export JOBS
 DONE=$SRC/.cloud-setup # what each step installed last
 
-# Ubuntu's meson 1.3 starts one javac per source file: more than 10 minutes
+# Pinned versions. wolfSSL's is in the Flatpak manifest, and that of
+# libopensles-standalone in tools/phone-setup.sh.
+# meson: Ubuntu's 1.3 starts one javac per source file, more than 10 minutes
 # for ATL instead of half a minute
 MESON=1.13.1
 LIBUNWIND=1.8.4
 LIBUNWIND_SHA256=4a0e1ce7e945f6b484852aae2c9b34a74732c58f2f84eb074afe2a2ea6985e1b
+# The forks, for a session without their checkouts. ART's is the head of
+# art_standalone#23 (liblog: build with compilers before GCC 15): move it to
+# the merge commit on phosh when that is merged.
+BIONIC_COMMIT=4f6d5e4808c96a3e2bd827e16a3130217a442dd3
+ART_COMMIT=f1c365d2df9878c8ab1f28b15de0de7ea2af130e
 
 # The JDK that ATL is built with is the container's own (21).
 packages="build-essential clang ninja-build pkg-config zip unzip autoconf automake libtool openjdk-8-jdk-headless
@@ -71,20 +79,6 @@ manifest() {
 	' "$ATL/flatpak/de.nexumia.atl.BaseApp.yml"
 }
 
-# Where to get fork $1 from.
-fork_url() {
-	if [ -e "$ATL/../$1/.git" ]; then
-		(cd "$ATL/../$1" && pwd)
-	else
-		echo "https://github.com/nexumia-de/$1.git"
-	fi
-}
-
-# The commit at the head of repository $1.
-head_of() {
-	git ls-remote "$1" HEAD | grep -o '^[0-9a-f]*'
-}
-
 # What step $1 installs. A step is up to date when this is unchanged.
 version() {
 	case $1 in
@@ -99,10 +93,14 @@ version() {
 }
 
 step_packages() {
-	apt-get update -q || true # the install tells whether that matters
+	export DEBIAN_FRONTEND=noninteractive
+	apt="apt-get -q -o Acquire::Retries=5 -o DPkg::Lock::Timeout=120"
+	# the first finishes an install that was interrupted; if one of these
+	# fails, the install tells whether that matters
+	dpkg --configure -a || true
+	$apt update || true
 	# shellcheck disable=SC2086
-	DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
-		-o DPkg::Lock::Timeout=120 $packages
+	$apt install -y --no-install-recommends $packages
 	PIP_BREAK_SYSTEM_PACKAGES=1 pip install --root-user-action=ignore "meson==$MESON"
 	# tools/jni_upcall_gen asks this for its Java libraries; without it, meson
 	# needs -Ddownload_tool_deps=true and Maven Central
@@ -175,10 +173,16 @@ step_art() {
 # step needs the network in Java
 unset JAVA_TOOL_OPTIONS _JAVA_OPTIONS
 
-BIONIC_URL=$(fork_url bionic_translation)
-BIONIC_COMMIT=$(head_of "$BIONIC_URL")
-ART_URL=$(fork_url art_standalone)
-ART_COMMIT=$(head_of "$ART_URL")
+BIONIC_URL=https://github.com/nexumia-de/bionic_translation.git
+if [ -e "$ATL/../bionic_translation/.git" ]; then
+	BIONIC_URL=$(cd "$ATL/../bionic_translation" && pwd)
+	BIONIC_COMMIT=$(git -C "$BIONIC_URL" rev-parse HEAD)
+fi
+ART_URL=https://github.com/nexumia-de/art_standalone.git
+if [ -e "$ATL/../art_standalone/.git" ]; then
+	ART_URL=$(cd "$ATL/../art_standalone" && pwd)
+	ART_COMMIT=$(git -C "$ART_URL" rev-parse HEAD)
+fi
 export BIONIC_URL BIONIC_COMMIT ART_URL ART_COMMIT
 
 mkdir -p "$DONE" "$LOGS"
@@ -192,8 +196,7 @@ if [ $# -gt 0 ]; then
 	exit
 fi
 
-# Run step $1 unless it is up to date, for at most $2 seconds if given, and
-# print how that went.
+# Run step $1 unless it is up to date, and print how that went.
 run() {
 	if [ -e "$DONE/$1" ] && [ "$(cat "$DONE/$1")" = "$(version "$1")" ]; then
 		echo "up to date  $1"
@@ -204,15 +207,24 @@ run() {
 		return
 	fi
 	begin=$(date +%s)
+	left=
+	if [ "$LIMIT" -gt 0 ]; then
+		left=$((start + LIMIT - begin))
+		[ "$left" -ge 60 ] || left=60
+	fi
 	status=0
-	${2:+timeout "$2"} sh "$ATL/tools/cloud-setup.sh" "$1" >"$LOGS/$1.log" 2>&1 9>&- || status=$?
+	${left:+timeout -k 10 "$left"} sh "$ATL/tools/cloud-setup.sh" "$1" >"$LOGS/$1.log" 2>&1 9>&- || status=$?
 	seconds=$(($(date +%s) - begin))
 	case $status in
 	0) echo "ok          $1, $seconds s" ;;
-	124) echo "unfinished  $1, $seconds s: run tools/cloud-setup.sh again in the session" ;;
+	124 | 137) # timeout stopped or killed it
+		echo "unfinished  $1, $seconds s: run tools/cloud-setup.sh again in the session"
+		# expected of ART only; the steps after another one need it
+		[ "$1" = art ] || touch "$LOGS/failed"
+		;;
 	*)
 		# with several jobs the error is not at the end
-		grep -anE 'rror:|\*\*\*' "$LOGS/$1.log" | tail -n 15 || true
+		grep -anE '\b[Ee]rror:|\*\*\*' "$LOGS/$1.log" | tail -n 15 || true
 		tail -n 10 "$LOGS/$1.log"
 		echo "failed      $1, $seconds s: see $LOGS/$1.log"
 		touch "$LOGS/failed"
@@ -235,13 +247,7 @@ ldconfig
 run bionic
 run opensles
 run tools
-if [ "$LIMIT" -gt 0 ]; then
-	left=$((start + LIMIT - $(date +%s)))
-	[ "$left" -ge 60 ] || left=60 # enough to get the source
-	run art "$left"
-else
-	run art
-fi
+run art
 ldconfig
 echo "$(($(date +%s) - start)) s in total"
 [ ! -e "$LOGS/failed" ]

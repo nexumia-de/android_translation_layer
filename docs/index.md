@@ -13,7 +13,7 @@ Change history is in [log.md](log.md).
 # Development
 
 * [Fork workflow](fork-workflow.md) - Branches, updating from upstream, how fixes go upstream as GitLab merge requests, and the fixes not yet upstream.
-* [Development environment](dev-environment.md) - The owner's phone as test device: separate user, build into `~/.local`, headless test display, required hosts.
+* [Development environment](dev-environment.md) - The owner's phone as test device (separate user, build into `~/.local`, headless test display) and cloud sessions (`tools/cloud-setup.sh`, building ATL and running its tests on x86_64, what cannot be tested there), required hosts.
 * [Back navigation](navigation.md) - Header bar button, edge swipe and Escape/Alt+Left as Android back (KEYCODE_BACK), the ATL_NAVIGATION setting, headless tests with wl-pointer key.
 * [Base cost of ATL apps](performance.md) - Plan to lower memory and idle cost of every ATL app (Gadgetbridge first): measures, order of work, the code analysis of the base cost, the measured fixes, and the evaluation of all measurements with what can still be implemented (GPU memory, app image, anonymous memory), with what apps can share in per-app Flatpaks.
 * [Apps at the output's resolution (HiDPI)](hidpi.md) - The output's scale as the apps' density, the scaled window box, app versus GTK pixels, GTK-styled widgets, popups, `ATL_SCALE`, checks and gaps.

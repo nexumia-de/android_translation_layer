@@ -480,10 +480,13 @@ meson test -C builddir
 **Why it runs twice.** The environment keeps what its setup script
 installed for later sessions, but only if the script ends within about
 five minutes; a longer one runs again for every session and can keep it
-from starting.[^cloud-environments] ART alone takes longer, so the
-script stops its build 240 seconds after the start (`LIMIT`) and prints
-`unfinished`. In a session there is no limit, and what is up to date is
-skipped. Measured on 2027-01-01 in a new container:
+from starting.[^cloud-environments] ART alone takes longer. So when the
+environment runs the script, every step is stopped 240 seconds after the
+start (`LIMIT`, but no step in its first minute) and reported as
+`unfinished`. That is normal for ART. For another step it means that a
+download hangs or is very slow; the steps after it are then `not run`, and
+the run in the session catches up. In a session there is no limit, and
+what is up to date is skipped. Measured on 2027-01-01 in a new container:
 
 | Step | Time |
 |---|---|
@@ -498,11 +501,16 @@ environment's run, `/var/log/atl-cloud-setup/<step>.log` the output of
 the last run of each step.
 
 **Changes in the dependencies.** bionic_translation and art_standalone
-are built from the checkouts next to this one, or without them from the
-forks on GitHub. The script takes what is committed there: commit, run it
-again, and only the changed files are compiled (one file of ART: 10 s).
-ART's large modules are built with `-O1 -g1` to save time, so do not
-measure speed here.
+are built from the checkouts next to this one. The script takes what is
+committed there: commit, run it again, and only the changed files are
+compiled (one file of ART: 10 s). ART's large modules are built with
+`-O1 -g1` to save time, so do not measure speed here.
+
+Without these checkouts the script builds the forks at the commits pinned
+at its top, next to the other versions. ART's pin is the head of
+[art_standalone#23](https://github.com/nexumia-de/art_standalone/pull/23),
+without which ART does not compile with Ubuntu's GCC 13. It must move to
+the merge commit on `phosh` once that pull request is merged.
 
 ## Tests in the container
 
@@ -529,10 +537,22 @@ What the container cannot test:
 
 - apps with ARM64 native libraries;
 - network access from an app's Java code (no IPv6, see above);
-- what needs a GPU, a GTK newer than 4.14 or a libadwaita newer than 1.5;
-  both are older than in the engine Flatpak, so compare pictures there;
+- what needs a GPU;
 - `android_atl_ATLKeyboardDialog.c`, which is not even compiled: Ubuntu
   24.04 has no `gtk4-layer-shell`.
+
+Ubuntu's GTK 4.14 and libadwaita 1.5 are older than those of the engine
+Flatpak. ATL builds with them, but looks different in places, so compare
+pictures with the engine's:
+
+- a `SurfaceView` with a translucent format shows the window's content
+  behind it instead of black
+  (`gtk_graphics_offload_set_black_background()`, GTK 4.16);
+- layers and rectangles with a transfer mode (`PorterDuffXfermode`) other
+  than `SRC_OVER` are left out, and bitmaps are drawn without it (GTK 4.22,
+  the failing test above);
+- in the launcher, button rows are plain rows with the title at the start,
+  and the spinner is GTK's (`adw_compat.h`, libadwaita 1.6).
 
 # App Flatpaks
 
