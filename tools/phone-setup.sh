@@ -18,7 +18,9 @@
 #
 # Variables: PREFIX (default ~/.local), SRC (dependency checkouts, default
 # ~/work/deps), JOBS (parallel jobs, default 4: 8 jobs run out of memory
-# next to the owner's session).
+# next to the owner's session). tools/cloud-setup.sh uses the steps bionic,
+# art, opensles and tools with its own LIBDIR (below PREFIX), *_URL and
+# *_COMMIT.
 #
 # libunwind-dev conflicts with llvm-libunwind, which libc++ needs (imsd,
 # fingerprintd), so it cannot be installed system-wide. Its runtime package
@@ -29,11 +31,14 @@ set -eu
 PREFIX=${PREFIX:-$HOME/.local}
 SRC=${SRC:-$HOME/work/deps}
 JOBS=${JOBS:-4}
+LIBDIR=${LIBDIR:-lib}
 ATL=$(cd "$(dirname "$0")/.." && pwd)
 
 GITLAB=https://gitlab.com/android_translation_layer
-BIONIC_COMMIT=6253dec7f24a57a94039a088cb436d880e92e3be
-ART_COMMIT=a1edfc40e8cea3644d80e4e776d3fa7fc397a1c2
+BIONIC_URL=${BIONIC_URL:-$GITLAB/bionic_translation.git}
+BIONIC_COMMIT=${BIONIC_COMMIT:-6253dec7f24a57a94039a088cb436d880e92e3be}
+ART_URL=${ART_URL:-$GITLAB/art_standalone.git}
+ART_COMMIT=${ART_COMMIT:-a1edfc40e8cea3644d80e4e776d3fa7fc397a1c2}
 OPENSLES_COMMIT=c6982620c7dadeb90220b23c575b25eeffda765f
 
 UNWIND=$PREFIX/opt/libunwind-dev
@@ -49,12 +54,14 @@ packages="build-base meson samurai bash zip python3 java-common java-cacerts ope
 
 log() { printf '\n==> %s\n' "$*"; }
 
-# Use JDK $1 (/usr/lib/jvm/java-$1-openjdk) for the rest of the step,
-# independent of the system's default JVM: art_standalone is built with
-# JDK 8 like Alpine's package, ATL with JDK 17 like upstream's nightlies
-# (its tools/jni_upcall_gen needs Java 12 or newer).
+# Use JDK $1 (/usr/lib/jvm/java-$1-openjdk, on Ubuntu java-1.8.0-openjdk-amd64)
+# for the rest of the step, independent of the system's default JVM:
+# art_standalone is built with JDK 8 like Alpine's package, ATL with JDK 17
+# like upstream's nightlies (its tools/jni_upcall_gen needs Java 12 or newer).
 use_jdk() {
-	JAVA_HOME=/usr/lib/jvm/java-$1-openjdk
+	for JAVA_HOME in /usr/lib/jvm/java-"$1"*-openjdk*; do
+		[ ! -x "$JAVA_HOME/bin/javac" ] || break
+	done
 	[ -x "$JAVA_HOME/bin/javac" ] || { echo "JDK $1 not found in $JAVA_HOME" >&2; exit 1; }
 	PATH=$JAVA_HOME/bin:$PATH
 	export JAVA_HOME PATH
@@ -64,27 +71,28 @@ use_jdk() {
 print_env() {
 	cat <<EOF
 export PATH="$PREFIX/bin:\$PATH"
-export PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig:$UNWIND/lib/pkgconfig\${PKG_CONFIG_PATH:+:\$PKG_CONFIG_PATH}"
-export LIBRARY_PATH="$PREFIX/lib\${LIBRARY_PATH:+:\$LIBRARY_PATH}"
+export PKG_CONFIG_PATH="$PREFIX/$LIBDIR/pkgconfig:$UNWIND/lib/pkgconfig\${PKG_CONFIG_PATH:+:\$PKG_CONFIG_PATH}"
+export LIBRARY_PATH="$PREFIX/$LIBDIR\${LIBRARY_PATH:+:\$LIBRARY_PATH}"
 export CPATH="$PREFIX/include\${CPATH:+:\$CPATH}"
-export LD_LIBRARY_PATH="$PREFIX/lib\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}"
+export LD_LIBRARY_PATH="$PREFIX/$LIBDIR\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}"
 export XDG_DATA_DIRS="$PREFIX/share:\${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
 EOF
 }
 
-# Clone $1 into $SRC and check out commit $2.
+# Clone $2 into $SRC/$1 and check out commit $3. The source can be a shallow
+# clone itself (the checkouts of a cloud session).
 checkout() {
 	mkdir -p "$SRC"
-	[ -d "$SRC/$1/.git" ] || git clone "$GITLAB/$1.git" "$SRC/$1"
-	git -C "$SRC/$1" cat-file -e "$2^{commit}" 2>/dev/null || git -C "$SRC/$1" fetch origin
-	git -C "$SRC/$1" -c advice.detachedHead=false checkout "$2"
+	[ -d "$SRC/$1/.git" ] || git clone "$2" "$SRC/$1"
+	git -C "$SRC/$1" cat-file -e "$3^{commit}" 2>/dev/null || git -C "$SRC/$1" fetch --update-shallow "$2" "$3"
+	git -C "$SRC/$1" -c advice.detachedHead=false checkout "$3"
 }
 
 # meson setup/compile/install of $1 with the remaining arguments.
 meson_build() {
 	dir=$1
 	shift
-	meson setup --reconfigure "$dir/builddir" "$dir" --prefix "$PREFIX" --libdir lib \
+	meson setup --reconfigure "$dir/builddir" "$dir" --prefix "$PREFIX" --libdir "$LIBDIR" \
 		--buildtype debugoptimized "$@"
 	meson compile -C "$dir/builddir" -j "$JOBS"
 	meson install -C "$dir/builddir"
@@ -136,21 +144,21 @@ step_libunwind() {
 
 step_bionic() {
 	log "Building bionic_translation"
-	checkout bionic_translation "$BIONIC_COMMIT"
+	checkout bionic_translation "$BIONIC_URL" "$BIONIC_COMMIT"
 	meson_build "$SRC/bionic_translation"
 }
 
 step_art() {
 	log "Building art_standalone (long build)"
-	checkout art_standalone "$ART_COMMIT"
+	checkout art_standalone "$ART_URL" "$ART_COMMIT"
 	use_jdk 1.8
-	make -C "$SRC/art_standalone" -j "$JOBS" ____PREFIX="$PREFIX" ____LIBDIR=lib
-	make -C "$SRC/art_standalone" ____PREFIX="$PREFIX" ____LIBDIR=lib ____INSTALL_ETC="$PREFIX/etc" install
+	make -C "$SRC/art_standalone" -j "$JOBS" ____PREFIX="$PREFIX" ____LIBDIR="$LIBDIR"
+	make -C "$SRC/art_standalone" ____PREFIX="$PREFIX" ____LIBDIR="$LIBDIR" ____INSTALL_ETC="$PREFIX/etc" install
 }
 
 step_opensles() {
 	log "Building libopensles-standalone"
-	checkout libopensles-standalone "$OPENSLES_COMMIT"
+	checkout libopensles-standalone "$GITLAB/libopensles-standalone.git" "$OPENSLES_COMMIT"
 	meson_build "$SRC/libopensles-standalone"
 }
 

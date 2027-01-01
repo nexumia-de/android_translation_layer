@@ -385,9 +385,11 @@ static void surface_view_update_format(GtkWidget *graphics_offload)
 {
 	SurfaceViewWidget *surface_view_widget = SURFACE_VIEW_WIDGET(gtk_widget_get_first_child(graphics_offload));
 	gboolean translucent = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(graphics_offload), "atl-translucent"));
-	gboolean on_top = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(graphics_offload), "atl-on-top"));
 	surface_view_widget->opaque = !translucent;
+#if GTK_CHECK_VERSION(4, 16, 0)
+	gboolean on_top = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(graphics_offload), "atl-on-top"));
 	gtk_graphics_offload_set_black_background(GTK_GRAPHICS_OFFLOAD(graphics_offload), translucent && !on_top);
+#endif
 }
 
 JNIEXPORT void JNICALL Java_android_view_SurfaceView_native_1setTranslucent(JNIEnv *env, jclass class, jlong widget, jboolean translucent)

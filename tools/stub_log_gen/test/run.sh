@@ -16,8 +16,8 @@ javac -nowarn -d "$work/classes" "$here/Fixture.java" "$root/src/api-impl/androi
 (cd "$work/classes" && jar cf ../in.jar .)
 python3 "$here/../run.py" --outdir "$work/tool" --input "$work/in.jar" --output "$work/out.jar" "$@"
 
-# off: nothing is printed
-if [ -n "$(java -cp "$work/out.jar" Fixture 2>&1)" ]; then
+# off: nothing is printed, except by the JVM when JAVA_TOOL_OPTIONS is set
+if java -cp "$work/out.jar" Fixture 2>&1 | grep -qv '^Picked up '; then
 	echo "FAIL: output without ATL_STUB_LOG"
 	exit 1
 fi

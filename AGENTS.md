@@ -45,6 +45,14 @@ the separate user `claude` without sudo or doas.
   every step, as described in
   [docs/dev-environment.md](docs/dev-environment.md#parallel-agents-and-handoff).
 
+## Working in a cloud session
+
+- The container is Ubuntu on x86_64. Run `tools/cloud-setup.sh` first: the
+  environment's own run stops before ART is built, and the second run
+  finishes it. Then `meson setup builddir` and `meson test -C builddir`.
+- ARM64 apps do not run there; what it can and cannot test:
+  [docs/dev-environment.md](docs/dev-environment.md#cloud-sessions).
+
 ## Apps
 
 - Google Play services APIs that work locally run. Apps' device-integrity

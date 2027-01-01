@@ -2,6 +2,7 @@
 #include <string.h>
 
 #include <gsk/gsk.h>
+#include <gtk/gtk.h>
 
 #include "../defines.h"
 
@@ -69,7 +70,16 @@ static guint path_content_hash(gconstpointer path)
 
 static gboolean path_content_equal(gconstpointer a, gconstpointer b)
 {
+#if GTK_CHECK_VERSION(4, 22, 0)
 	return gsk_path_equal(a, b);
+#else
+	char *text_a = gsk_path_to_string((GskPath *)a);
+	char *text_b = gsk_path_to_string((GskPath *)b);
+	gboolean equal = !strcmp(text_a, text_b);
+	g_free(text_a);
+	g_free(text_b);
+	return equal;
+#endif
 }
 
 /* the entry of key in the current generation, moved there from the one before if needed */
