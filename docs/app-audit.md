@@ -246,7 +246,7 @@ Result: not usable yet, but sign-in and the first steps are open to testing. The
 
 | Feature | State | Evidence |
 |---|---|---|
-| Start | `wrong` | Since engine `df8e83c7` the start crash (`Objects.checkIndex`) is gone; the app shows its own error page "something went wrong" (`RetryActivity`, `ServerProblem`) after the environment checks, without a lookup of any ING server; **Try again** repeats it. Cause unknown ([app status](apps.md)) |
+| Start | `wrong` | Since engine `df8e83c7` the start crash (`Objects.checkIndex`) is gone; the app shows its own error page "something went wrong" (`RetryActivity`, `ServerProblem`) after the environment checks, without a lookup of any ING server; **Try again** repeats it. Cause: `KeyPairGenerator.getInstance("EC")` without a provider gets ATL's `AndroidKeyStore` generator, which is registered first and refuses an `ECGenParameterSpec` ([app status](apps.md)) |
 | Device checks (native guard `libe7f7.so`, ING's environment checks, RootBeer, IBM Trusteer) | `untested` | The guard loads and RootBeer's search for `su` runs; the app ends before any verdict. Trusteer reports to ING's server. A refusal would need a disguise: owner's choice |
 | Play Integrity, SafetyNet | `untested` | No client class or service name in the dex strings (strings are encrypted, so not excluded) |
 | Welcome screen, login, app activation for an account | `untested` | Not reached; needs the owner's account. `KeyInfo.isInsideSecureHardware` is asked at start and answers false (software keys) |
