@@ -19,7 +19,9 @@ rm -rf "$work/data"
 mkdir -p "$work/data" "$work/cache"
 # not in the build directory: WebKit's sandbox mounts every directory of
 # LD_LIBRARY_PATH read-only, and its D-Bus proxy needs a socket in here
-run=$(mktemp -d)
+# a fixed path, not $TMPDIR: mounts() compares with /proc/self/mounts, and a
+# symlink or double slash in the path would hide a live mount from it
+run=$(mktemp -d /tmp/atl-conformance.XXXXXX)
 pid=
 mounts() { awk -v dir="$run/" 'index($2, dir) == 1 { print $2 }' /proc/self/mounts; }
 cleanup() {
@@ -31,7 +33,7 @@ cleanup() {
 		fusermount3 -uz "$mount" 2>/dev/null || true
 	done
 	# one that is still there may show the user's files
-	[ -n "$(mounts)" ] || rm -rf "$run"
+	[ -n "$(mounts)" ] || rm -rf "$run" || true
 }
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM

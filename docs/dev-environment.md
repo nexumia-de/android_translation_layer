@@ -511,6 +511,9 @@ at its top, next to the other versions. ART's pin is the head of
 [art_standalone#23](https://github.com/nexumia-de/art_standalone/pull/23),
 without which ART does not compile with Ubuntu's GCC 13. It must move to
 the merge commit on `phosh` once that pull request is merged.
+Until then a checkout of art_standalone at `phosh` fails the same way
+(`fake_log_device.c: unknown type name 'bool'`): check out that pull
+request's branch in it and run the script again.
 
 ## Tests in the container
 
@@ -549,7 +552,8 @@ pictures with the engine's:
   behind it instead of black
   (`gtk_graphics_offload_set_black_background()`, GTK 4.16);
 - layers and rectangles with a transfer mode (`PorterDuffXfermode`) other
-  than `SRC_OVER` are left out, and bitmaps are drawn without it (GTK 4.22,
+  than `SRC_OVER` are left out, and bitmaps with `CLEAR` or `DST_OUT` are
+  not drawn (GTK 4.22,
   the failing test above);
 - in the launcher, button rows are plain rows with the title at the start,
   and the spinner is GTK's (`adw_compat.h`, libadwaita 1.6).
