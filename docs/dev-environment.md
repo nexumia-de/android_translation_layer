@@ -229,6 +229,16 @@ Details that are not obvious:
 - bionic_translation reads its configuration from
   `$XDG_DATA_DIRS/bionic_translation/cfg.d`, so `~/.local/share` must be
   in `XDG_DATA_DIRS` at runtime.
+- The script's ART is upstream's. The conformance tests `Java9Test`,
+  `BufferTest` and `AppUpdateTest#testEmptySslParameters` need the fork's:
+  run the step `art` with
+  `ART_URL=https://github.com/nexumia-de/art_standalone.git` and the
+  `ART_COMMIT` of `tools/cloud-setup.sh`.
+- ATL built against an ART with the `Buffer` methods of 2027-01-01 does not
+  start on an older ART, because `javac` links ATL's own calls to them
+  (`NoSuchMethodError: No virtual method position(I)Ljava/nio/ByteBuffer;`).
+  An older ATL runs on a newer ART. `ninja` does not notice another ART:
+  after changing it, run `meson setup --wipe builddir`.
 
 # Running ATL from ~/.local
 
@@ -503,19 +513,23 @@ the last run of each step.
 **Changes in the dependencies.** bionic_translation and art_standalone
 are built from the checkouts next to this one. The script takes what is
 committed there: commit, run it again, and only the changed files are
-compiled (one file of ART: 10 s). ART's large modules are built with
-`-O1 -g1` to save time, so do not measure speed here.
+compiled (one C or C++ file of ART: 10 s; a change in libcore: 2 minutes).
+After a change in libcore, `meson setup --wipe builddir` makes ATL build
+against it. ART's large modules are built with `-O1 -g1` to save time, so
+do not measure speed here.
 
 Without these checkouts the script builds the forks at the commits pinned
 at its top, next to the other versions. ART's pin must contain
 [art_standalone#23](https://github.com/nexumia-de/art_standalone/pull/23),
 without which ART does not compile with Ubuntu's GCC 13
-(`fake_log_device.c: unknown type name 'bool'`).
+(`fake_log_device.c: unknown type name 'bool'`), and the Java 9 methods
+of libcore, without which the conformance tests `Java9Test` and
+`BufferTest` fail.
 
 ## Tests in the container
 
 State of 2027-01-01: 8 of the 9 meson tests pass. `conformance` fails,
-with 191 of its 194 tests passed:
+with 199 of its 202 tests passed:
 
 | Failing test | Cause |
 |---|---|
@@ -672,8 +686,13 @@ a commit of `phosh` and publishes a signed apk repository at
 `https://apk.nexumia.de/edge` (tag `@nexumia`); how it works is in that
 repository's `docs/repository.md`. After a fix is merged into `phosh`,
 its daily update check (or `scripts/update.sh android-translation-layer`
-there) moves the pin. Alpine's own `android-translation-layer` lacks the
-fork's fixes. The owner runs root commands themselves with `sudo`.
+there) moves the pin. It needs the `art_standalone` of the same
+repository: it does not start on an older one than it was built against
+([details](#building-into-local)), and `apk upgrade` alone keeps Alpine's
+`art_standalone`, because the package's dependency names no version. Once:
+`sudo apk add art_standalone@nexumia`; `apk policy art_standalone` shows
+which one is installed. Alpine's own `android-translation-layer`
+lacks the fork's fixes. The owner runs root commands themselves with `sudo`.
 # Tests with the owner on the real screen
 
 The headless display has one pointer and no hardware: several fingers at
@@ -736,7 +755,7 @@ Tested from the cloud dev container on 2026-10-28:
 | `mirror.postmarketos.org` | postmarketOS packages | connection failed |
 | `community.e.foundation`, `community.iode.tech`, `discuss.grapheneos.org`, `forum.sailfishos.org` | App compatibility reports from de-Googled Android systems (Duolingo login) | blocked by the proxy (`403`) until added to the cloud environment on 2026-11-08; Discourse threads read as `<thread url>.json`, Flarum as `/api/posts?filter[discussion]=<id>` |
 
-Tested from a cloud session on 2027-01-01, all but the last three rows
+Tested from a cloud session on 2027-01-01, all but the last four rows
 needed by `tools/cloud-setup.sh`:
 
 | Host | Used for | State |
@@ -747,6 +766,7 @@ needed by `tools/cloud-setup.sh`:
 | `gitlab.com` | libopensles-standalone | reachable |
 | `repo.maven.apache.org`, `repo1.maven.org` | `-Ddownload_tool_deps=true` | answered `429` (too many requests); the script installs these Java libraries from Ubuntu instead |
 | `gitlab.gnome.org` | GTK's source code | blocked by the proxy (`403`); the GitHub mirror `GNOME/gtk` works |
+| `android.googlesource.com` | AOSP's source code | blocked by the proxy (`403`); for libcore `git fetch` from `https://github.com/LineageOS/android_libcore` works (branch `lineage-18.1` is Android 11 and has AOSP's commits, `lineage-21.0` is Android 14) |
 | `android.clients.google.com`, `auroraoss.com` | Google Play downloads with Aurora Store's anonymous login, to get an app's APK for the static list | allowed since 2027-01-01; `auroraoss.com/api/auth` itself answers requests from the cloud container with Cloudflare's block page (`403`), so no anonymous login and no Play download there. Get Play apps on the phone |
 
 The phone itself has unrestricted network access.

@@ -47,6 +47,14 @@ A test belongs here when:
 - it needs no display, account, network or permission dialog;
 - it passes on Android; the workflow `Conformance on Android` checks that.
 
+Methods of the Java library that are newer than the APK's minSdk (21) are
+called by reflection, as in `Java9Test`. For a lower minSdk d8 replaces
+direct calls of many of them (`List.of`, `Objects.checkIndex`) with its own
+copies, and the run on Android would test those. A test that needs only
+`java.*` and JUnit also runs on OpenJDK 21, whose collections are close to
+Android 14's; it found an assertion that only Android 11's pass
+(`List.of(...).get()` throws a subclass of the documented exception since).
+
 # Running it
 
 In ATL, with the other tests (the phone needs the environment of

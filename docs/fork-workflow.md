@@ -207,6 +207,8 @@ a commit is added, sent or merged.
 | `api-impl: Canvas: matrix calls on a canvas without bitmap` (HeliBoard aborted after a long press) | 10 lines | kept |
 | `api-impl: MediaPlayer: open the GStreamer pipeline on first use, release it after playback` (a pipeline, GL context and 7 threads per sound effect at start; #118) | 110 lines | kept, untested |
 | `linker: write-protect code segments again after relocation` (bionic_translation; app library code stayed `rwxp` on 64-bit because the range was kept in 32-bit fields; nexumia-de/bionic_translation#7) | 25 lines | kept |
+| `libcore: add Java 9's collection factories and Objects checks (API 30)` (art_standalone; backport of AOSP's 72d94d47ac32) | 3100 lines (AOSP, unchanged) | kept |
+| `libcore: add the covariant *Buffer methods (API 29)` (art_standalone; AOSP's d708f23a17ac, written out because dx does not know `@CovariantReturnType`) | 330 lines | kept |
 
 Commit ids are those on `phosh`; cherry-pick them from there.
 

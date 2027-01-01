@@ -242,11 +242,11 @@ Result: not usable yet, but sign-in and the first steps are open to testing. The
 
 # ING Deutschland
 
-`de.ingdiba.bankingapp` 2026.25.1 (240231), minSdk 30. Headless only (2027-01-01, engine `9cb1f45d`, empty data, no login, no disguise); static list against `0e18b4eb`. The app ends about 4 s after its start on a missing Java library method, before any screen, so every row below the first is from the APK alone. Its own code is almost entirely obfuscated (`o.`): use the `obfuscated` column of the snapshot. Causes and the protection: [app status](apps.md).
+`de.ingdiba.bankingapp` 2026.25.1 (240231), minSdk 30. Headless only (2027-01-01, engine `9cb1f45d`, empty data, no login, no disguise); static list against `0e18b4eb`. The app ended about 4 s after its start on a missing Java library method, before any screen, so every row below the first is from the APK alone. That method and six more entries of the list (`List.of`, `Set.of`, and `ByteBuffer`'s `position`, `clear` and `rewind` with the return type `ByteBuffer`) are in art_standalone since 2027-01-01; the app was not started with them yet. Its own code is almost entirely obfuscated (`o.`): use the `obfuscated` column of the snapshot. Causes and the protection: [app status](apps.md).
 
 | Feature | State | Evidence |
 |---|---|---|
-| Start | `missing` | `NoSuchMethodError` for `java.util.Objects.checkIndex(int, int)` while `WelcomeActivity` is composed; black window, exit status 10, twice. 669 call sites on the static list |
+| Start | `untested` | Ended with `NoSuchMethodError` for `java.util.Objects.checkIndex(int, int)` while `WelcomeActivity` was composed (black window, exit status 10, twice; 669 call sites on the static list). ART has the method now; not started again |
 | Device checks (native guard `libe7f7.so`, ING's environment checks, RootBeer, IBM Trusteer) | `untested` | The guard loads and RootBeer's search for `su` runs; the app ends before any verdict. Trusteer reports to ING's server. A refusal would need a disguise: owner's choice |
 | Play Integrity, SafetyNet | `untested` | No client class or service name in the dex strings (strings are encrypted, so not excluded) |
 | Welcome screen, login, app activation for an account | `untested` | Not reached; needs the owner's account. `KeyInfo.isInsideSecureHardware` is asked at start and answers false (software keys) |
