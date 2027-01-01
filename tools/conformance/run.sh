@@ -15,11 +15,15 @@ shift
 command -v cage >/dev/null && command -v dbus-run-session >/dev/null || { echo "cage or dbus-run-session not found, skipped"; exit 77; }
 
 work=$build/conformance
-rm -rf "$work/data" "$work/run"
-mkdir -p "$work/data" "$work/run" "$work/cache"
-chmod 700 "$work/run"
+rm -rf "$work/data"
+mkdir -p "$work/data" "$work/cache"
+# not in the build directory: WebKit's sandbox mounts every directory of
+# LD_LIBRARY_PATH read-only, and its D-Bus proxy needs a socket in here
+run=$(mktemp -d)
+# -xdev: the document portal may still have the user's files mounted in there
+trap 'find "$run" -xdev -delete 2>/dev/null || true' EXIT
 cd "$build"
-XDG_RUNTIME_DIR=$work/run XDG_CACHE_HOME=$work/cache ANDROID_APP_DATA_DIR=$work/data \
+XDG_RUNTIME_DIR=$run XDG_CACHE_HOME=$work/cache ANDROID_APP_DATA_DIR=$work/data \
 	RUN_FROM_BUILDDIR=1 LD_LIBRARY_PATH=$build:${LD_LIBRARY_PATH:-} \
 	WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 \
 	timeout 300 cage -- dbus-run-session -- ./android-translation-layer \
