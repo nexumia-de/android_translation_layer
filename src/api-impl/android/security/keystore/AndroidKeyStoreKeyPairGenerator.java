@@ -18,6 +18,8 @@ public class AndroidKeyStoreKeyPairGenerator extends KeyPairGeneratorSpi {
 	private final String algorithm;
 	private KeyGenParameterSpec spec;
 	private SecureRandom random;
+	/* set when the app did not ask for a keystore key, see plain() */
+	private KeyPairGenerator plain;
 
 	protected AndroidKeyStoreKeyPairGenerator(String algorithm) {
 		this.algorithm = algorithm;
@@ -35,17 +37,44 @@ public class AndroidKeyStoreKeyPairGenerator extends KeyPairGeneratorSpi {
 		}
 	}
 
+	/* This provider comes first, so KeyPairGenerator.getInstance("EC") without a provider lands
+	 * here, where Android hands out Conscrypt's generator. The fail-over of KeyPairGenerator
+	 * skips Conscrypt's and BouncyCastle's generators (they extend KeyPairGenerator), so a
+	 * refusal here would reach the app: generate an ordinary key pair instead. */
+	private KeyPairGenerator plain() {
+		try {
+			return Software.keyPairGenerator(algorithm);
+		} catch (GeneralSecurityException e) {
+			throw new ProviderException(e);
+		}
+	}
+
 	@Override
 	public void initialize(AlgorithmParameterSpec params, SecureRandom random) throws InvalidAlgorithmParameterException {
-		if (!(params instanceof KeyGenParameterSpec))
-			throw new InvalidAlgorithmParameterException("KeyGenParameterSpec required");
+		if (!(params instanceof KeyGenParameterSpec)) {
+			KeyPairGenerator generator = plain();
+			if (random != null)
+				generator.initialize(params, random);
+			else
+				generator.initialize(params);
+			this.plain = generator;
+			this.spec = null;
+			return;
+		}
+		this.plain = null;
 		this.spec = (KeyGenParameterSpec)params;
 		this.random = random;
 	}
 
 	@Override
 	public void initialize(int keysize, SecureRandom random) {
-		throw new IllegalArgumentException("AndroidKeyStore needs a KeyGenParameterSpec with an alias");
+		KeyPairGenerator generator = plain();
+		if (random != null)
+			generator.initialize(keysize, random);
+		else
+			generator.initialize(keysize);
+		this.plain = generator;
+		this.spec = null;
 	}
 
 	/* Android's defaults: RSA with 2048 bit, EC on P-256; an EC key size
@@ -68,8 +97,12 @@ public class AndroidKeyStoreKeyPairGenerator extends KeyPairGeneratorSpi {
 
 	@Override
 	public KeyPair generateKeyPair() {
-		if (spec == null)
-			throw new IllegalStateException("not initialized");
+		if (spec == null) {
+			/* not initialised: the generator's defaults, as java.security.KeyPairGenerator does */
+			if (plain == null)
+				plain = plain();
+			return plain.generateKeyPair();
+		}
 		if (spec.isStrongBoxBacked())
 			throw new StrongBoxUnavailableException("No StrongBox available");
 		KeyAuthorizations auth = KeyAuthorizations.of(spec);
