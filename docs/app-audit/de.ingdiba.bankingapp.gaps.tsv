@@ -1,0 +1,1374 @@
+kind	feature	missing	app	obfuscated	libraries
+method	Java library	java.util.Objects.checkIndex:(II)I	92	577	
+stub	Views and widgets	android.view.View.setContentDescription:(Ljava/lang/CharSequence;)V	54	457	com.miteksystems 13, com.google 9, androidx.appcompat 4
+stub	Audio and video	android.media.AudioTrack.getMinVolume:()F	84	244	org.bouncycastle 31, com.google 22, io.sentry 17, com.miteksystems 9, kotlin.reflect 9, com.twilio 8, com.fasterxml 5, kotlinx.serialization 3, org.jmrtd 2, com.trusteer 2, com.caverock 1, com.davemorrissey 1, kotlinx.coroutines 1, com.lightstreamer 1, org.qtproject 1
+stub	App framework	android.os.Parcel.recycle:()V	0	255	com.google 100, com.governikus 24, android.support 2
+stub	Views and widgets	android.view.View.getContentDescription:()Ljava/lang/CharSequence;	15	108	com.google 7, com.miteksystems 5, androidx.appcompat 2
+stub	Views and widgets	android.view.View.clearAnimation:()V	8	99	androidx.swiperefreshlayout 7, com.google 4, androidx.recyclerview 3
+stub	Views and widgets	android.view.View.getLayoutDirection:()I	0	72	com.google 42, androidx.appcompat 6, androidx.coordinatorlayout 5, androidx.camera 3, androidx.gridlayout 3, androidx.constraintlayout 1, androidx.recyclerview 1
+class	Camera	android.media.Image$Plane	0	71	com.google 21, androidx.camera 9
+stub	Views and widgets	android.view.View.clearFocus:()V	0	57	androidx.appcompat 8, androidx.compose 3, com.google 3, androidx.fragment 1, androidx.viewpager2 1, org.qtproject 1
+stub	Views and widgets	android.view.View.sendAccessibilityEvent:(I)V	2	51	com.miteksystems 9, com.google 4, androidx.drawerlayout 2, androidx.slidingpanelayout 2, androidx.recyclerview 1
+stub	Accessibility	android.view.accessibility.AccessibilityManager.isEnabled:()Z	2	39	org.qtproject 4, androidx.preference 3, com.google 2, androidx.recyclerview 1
+stub	Views and widgets	android.view.View.announceForAccessibility:(Ljava/lang/CharSequence;)V	4	36	com.miteksystems 1
+stub	Views and widgets	android.view.View.setAccessibilityHeading:(Z)V	3	29	com.miteksystems 2, androidx.preference 1
+stub	Accessibility	android.view.accessibility.AccessibilityManager.isTouchExplorationEnabled:()Z	2	28	com.google 3, com.trusteer 1, org.qtproject 1
+stub	Views and widgets	android.widget.TextView.setFilters:([Landroid/text/InputFilter;)V	1	29	androidx.databinding 1
+stub	Views and widgets	android.view.View.playSoundEffect:(I)V	0	29	androidx.compose 1, androidx.appcompat 1, androidx.viewpager 1, com.google 1
+stub	Views and widgets	android.view.View.setOnFocusChangeListener:(Landroid/view/View$OnFocusChangeListener;)V	0	29	com.google 2, androidx.appcompat 1
+stub	Graphics	android.graphics.Paint.setAntiAlias:(Z)V	0	27	androidx.constraintlayout 5, com.davemorrissey 1, com.google 1, com.github 1
+stub	Views and widgets	android.view.View.isInEditMode:()Z	2	22	com.airbnb 4, androidx.constraintlayout 3, androidx.coordinatorlayout 3, androidx.camera 2, androidx.recyclerview 2, androidx.fragment 1, androidx.drawerlayout 1, com.google 1
+class	Camera	android.hardware.camera2.params.StreamConfigurationMap	0	24	androidx.camera 7
+stub	Views and widgets	android.view.View.setWillNotDraw:(Z)V	0	22	com.google 7, androidx.recyclerview 3, androidx.viewpager 2, androidx.coordinatorlayout 1, androidx.compose 1, androidx.core 1, androidx.swiperefreshlayout 1, com.github 1, androidx.drawerlayout 1, androidx.slidingpanelayout 1
+stub	Graphics	android.graphics.Paint.setLetterSpacing:(F)V	0	20	com.google 4
+stub	Views and widgets	android.view.View.setAccessibilityDelegate:(Landroid/view/View$AccessibilityDelegate;)V	0	20	com.trusteer 1, org.qtproject 1
+method	Java library	java.util.List.of:(Ljava/lang/Object;)Ljava/util/List;	0	20	androidx.core 1
+stub	Views and widgets	android.view.View.requestApplyInsets:()V	0	19	com.google 1, org.qtproject 1
+class	Audio and video	android.media.EncoderProfiles$VideoProfile	0	19	
+stub	Views and widgets	android.widget.TextView.setImeOptions:(I)V	0	18	androidx.appcompat 5
+class	Printing	android.graphics.pdf.PdfRenderer	4	14	
+class	Audio and video	android.media.metrics.TrackChangeEvent$Builder	0	18	
+stub	Views and widgets	android.app.Activity.overridePendingTransition:(II)V	1	16	
+class	Audio and video	android.media.CamcorderProfile	0	17	
+stub	Views and widgets	android.widget.EdgeEffect.finish:()V	0	16	androidx.core 2, androidx.recyclerview 2, androidx.viewpager 2
+class	Graphics	android.graphics.YuvImage	0	16	com.miteksystems 3
+stub	Views and widgets	android.view.ViewGroup.setTouchscreenBlocksFocus:(Z)V	0	16	com.google 3
+class	Audio and video	android.media.metrics.PlaybackMetrics$Builder	0	16	
+class	Audio and video	android.view.SurfaceControl$Transaction	0	15	androidx.media3 2
+stub	Views and widgets	android.view.View.performAccessibilityAction:(ILandroid/os/Bundle;)Z	0	15	androidx.viewpager2 1, org.qtproject 1
+stub	Views and widgets	android.view.View.getWindowVisibility:()I	0	15	io.sentry 1
+class	Camera	android.hardware.camera2.params.InputConfiguration	0	15	
+class	Text input	android.view.textclassifier.TextClassification	0	15	
+method	Camera	android.media.Image.getPlanes:()[Landroid/media/Image$Plane;	0	14	androidx.camera 9, com.google 1
+field	Camera	android.hardware.camera2.CameraCharacteristics.LENS_FACING	0	14	androidx.camera 6
+stub	Views and widgets	android.view.View.setTooltipText:(Ljava/lang/CharSequence;)V	0	14	com.google 4
+stub	Graphics	android.graphics.Paint.descent:()F	0	14	com.google 1
+class	Audio and video	android.media.EncoderProfiles$AudioProfile	0	14	
+stub	Views and widgets	android.view.View.getMeasuredState:()I	0	13	androidx.appcompat 8, androidx.coordinatorlayout 1, androidx.viewpager2 1
+stub	Views and widgets	android.view.View.findViewsWithText:(Ljava/util/ArrayList;Ljava/lang/CharSequence;I)V	0	13	
+stub	Views and widgets	android.widget.TextView.setMovementMethod:(Landroid/text/method/MovementMethod;)V	0	13	
+stub	Views and widgets	android.view.VelocityTracker.recycle:()V	1	11	androidx.core 4, com.google 3, androidx.slidingpanelayout 3, com.github 2, androidx.constraintlayout 1, androidx.viewpager 1, io.sentry 1, androidx.drawerlayout 1
+stub	Views and widgets	android.widget.TextView.setEllipsize:(Landroid/text/TextUtils$TruncateAt;)V	0	12	androidx.appcompat 2, org.qtproject 1
+class	Printing	android.graphics.pdf.PdfRenderer$Page	0	12	
+stub	Views and widgets	android.view.MotionEvent.getClassification:()I	0	12	
+stub	App framework	android.os.Process.myUid:()I	1	10	io.sentry 5, com.google 3, com.trusteer 3, androidx.appcompat 2, com.twilio 2, org.qtproject 1
+stub	Views and widgets	android.view.View.setAccessibilityLiveRegion:(I)V	0	11	com.google 4, com.miteksystems 1
+class	Views and widgets	android.app.RemoteAction	0	11	
+stub	Views and widgets	android.view.View.getApplicationWindowToken:()Landroid/os/IBinder;	0	11	
+class	Text input	android.view.inputmethod.HandwritingGesture	0	11	
+stub	Views and widgets	android.view.View.canScrollVertically:(I)Z	3	7	androidx.recyclerview 10, com.google 9, androidx.constraintlayout 1, androidx.swiperefreshlayout 1, androidx.viewpager2 1
+stub	Views and widgets	android.view.MotionEvent.findPointerIndex:(I)I	0	10	androidx.viewpager 5, androidx.swiperefreshlayout 4, androidx.core 3, io.sentry 3, androidx.recyclerview 2
+stub	Views and widgets	android.widget.EdgeEffect.setSize:(II)V	0	10	androidx.recyclerview 8, androidx.core 2, androidx.viewpager 2
+stub	Views and widgets	android.app.Activity.getCurrentFocus:()Landroid/view/View;	0	10	com.google 1
+stub	Views and widgets	android.view.ViewGroup.setClipToPadding:(Z)V	0	10	androidx.recyclerview 1
+class	Camera	android.hardware.camera2.MultiResolutionImageReader	0	10	
+class	Views and widgets	android.text.InputFilter$AllCaps	0	10	
+class	Views and widgets	android.view.DragEvent	0	10	
+class	Text input	android.view.inputmethod.DeleteRangeGesture	0	10	
+class	Text input	android.view.inputmethod.SelectRangeGesture	0	10	
+class	Other	android.window.BackEvent	0	10	
+stub	Views and widgets	android.view.View.setLayerType:(ILandroid/graphics/Paint;)V	0	9	com.github 2, androidx.viewpager 1, com.google 1, androidx.slidingpanelayout 1
+stub	Views and widgets	android.view.View.setClipBounds:(Landroid/graphics/Rect;)V	0	9	com.google 2
+field	Camera	android.hardware.camera2.CaptureResult.CONTROL_AF_STATE	0	9	
+class	Audio and video	android.media.AudioProfile	0	9	
+stub	Animation	android.view.animation.Animation.setFillAfter:(Z)V	4	5	
+stub	Views and widgets	android.widget.TextView.setHeight:(I)V	0	9	
+stub	Animation	android.view.animation.Animation.setInterpolator:(Landroid/view/animation/Interpolator;)V	0	8	androidx.swiperefreshlayout 2, org.qtproject 1
+stub	Graphics	android.graphics.SurfaceTexture.setDefaultBufferSize:(II)V	0	8	androidx.camera 1, io.sentry 1
+stub	Network	android.net.TrafficStats.clearThreadStatsTag:()V	0	8	io.sentry 1
+stub	Views and widgets	android.view.View.setForeground:(Landroid/graphics/drawable/Drawable;)V	0	8	androidx.appcompat 1
+class	Camera	android.hardware.camera2.params.MultiResolutionStreamInfo	0	8	
+class	Audio and video	android.media.ApplicationMediaCapabilities$Builder	0	8	
+class	Audio and video	android.media.EncoderProfiles	0	8	
+class	Camera	android.media.ImageReader$Builder	0	8	
+method	Camera	android.media.ImageReader.newInstance:(IIII)Landroid/media/ImageReader;	0	8	
+class	Views and widgets	android.text.style.TtsSpan$DigitsBuilder	0	8	
+stub	Views and widgets	android.view.View.saveHierarchyState:(Landroid/util/SparseArray;)V	0	8	
+class	Text input	android.view.inputmethod.DeleteGesture	0	8	
+class	Text input	android.view.inputmethod.SelectGesture	0	8	
+stub	Audio and video	android.media.AudioManager.getMode:()I	1	6	tvo.webrtc 7, com.trusteer 2, com.twilio 1
+field	Camera	android.hardware.camera2.CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP	0	7	androidx.camera 2
+stub	Views and widgets	android.view.View.setLayoutDirection:(I)V	0	7	androidx.appcompat 1, androidx.viewpager2 1
+stub	Views and widgets	android.app.ActivityOptions.toBundle:()Landroid/os/Bundle;	0	7	com.google 1
+field	Camera	android.hardware.camera2.CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL	0	7	androidx.camera 1
+field	Camera	android.hardware.camera2.CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES	0	7	androidx.camera 1
+stub	Views and widgets	android.view.View.restoreHierarchyState:(Landroid/util/SparseArray;)V	0	7	androidx.fragment 1
+stub	Views and widgets	android.view.Window.requestFeature:(I)Z	2	5	androidx.appcompat 1
+class	Graphics	android.graphics.ColorSpace$Rgb	0	7	
+stub	Graphics	android.graphics.Paint.getTextScaleX:()F	0	7	
+stub	Graphics	android.graphics.Paint.getTextSkewX:()F	0	7	
+field	Camera	android.hardware.camera2.CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE	0	7	
+class	Camera	android.hardware.camera2.CameraExtensionCharacteristics	0	7	
+class	Audio and video	android.media.metrics.PlaybackErrorEvent$Builder	0	7	
+stub	Views and widgets	android.view.View.setAccessibilityTraversalBefore:(I)V	0	7	
+stub	Views and widgets	android.view.View.setFocusable:(I)V	0	7	
+stub	Views and widgets	android.view.Window.setNavigationBarContrastEnforced:(Z)V	2	5	
+stub	Accessibility	android.view.accessibility.AccessibilityManager.sendAccessibilityEvent:(Landroid/view/accessibility/AccessibilityEvent;)V	0	7	
+stub	Sensors	android.hardware.display.DisplayManager.unregisterDisplayListener:(Landroid/hardware/display/DisplayManager$DisplayListener;)V	0	6	androidx.camera 1, com.miteksystems 1, org.qtproject 1
+stub	Audio and video	android.media.MediaCodec.setParameters:(Landroid/os/Bundle;)V	0	6	androidx.camera 2
+field	Camera	android.hardware.camera2.CaptureResult.CONTROL_AE_STATE	0	6	androidx.camera 1
+stub	Animation	android.animation.LayoutTransition.enableTransitionType:(I)V	0	6	
+stub	Graphics	android.graphics.Paint.setStrokeMiter:(F)V	0	6	
+stub	Graphics	android.graphics.Paint.setTextSkewX:(F)V	0	6	
+class	Audio and video	android.media.AudioDescriptor	0	6	
+class	Audio and video	android.media.LoudnessCodecController	0	6	
+class	Audio and video	android.media.MediaCodecInfo$VideoCapabilities$PerformancePoint	0	6	
+class	Audio and video	android.media.metrics.PlaybackSession	0	6	
+class	Audio and video	android.media.session.MediaController$PlaybackInfo	0	6	
+class	Printing	android.print.PrintAttributes$Builder	0	6	
+class	Views and widgets	android.view.ContentInfo$Builder	0	6	
+class	Audio and video	android.view.SurfaceControl$Builder	0	6	
+stub	Views and widgets	android.view.View.setSaveEnabled:(Z)V	1	5	
+method	Views and widgets	android.widget.GridView.getNumColumns:()I	0	6	
+stub	Views and widgets	android.widget.TextView.setPaintFlags:(I)V	0	6	
+class	Java library	java.beans.ConstructorProperties	0	6	
+stub	Views and widgets	android.view.View.setAnimation:(Landroid/view/animation/Animation;)V	0	5	com.miteksystems 13
+stub	App framework	android.os.Process.setThreadPriority:(I)V	0	5	tvo.webrtc 4, com.google 2, androidx.loader 1, com.twilio 1
+stub	Graphics	android.graphics.drawable.RippleDrawable.setColor:(Landroid/content/res/ColorStateList;)V	0	5	com.google 4
+stub	Sensors	android.hardware.display.DisplayManager.registerDisplayListener:(Landroid/hardware/display/DisplayManager$DisplayListener;Landroid/os/Handler;)V	0	5	com.miteksystems 2, androidx.camera 1, org.qtproject 1
+stub	Views and widgets	android.view.View.setOnKeyListener:(Landroid/view/View$OnKeyListener;)V	0	5	androidx.appcompat 1, androidx.preference 1
+stub	Views and widgets	android.view.View.unscheduleDrawable:(Landroid/graphics/drawable/Drawable;)V	0	5	com.airbnb 1
+stub	Graphics	android.graphics.Paint.setHinting:(I)V	0	5	
+stub	Graphics	android.graphics.SurfaceTexture.updateTexImage:()V	0	5	
+field	Camera	android.hardware.camera2.CaptureRequest.CONTROL_AF_TRIGGER	0	5	
+field	Camera	android.hardware.camera2.CaptureResult.CONTROL_AWB_STATE	0	5	
+stub	Camera	android.hardware.camera2.CaptureResult.getFrameNumber:()J	0	5	
+stub	Audio and video	android.media.AudioTrack.isOffloadedPlayback:()Z	0	5	
+class	Audio and video	android.media.metrics.NetworkEvent$Builder	0	5	
+class	Audio and video	android.media.metrics.PlaybackStateEvent$Builder	0	5	
+class	Views and widgets	android.view.ContentInfo	0	5	
+class	Views and widgets	android.view.ScrollCaptureSession	0	5	
+stub	Views and widgets	android.view.View.getAnimation:()Landroid/view/animation/Animation;	0	5	
+stub	Views and widgets	android.view.View.setAccessibilityTraversalAfter:(I)V	2	3	
+class	Text input	android.view.inputmethod.InputContentInfo	0	5	
+stub	Views and widgets	android.widget.CheckedTextView.setCheckMarkDrawable:(Landroid/graphics/drawable/Drawable;)V	0	5	
+class	Views and widgets	android.widget.Chronometer	0	5	
+stub	Views and widgets	android.widget.TextView.getPaintFlags:()I	0	5	
+stub	Views and widgets	android.widget.TextView.setCursorVisible:(Z)V	0	5	
+stub	Views and widgets	android.widget.TextView.setLetterSpacing:(F)V	4	1	
+stub	Views and widgets	android.widget.TextView.setTextIsSelectable:(Z)V	0	5	
+stub	App framework	android.os.StrictMode.setThreadPolicy:(Landroid/os/StrictMode$ThreadPolicy;)V	0	4	com.google 12
+stub	Views and widgets	android.view.View.bringToFront:()V	0	4	androidx.swiperefreshlayout 6, com.google 3
+stub	Network	android.net.ConnectivityManager.unregisterNetworkCallback:(Landroid/net/ConnectivityManager$NetworkCallback;)V	0	4	com.trusteer 2, io.sentry 1, com.twilio 1, org.qtproject 1
+stub	Views and widgets	android.app.Dialog.setOnCancelListener:(Landroid/content/DialogInterface$OnCancelListener;)V	0	4	com.google 2, org.qtproject 1
+stub	App framework	android.content.Context.registerComponentCallbacks:(Landroid/content/ComponentCallbacks;)V	0	4	com.twilio 1, io.sentry 1, com.google 1
+stub	App framework	android.content.Context.unbindService:(Landroid/content/ServiceConnection;)V	0	4	com.google 2, com.governikus 1
+stub	Views and widgets	android.view.Window.setSoftInputMode:(I)V	0	4	org.qtproject 3
+stub	Views and widgets	android.view.WindowInsets.getRoundedCorner:(I)Landroid/view/RoundedCorner;	0	4	com.google 2, androidx.core 1
+stub	Views and widgets	android.widget.ImageView.setImageMatrix:(Landroid/graphics/Matrix;)V	0	4	com.google 2, com.canhub 1
+stub	App framework	android.content.Context.unregisterComponentCallbacks:(Landroid/content/ComponentCallbacks;)V	0	4	com.twilio 1, io.sentry 1
+stub	Views and widgets	android.view.View.getForeground:()Landroid/graphics/drawable/Drawable;	0	4	com.google 2
+stub	Accessibility	android.view.accessibility.AccessibilityManager.addTouchExplorationStateChangeListener:(Landroid/view/accessibility/AccessibilityManager$TouchExplorationStateChangeListener;)Z	1	3	com.google 2
+stub	Accessibility	android.view.accessibility.AccessibilityManager.removeTouchExplorationStateChangeListener:(Landroid/view/accessibility/AccessibilityManager$TouchExplorationStateChangeListener;)Z	0	4	com.google 2
+stub	Camera	android.hardware.camera2.CameraCharacteristics.get:(Landroid/hardware/camera2/CameraCharacteristics$Key;)Ljava/lang/Object;	0	4	com.trusteer 1
+stub	Audio and video	android.media.AudioManager.playSoundEffect:(I)V	0	4	androidx.appcompat 1
+stub	Views and widgets	android.view.View.getFocusedRect:(Landroid/graphics/Rect;)V	0	4	androidx.compose 1
+stub	Views and widgets	android.view.View.requestRectangleOnScreen:(Landroid/graphics/Rect;)Z	0	4	androidx.compose 1
+stub	Views and widgets	android.view.View.setDefaultFocusHighlightEnabled:(Z)V	0	4	org.qtproject 1
+stub	Views and widgets	android.view.ViewGroup.endViewTransition:(Landroid/view/View;)V	0	4	androidx.fragment 1
+stub	Accessibility	android.view.accessibility.AccessibilityManager.addAccessibilityStateChangeListener:(Landroid/view/accessibility/AccessibilityManager$AccessibilityStateChangeListener;)Z	0	4	org.qtproject 1
+stub	Views and widgets	android.widget.TextView.getImeOptions:()I	0	4	androidx.appcompat 1
+stub	Views and widgets	android.widget.TextView.getTotalPaddingLeft:()I	0	4	io.sentry 1
+stub	Animation	android.animation.LayoutTransition.disableTransitionType:(I)V	0	4	
+stub	App framework	android.content.Context.getDeviceId:()I	0	4	
+stub	App framework	android.content.pm.PackageManager.setComponentEnabledSetting:(Landroid/content/ComponentName;II)V	0	4	
+stub	Graphics	android.graphics.drawable.Drawable.setChangingConfigurations:(I)V	0	4	
+field	Camera	android.hardware.camera2.CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES	0	4	
+field	Camera	android.hardware.camera2.CameraCharacteristics.SENSOR_ORIENTATION	0	4	
+field	Camera	android.hardware.camera2.CaptureRequest.CONTROL_AE_LOCK	0	4	
+field	Camera	android.hardware.camera2.CaptureRequest.CONTROL_AE_PRECAPTURE_TRIGGER	0	4	
+field	Camera	android.hardware.camera2.CaptureRequest.CONTROL_AF_MODE	0	4	
+field	Camera	android.hardware.camera2.CaptureResult.CONTROL_AWB_MODE	0	4	
+class	Camera	android.hardware.camera2.DngCreator	0	4	
+class	Camera	android.hardware.camera2.params.DynamicRangeProfiles	0	4	
+class	App framework	android.os.NetworkOnMainThreadException	0	4	
+stub	Views and widgets	android.text.Layout.isRtlCharAt:(I)Z	0	4	
+class	Views and widgets	android.text.PrecomputedText	0	4	
+stub	Views and widgets	android.view.View.drawableHotspotChanged:(FF)V	0	4	
+stub	Views and widgets	android.view.View.getOnFocusChangeListener:()Landroid/view/View$OnFocusChangeListener;	0	4	
+stub	Views and widgets	android.view.View.setHasTransientState:(Z)V	0	4	
+stub	Views and widgets	android.view.View.setOnScrollChangeListener:(Landroid/view/View$OnScrollChangeListener;)V	0	4	
+class	Views and widgets	android.view.WindowInsetsAnimation$Bounds	0	4	
+stub	Accessibility	android.view.accessibility.AccessibilityManager.removeAccessibilityStateChangeListener:(Landroid/view/accessibility/AccessibilityManager$AccessibilityStateChangeListener;)Z	0	4	
+class	Text input	android.view.inputmethod.InsertGesture	0	4	
+class	Text input	android.view.inputmethod.RemoveSpaceGesture	0	4	
+class	Text input	android.view.textclassifier.TextClassification$Request$Builder	0	4	
+stub	Views and widgets	android.widget.TextView.getTotalPaddingRight:()I	0	4	
+class	Audio and video	android.media.AudioRecordingConfiguration	0	3	tvo.webrtc 18
+stub	Views and widgets	android.view.FocusFinder.findNextFocus:(Landroid/view/ViewGroup;Landroid/view/View;I)Landroid/view/View;	0	3	androidx.compose 5, androidx.recyclerview 4, androidx.core 3, androidx.viewpager 1
+stub	Views and widgets	android.view.View.isInTouchMode:()Z	0	3	com.google 4, androidx.compose 2, androidx.viewpager 1, androidx.slidingpanelayout 1
+stub	Views and widgets	android.widget.EdgeEffect.draw:(Landroid/graphics/Canvas;)Z	0	3	androidx.recyclerview 4, androidx.core 2, androidx.viewpager 2
+stub	Views and widgets	android.view.View.setDescendantFocusability:(I)V	0	3	androidx.core 3, androidx.recyclerview 1, androidx.viewpager 1, androidx.viewpager2 1, androidx.drawerlayout 1
+method	Views and widgets	android.view.Window$Callback.dispatchKeyEvent:(Landroid/view/KeyEvent;)Z	0	3	androidx.appcompat 2, io.sentry 2
+stub	Audio and video	android.media.MediaCrypto.release:()V	0	3	androidx.media3 3
+method	Audio and video	android.view.Surface.unlockCanvasAndPost:(Landroid/graphics/Canvas;)V	0	3	io.sentry 3
+stub	App framework	android.content.BroadcastReceiver$PendingResult.finish:()V	0	3	com.google 2
+method	Graphics	android.graphics.BitmapRegionDecoder.recycle:()V	0	3	com.davemorrissey 2
+stub	Graphics	android.graphics.Paint.setFilterBitmap:(Z)V	0	3	com.airbnb 1, com.davemorrissey 1
+stub	Audio and video	android.media.AudioManager.getRingerMode:()I	0	3	kotlinx.serialization 1, com.trusteer 1
+stub	Network	android.net.TrafficStats.setThreadStatsTag:(I)V	0	3	io.sentry 1, com.twilio 1
+method	Views and widgets	android.view.Window$Callback.dispatchGenericMotionEvent:(Landroid/view/MotionEvent;)Z	0	3	io.sentry 2
+method	Views and widgets	android.view.Window$Callback.dispatchKeyShortcutEvent:(Landroid/view/KeyEvent;)Z	0	3	io.sentry 2
+method	Views and widgets	android.view.Window$Callback.dispatchTouchEvent:(Landroid/view/MotionEvent;)Z	0	3	io.sentry 2
+method	Views and widgets	android.view.Window$Callback.dispatchTrackballEvent:(Landroid/view/MotionEvent;)Z	0	3	io.sentry 2
+method	Views and widgets	android.view.Window$Callback.onAttachedToWindow:()V	0	3	io.sentry 2
+method	Views and widgets	android.view.Window$Callback.onDetachedFromWindow:()V	0	3	io.sentry 2
+method	Views and widgets	android.view.Window$Callback.onSearchRequested:()Z	0	3	io.sentry 2
+method	Views and widgets	android.view.Window$Callback.onSearchRequested:(Landroid/view/SearchEvent;)Z	0	3	io.sentry 2
+method	Views and widgets	android.view.Window$Callback.onWindowFocusChanged:(Z)V	0	3	io.sentry 2
+stub	Views and widgets	android.view.Window.setDecorFitsSystemWindows:(Z)V	0	3	org.qtproject 2
+stub	Views and widgets	android.widget.TextView.setHorizontallyScrolling:(Z)V	0	3	com.google 2
+stub	Graphics	android.graphics.Canvas.drawTextOnPath:(Ljava/lang/String;Landroid/graphics/Path;FFLandroid/graphics/Paint;)V	0	3	androidx.constraintlayout 1
+stub	Graphics	android.graphics.SurfaceTexture.setOnFrameAvailableListener:(Landroid/graphics/SurfaceTexture$OnFrameAvailableListener;)V	0	3	androidx.media3 1
+field	Camera	android.hardware.camera2.CameraCharacteristics.SCALER_AVAILABLE_STREAM_USE_CASES	0	3	androidx.camera 1
+field	Camera	android.hardware.camera2.CaptureRequest.CONTROL_AE_MODE	0	3	androidx.camera 1
+stub	Views and widgets	android.view.OrientationEventListener.disable:()V	0	3	androidx.camera 1
+stub	Views and widgets	android.view.RenderNode.setHasOverlappingRendering:(Z)Z	0	3	com.airbnb 1
+stub	Views and widgets	android.view.View.getWindowSystemUiVisibility:()I	0	3	androidx.core 1
+method	Views and widgets	android.app.Dialog.getLayoutInflater:()Landroid/view/LayoutInflater;	0	3	
+method	Views and widgets	android.app.DownloadManager.remove:([J)I	3	0	
+class	Views and widgets	android.app.LocaleConfig	0	3	
+class	Picture in picture	android.app.PictureInPictureUiState	0	3	
+stub	App framework	android.content.pm.PackageManager.getComponentEnabledSetting:(Landroid/content/ComponentName;)I	0	3	
+stub	Graphics	android.graphics.Paint.setFakeBoldText:(Z)V	0	3	
+stub	Graphics	android.graphics.Paint.setFontFeatureSettings:(Ljava/lang/String;)V	0	3	
+stub	Graphics	android.graphics.RenderNode.setUseCompositingLayer:(ZLandroid/graphics/Paint;)Z	0	3	
+stub	Graphics	android.graphics.drawable.Drawable.getTransparentRegion:()Landroid/graphics/Region;	0	3	
+stub	Graphics	android.graphics.drawable.Drawable.setFilterBitmap:(Z)V	0	3	
+field	Camera	android.hardware.camera2.CameraCharacteristics.CONTROL_AE_AVAILABLE_MODES	0	3	
+field	Camera	android.hardware.camera2.CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES	0	3	
+field	Camera	android.hardware.camera2.CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE	0	3	
+class	Camera	android.hardware.camera2.CameraConstrainedHighSpeedCaptureSession	0	3	
+field	Camera	android.hardware.camera2.CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE	0	3	
+field	Camera	android.hardware.camera2.CaptureRequest.CONTROL_AWB_MODE	0	3	
+field	Camera	android.hardware.camera2.CaptureResult.CONTROL_AE_MODE	0	3	
+field	Camera	android.hardware.camera2.CaptureResult.CONTROL_AF_MODE	0	3	
+field	Camera	android.hardware.camera2.CaptureResult.SENSOR_TIMESTAMP	0	3	
+stub	Camera	android.hardware.camera2.CaptureResult.get:(Landroid/hardware/camera2/CaptureResult$Key;)Ljava/lang/Object;	0	3	
+class	Camera	android.hardware.camera2.params.ExtensionSessionConfiguration	0	3	
+method	Camera	android.media.ImageReader.acquireNextImage:()Landroid/media/Image;	0	3	
+method	Camera	android.media.ImageReader.setOnImageAvailableListener:(Landroid/media/ImageReader$OnImageAvailableListener;Landroid/os/Handler;)V	0	3	
+class	Audio and video	android.media.RouteDiscoveryPreference$Builder	0	3	
+class	Printing	android.print.PrintDocumentAdapter$WriteResultCallback	0	3	
+class	Telephony	android.telephony.euicc.EuiccManager	3	0	
+class	Views and widgets	android.view.CollapsibleActionView	0	3	
+stub	Views and widgets	android.view.OrientationEventListener.enable:()V	0	3	
+class	Views and widgets	android.view.ScrollCaptureTarget	0	3	
+class	Views and widgets	android.view.ScrollFeedbackProvider	0	3	
+stub	Views and widgets	android.view.View.getClipBounds:()Landroid/graphics/Rect;	0	3	
+stub	Views and widgets	android.view.View.getWindowId:()Landroid/view/WindowId;	0	3	
+stub	Views and widgets	android.view.View.setSaveFromParentEnabled:(Z)V	0	3	
+stub	Views and widgets	android.view.View.setSystemGestureExclusionRects:(Ljava/util/List;)V	0	3	
+stub	Views and widgets	android.view.View.transformMatrixToGlobal:(Landroid/graphics/Matrix;)V	0	3	
+stub	Views and widgets	android.view.Window.setWindowAnimations:(I)V	0	3	
+stub	Animation	android.view.animation.AnimationSet.addAnimation:(Landroid/view/animation/Animation;)V	0	3	
+class	Text input	android.view.inputmethod.JoinOrSplitGesture	0	3	
+class	Text input	android.view.textclassifier.TextClassificationContext$Builder	0	3	
+class	Text input	android.view.textclassifier.TextClassificationManager	0	3	
+stub	Views and widgets	android.widget.CompoundButton.setCompoundDrawables:(Landroid/graphics/drawable/Drawable;Landroid/graphics/drawable/Drawable;Landroid/graphics/drawable/Drawable;Landroid/graphics/drawable/Drawable;)V	0	3	
+stub	Views and widgets	android.widget.DatePicker.setMaxDate:(J)V	0	3	
+stub	Views and widgets	android.widget.DatePicker.setMinDate:(J)V	0	3	
+stub	Views and widgets	android.widget.EditText.setCompoundDrawables:(Landroid/graphics/drawable/Drawable;Landroid/graphics/drawable/Drawable;Landroid/graphics/drawable/Drawable;Landroid/graphics/drawable/Drawable;)V	0	3	
+method	Views and widgets	android.widget.ImageView.setImageIcon:(Landroid/graphics/drawable/Icon;)V	0	3	
+stub	Views and widgets	android.widget.TextView.getAutoSizeStepGranularity:()I	0	3	
+stub	Views and widgets	android.widget.TextView.setAutoSizeTextTypeUniformWithConfiguration:(IIII)V	0	3	
+stub	Views and widgets	android.widget.TextView.setAutoSizeTextTypeUniformWithPresetSizes:([II)V	0	3	
+stub	Views and widgets	android.widget.TextView.setAutoSizeTextTypeWithDefaults:(I)V	0	3	
+stub	Views and widgets	android.widget.TextView.setCompoundDrawableTintList:(Landroid/content/res/ColorStateList;)V	0	3	
+class	Java library	java.beans.Transient	0	3	
+class	Audio and video	android.media.MediaMuxer	0	2	androidx.camera 9, io.sentry 7
+class	Text input	android.view.textclassifier.TextClassifier	0	2	androidx.compose 7
+stub	Views and widgets	android.view.View.setFitsSystemWindows:(Z)V	0	2	com.google 4, androidx.coordinatorlayout 1
+stub	Camera	android.hardware.camera2.CameraManager.unregisterAvailabilityCallback:(Landroid/hardware/camera2/CameraManager$AvailabilityCallback;)V	0	2	androidx.camera 3, com.miteksystems 1
+stub	Views and widgets	android.view.View.setOnApplyWindowInsetsListener:(Landroid/view/View$OnApplyWindowInsetsListener;)V	0	2	org.qtproject 3, androidx.drawerlayout 1
+stub	Views and widgets	android.widget.TextView.getCompoundPaddingLeft:()I	0	2	com.google 4
+stub	Views and widgets	android.widget.TextView.getCompoundPaddingRight:()I	0	2	com.google 4
+method	Views and widgets	android.app.SearchableInfo.getSearchActivity:()Landroid/content/ComponentName;	0	2	androidx.appcompat 3
+class	Camera	android.hardware.camera2.params.MeteringRectangle	0	2	androidx.camera 3
+stub	Views and widgets	android.view.MotionEvent.getHistorySize:()I	0	2	androidx.compose 2, org.qtproject 1
+stub	Views and widgets	android.view.ViewOverlay.add:(Landroid/graphics/drawable/Drawable;)V	0	2	com.google 2, io.sentry 1
+class	Other	android.window.SurfaceSyncGroup	0	2	androidx.media3 3
+method	Views and widgets	android.app.Activity.startIntentSenderForResult:(Landroid/content/IntentSender;ILandroid/content/Intent;III)V	0	2	com.google 2
+stub	Views and widgets	android.app.ActivityManager.isLowRamDevice:()Z	0	2	androidx.room 1, com.google 1
+stub	App framework	android.content.ContentResolver.unregisterContentObserver:(Landroid/database/ContentObserver;)V	0	2	androidx.compose 2
+method	App framework	android.content.DialogInterface$OnCancelListener.onCancel:(Landroid/content/DialogInterface;)V	0	2	com.google 2
+method	Graphics	android.graphics.BitmapRegionDecoder.decodeRegion:(Landroid/graphics/Rect;Landroid/graphics/BitmapFactory$Options;)Landroid/graphics/Bitmap;	0	2	com.davemorrissey 2
+stub	Network	android.net.NetworkInfo.getSubtype:()I	0	2	com.twilio 2
+stub	Views and widgets	android.view.Display.getDisplayId:()I	0	2	androidx.camera 1, org.qtproject 1
+stub	Views and widgets	android.view.FocusFinder.findNextFocusFromRect:(Landroid/view/ViewGroup;Landroid/graphics/Rect;I)Landroid/view/View;	0	2	androidx.compose 1, androidx.core 1
+stub	Views and widgets	android.view.View$AccessibilityDelegate.sendAccessibilityEvent:(Landroid/view/View;I)V	0	2	com.trusteer 2
+stub	Views and widgets	android.view.View.getLocalVisibleRect:(Landroid/graphics/Rect;)Z	0	2	com.google 2
+stub	Views and widgets	android.widget.TextView.getCompoundPaddingBottom:()I	0	2	com.google 2
+stub	Views and widgets	android.widget.TextView.getCompoundPaddingTop:()I	0	2	com.google 2
+stub	Views and widgets	android.widget.TextView.getLineSpacingExtra:()F	0	2	androidx.databinding 1, com.google 1
+stub	Views and widgets	android.app.Activity.getLastNonConfigurationInstance:()Ljava/lang/Object;	0	2	org.qtproject 1
+method	Views and widgets	android.app.Activity.startIntentSenderForResult:(Landroid/content/IntentSender;ILandroid/content/Intent;IIILandroid/os/Bundle;)V	0	2	com.google 1
+stub	App framework	android.content.ContentResolver.registerContentObserver:(Landroid/net/Uri;ZLandroid/database/ContentObserver;)V	0	2	androidx.compose 1
+stub	Graphics	android.graphics.Canvas.disableZ:()V	0	2	io.sentry 1
+stub	Graphics	android.graphics.Canvas.enableZ:()V	0	2	io.sentry 1
+stub	Audio and video	android.media.AudioAttributes.getFlags:()I	0	2	tvo.webrtc 1
+method	Views and widgets	android.view.TextureView.setSurfaceTexture:(Landroid/graphics/SurfaceTexture;)V	0	2	org.qtproject 1
+method	Views and widgets	android.view.View$OnFocusChangeListener.onFocusChange:(Landroid/view/View;Z)V	0	2	androidx.appcompat 1
+stub	Views and widgets	android.view.View.dispatchHoverEvent:(Landroid/view/MotionEvent;)Z	0	2	com.google 1
+stub	Views and widgets	android.view.ViewGroup.startViewTransition:(Landroid/view/View;)V	0	2	androidx.fragment 1
+stub	Text input	android.view.inputmethod.InputMethodManager.updateSelection:(Landroid/view/View;IIII)V	0	2	org.qtproject 1
+stub	Views and widgets	android.app.Activity.getCallingPackage:()Ljava/lang/String;	0	2	
+method	Views and widgets	android.app.Activity.requestDragAndDropPermissions:(Landroid/view/DragEvent;)Landroid/view/DragAndDropPermissions;	0	2	
+stub	Views and widgets	android.app.Dialog.requestWindowFeature:(I)Z	0	2	
+stub	Notifications	android.app.NotificationManager.getNotificationDelegate:()Ljava/lang/String;	0	2	
+stub	Notifications	android.app.NotificationManager.setNotificationDelegate:(Ljava/lang/String;)V	0	2	
+method	Views and widgets	android.app.PendingIntent.send:(Landroid/os/Bundle;)V	0	2	
+method	App framework	android.content.ContentResolver.openTypedAssetFile:(Landroid/net/Uri;Ljava/lang/String;Landroid/os/Bundle;Landroid/os/CancellationSignal;)Landroid/content/res/AssetFileDescriptor;	0	2	
+stub	App framework	android.content.Context.getAttributionTag:()Ljava/lang/String;	0	2	
+method	App framework	android.content.Intent.resolveActivityInfo:(Landroid/content/pm/PackageManager;I)Landroid/content/pm/ActivityInfo;	0	2	
+class	Graphics	android.graphics.ColorSpace$Rgb$TransferParameters	0	2	
+stub	Graphics	android.graphics.Paint.getFontFeatureSettings:()Ljava/lang/String;	0	2	
+stub	Graphics	android.graphics.Paint.getFontVariationSettings:()Ljava/lang/String;	0	2	
+stub	Graphics	android.graphics.Paint.isElegantTextHeight:()Z	0	2	
+stub	Graphics	android.graphics.SurfaceTexture.setOnFrameAvailableListener:(Landroid/graphics/SurfaceTexture$OnFrameAvailableListener;Landroid/os/Handler;)V	0	2	
+class	Graphics	android.graphics.text.PositionedGlyphs	0	2	
+field	Camera	android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE	0	2	
+field	Camera	android.hardware.camera2.CameraCharacteristics.FLASH_TORCH_STRENGTH_MAX_LEVEL	0	2	
+class	Camera	android.hardware.camera2.CameraDevice$CameraDeviceSetup	0	2	
+method	Camera	android.hardware.camera2.CameraExtensionSession.capture:(Landroid/hardware/camera2/CaptureRequest;Ljava/util/concurrent/Executor;Landroid/hardware/camera2/CameraExtensionSession$ExtensionCaptureCallback;)I	0	2	
+method	Camera	android.hardware.camera2.CameraExtensionSession.setRepeatingRequest:(Landroid/hardware/camera2/CaptureRequest;Ljava/util/concurrent/Executor;Landroid/hardware/camera2/CameraExtensionSession$ExtensionCaptureCallback;)I	0	2	
+stub	Camera	android.hardware.camera2.CaptureFailure.getFrameNumber:()J	0	2	
+stub	Camera	android.hardware.camera2.CaptureRequest$Builder.set:(Landroid/hardware/camera2/CaptureRequest$Key;Ljava/lang/Object;)V	0	2	
+field	Camera	android.hardware.camera2.CaptureRequest.CONTROL_CAPTURE_INTENT	0	2	
+field	Camera	android.hardware.camera2.CaptureRequest.CONTROL_ENABLE_ZSL	0	2	
+field	Camera	android.hardware.camera2.CaptureRequest.CONTROL_SETTINGS_OVERRIDE	0	2	
+field	Camera	android.hardware.camera2.CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE	0	2	
+field	Camera	android.hardware.camera2.CaptureRequest.CONTROL_ZOOM_RATIO	0	2	
+field	Camera	android.hardware.camera2.CaptureRequest.SCALER_CROP_REGION	0	2	
+stub	Audio and video	android.media.AudioManager.addOnModeChangedListener:(Ljava/util/concurrent/Executor;Landroid/media/AudioManager$OnModeChangedListener;)V	1	1	
+stub	Audio and video	android.media.AudioManager.removeOnModeChangedListener:(Landroid/media/AudioManager$OnModeChangedListener;)V	1	1	
+stub	Audio and video	android.media.AudioManager.unregisterAudioDeviceCallback:(Landroid/media/AudioDeviceCallback;)V	0	2	
+stub	Audio and video	android.media.AudioTrack.isDirectPlaybackSupported:(Landroid/media/AudioFormat;Landroid/media/AudioAttributes;)Z	0	2	
+method	Camera	android.media.ImageReader.acquireLatestImage:()Landroid/media/Image;	0	2	
+stub	Camera	android.media.ImageReader.close:()V	0	2	
+method	Camera	android.media.ImageReader.getHeight:()I	0	2	
+method	Camera	android.media.ImageReader.getImageFormat:()I	0	2	
+method	Camera	android.media.ImageReader.getSurface:()Landroid/view/Surface;	0	2	
+method	Camera	android.media.ImageReader.getWidth:()I	0	2	
+stub	Camera	android.media.ImageWriter.close:()V	0	2	
+method	Camera	android.media.ImageWriter.getFormat:()I	0	2	
+method	Camera	android.media.ImageWriter.newInstance:(Landroid/view/Surface;I)Landroid/media/ImageWriter;	0	2	
+method	Camera	android.media.ImageWriter.queueInputImage:(Landroid/media/Image;)V	0	2	
+method	Audio and video	android.media.MediaCodec.detachOutputSurface:()V	0	2	
+method	Audio and video	android.media.MediaCodec.setOnFrameRenderedListener:(Landroid/media/MediaCodec$OnFrameRenderedListener;Landroid/os/Handler;)V	0	2	
+method	Audio and video	android.media.MediaCodec.subscribeToVendorParameters:(Ljava/util/List;)V	0	2	
+method	Audio and video	android.media.MediaCodec.unsubscribeFromVendorParameters:(Ljava/util/List;)V	0	2	
+stub	Audio and video	android.media.MediaCodecInfo$VideoCapabilities.getSupportedPerformancePoints:()Ljava/util/List;	0	2	
+class	Audio and video	android.media.MediaDrm$PlaybackComponent	0	2	
+method	Audio and video	android.media.MediaFormat.getFloat:(Ljava/lang/String;)F	0	2	
+method	Audio and video	android.media.MediaFormat.getInteger:(Ljava/lang/String;I)I	0	2	
+method	Audio and video	android.media.MediaFormat.getValueTypeForKey:(Ljava/lang/String;)I	0	2	
+stub	Network	android.net.wifi.WifiManager$WifiLock.release:()V	0	2	
+class	Graphics	android.opengl.EGLExt	0	2	
+class	Graphics	android.opengl.GLES30	0	2	
+stub	App framework	android.os.RemoteCallbackList.finishBroadcast:()V	0	2	
+stub	App framework	android.os.ext.SdkExtensions.getExtensionVersion:(I)I	0	2	
+class	Printing	android.print.PageRange	0	2	
+class	Printing	android.print.PrintAttributes$Resolution	0	2	
+class	Printing	android.print.PrintDocumentAdapter$LayoutResultCallback	0	2	
+class	Views and widgets	android.text.GraphemeClusterSegmentFinder	0	2	
+method	Views and widgets	android.text.TextPaint.getTextRunCursor:(Ljava/lang/CharSequence;IIZII)I	0	2	
+method	Views and widgets	android.text.TextUtils.copySpansFrom:(Landroid/text/Spanned;IILjava/lang/Class;Landroid/text/Spannable;I)V	0	2	
+method	Views and widgets	android.text.style.BulletSpan.<init>:(II)V	0	2	
+method	Views and widgets	android.view.Menu.performShortcut:(ILandroid/view/KeyEvent;I)Z	0	2	
+method	Views and widgets	android.view.Menu.setQwertyMode:(Z)V	0	2	
+method	Views and widgets	android.view.MenuItem.getIntent:()Landroid/content/Intent;	0	2	
+stub	Views and widgets	android.view.OrientationEventListener.canDetectOrientation:()Z	0	2	
+stub	Views and widgets	android.view.View.fitSystemWindows:(Landroid/graphics/Rect;)Z	0	2	
+stub	Views and widgets	android.view.View.hasOnClickListeners:()Z	0	2	
+stub	Views and widgets	android.view.View.isHardwareAccelerated:()Z	0	2	
+stub	Views and widgets	android.view.View.isPaddingRelative:()Z	0	2	
+stub	Views and widgets	android.view.View.setLabelFor:(I)V	0	2	
+stub	Views and widgets	android.view.View.setNextFocusLeftId:(I)V	0	2	
+stub	Views and widgets	android.view.View.setNextFocusRightId:(I)V	0	2	
+stub	Views and widgets	android.view.View.setPointerIcon:(Landroid/view/PointerIcon;)V	0	2	
+stub	Views and widgets	android.view.View.transformMatrixToLocal:(Landroid/graphics/Matrix;)V	0	2	
+stub	Views and widgets	android.view.ViewConfiguration.getScrollFriction:()F	0	2	
+stub	Views and widgets	android.view.ViewGroup.focusableViewAvailable:(Landroid/view/View;)V	0	2	
+stub	Views and widgets	android.view.ViewGroup.isTransitionGroup:()Z	0	2	
+method	Autofill	android.view.ViewStructure.setClassName:(Ljava/lang/String;)V	0	2	
+method	Autofill	android.view.ViewStructure.setContentDescription:(Ljava/lang/CharSequence;)V	0	2	
+method	Autofill	android.view.ViewStructure.setDimens:(IIIIII)V	0	2	
+method	Autofill	android.view.ViewStructure.setId:(ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;)V	0	2	
+method	Autofill	android.view.ViewStructure.setText:(Ljava/lang/CharSequence;)V	0	2	
+stub	Views and widgets	android.view.Window.hasFeature:(I)Z	0	2	
+stub	Views and widgets	android.view.Window.setHideOverlayWindows:(Z)V	0	2	
+stub	Views and widgets	android.view.Window.setStatusBarContrastEnforced:(Z)V	0	2	
+stub	Animation	android.view.animation.Animation.setStartOffset:(J)V	0	2	
+method	Text input	android.view.inputmethod.CursorAnchorInfo$Builder.addVisibleLineBounds:(FFFF)Landroid/view/inputmethod/CursorAnchorInfo$Builder;	0	2	
+method	Text input	android.view.inputmethod.InputMethodManager.toggleSoftInput:(II)V	0	2	
+stub	Text input	android.view.inputmethod.InputMethodManager.updateCursorAnchorInfo:(Landroid/view/View;Landroid/view/inputmethod/CursorAnchorInfo;)V	0	2	
+stub	Text input	android.view.inputmethod.InputMethodManager.updateExtractedText:(Landroid/view/View;ILandroid/view/inputmethod/ExtractedText;)V	0	2	
+class	WebView	android.webkit.SafeBrowsingResponse	0	2	
+stub	WebView	android.webkit.WebSettings.setAllowContentAccess:(Z)V	0	2	
+stub	WebView	android.webkit.WebSettings.setAllowFileAccess:(Z)V	0	2	
+stub	WebView	android.webkit.WebView.destroy:()V	0	2	
+method	WebView	android.webkit.WebView.findAddress:(Ljava/lang/String;)Ljava/lang/String;	0	2	
+stub	Views and widgets	android.widget.EdgeEffect.getDistance:()F	0	2	
+stub	Views and widgets	android.widget.Magnifier.show:(FF)V	0	2	
+stub	Views and widgets	android.widget.PopupWindow.setAnimationStyle:(I)V	0	2	
+stub	Views and widgets	android.widget.ProgressBar.setSecondaryProgress:(I)V	0	2	
+stub	Views and widgets	android.widget.TextView.endBatchEdit:()V	0	2	
+stub	Views and widgets	android.widget.TextView.getAutoSizeMaxTextSize:()I	0	2	
+stub	Views and widgets	android.widget.TextView.getAutoSizeMinTextSize:()I	0	2	
+stub	Views and widgets	android.widget.TextView.getAutoSizeTextType:()I	0	2	
+stub	Views and widgets	android.widget.TextView.setEditableFactory:(Landroid/text/Editable$Factory;)V	0	2	
+method	Views and widgets	android.widget.TextView.setEms:(I)V	0	2	
+stub	Views and widgets	android.widget.TextView.setFirstBaselineToTopHeight:(I)V	0	2	
+stub	Views and widgets	android.widget.TextView.setImeHintLocales:(Landroid/os/LocaleList;)V	0	2	
+stub	Views and widgets	android.widget.TextView.setLineHeight:(IF)V	0	2	
+stub	Views and widgets	android.widget.TextView.setMaxHeight:(I)V	2	0	
+stub	Views and widgets	android.widget.TextView.setMinLines:(I)V	0	2	
+method	Java library	java.lang.Object.invoke:(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;	0	2	
+method	Java library	sun.misc.Unsafe.copyMemory:(Ljava/lang/Object;JLjava/lang/Object;JJ)V	0	2	
+stub	Views and widgets	android.view.View.hasFocusable:()Z	0	1	androidx.recyclerview 16
+stub	Views and widgets	android.view.ViewGroup.getFocusedChild:()Landroid/view/View;	0	1	androidx.recyclerview 6, androidx.coordinatorlayout 1
+field	Views and widgets	android.app.PendingIntent.CREATOR	0	1	com.google 6
+stub	Graphics	android.graphics.BitmapRegionDecoder.newInstance:(Ljava/io/InputStream;Z)Landroid/graphics/BitmapRegionDecoder;	0	1	com.davemorrissey 6
+stub	Audio and video	android.media.AudioRecord.getAudioSessionId:()I	0	1	tvo.webrtc 6
+method	Java library	java.lang.Thread.threadId:()J	0	1	io.sentry 6
+stub	App framework	android.content.ContentProvider.attachInfo:(Landroid/content/Context;Landroid/content/pm/ProviderInfo;)V	0	1	io.sentry 2, androidx.core 1, com.google 1
+stub	Graphics	android.graphics.Canvas.drawPoint:(FFLandroid/graphics/Paint;)V	0	1	com.google 3, io.sentry 1
+stub	Audio and video	android.media.AudioTrack.getUnderrunCount:()I	0	1	tvo.webrtc 4
+stub	Views and widgets	android.view.ViewOverlay.remove:(Landroid/graphics/drawable/Drawable;)V	0	1	com.google 3, io.sentry 1
+stub	Views and widgets	android.view.ViewConfiguration.hasPermanentMenuKey:()Z	0	1	androidx.appcompat 2, org.qtproject 1
+method	Views and widgets	android.widget.PopupWindow.<init>:(Landroid/content/Context;Landroid/util/AttributeSet;I)V	0	1	org.qtproject 2, androidx.appcompat 1
+stub	Views and widgets	android.app.Activity.openOptionsMenu:()V	0	1	org.qtproject 2
+method	Views and widgets	android.app.SearchableInfo.getSuggestAuthority:()Ljava/lang/String;	0	1	androidx.appcompat 2
+stub	App framework	android.content.pm.PackageManager.getPackagesForUid:(I)[Ljava/lang/String;	0	1	com.google 2
+stub	Graphics	android.graphics.drawable.Drawable.setHotspotBounds:(IIII)V	0	1	com.google 2
+stub	Graphics	android.graphics.drawable.RippleDrawable.getRadius:()I	0	1	com.google 2
+stub	Audio and video	android.media.AudioAttributes.getUsage:()I	0	1	tvo.webrtc 2
+method	Audio and video	android.media.AudioRecord.read:(Ljava/nio/ByteBuffer;I)I	0	1	tvo.webrtc 2
+stub	Views and widgets	android.view.MotionEvent.getMetaState:()I	0	1	androidx.compose 2
+method	Audio and video	android.view.Surface.lockHardwareCanvas:()Landroid/graphics/Canvas;	0	1	io.sentry 2
+stub	Views and widgets	android.view.View$AccessibilityDelegate.dispatchPopulateAccessibilityEvent:(Landroid/view/View;Landroid/view/accessibility/AccessibilityEvent;)Z	0	1	com.trusteer 2
+stub	Views and widgets	android.view.View$AccessibilityDelegate.getAccessibilityNodeProvider:(Landroid/view/View;)Landroid/view/accessibility/AccessibilityNodeProvider;	0	1	com.trusteer 2
+stub	Views and widgets	android.view.View$AccessibilityDelegate.performAccessibilityAction:(Landroid/view/View;ILandroid/os/Bundle;)Z	0	1	com.trusteer 2
+stub	Views and widgets	android.view.View$AccessibilityDelegate.sendAccessibilityEventUnchecked:(Landroid/view/View;Landroid/view/accessibility/AccessibilityEvent;)V	0	1	com.trusteer 2
+stub	Views and widgets	android.view.View.getStateListAnimator:()Landroid/animation/StateListAnimator;	0	1	com.google 2
+stub	Views and widgets	android.view.View.sendAccessibilityEventUnchecked:(Landroid/view/accessibility/AccessibilityEvent;)V	0	1	androidx.recyclerview 2
+stub	Views and widgets	android.view.View.setTextDirection:(I)V	0	1	androidx.appcompat 2
+stub	Views and widgets	android.view.ViewGroup.shouldDelayChildPressedState:()Z	0	1	com.google 2
+stub	Views and widgets	android.widget.TextView.setLineSpacing:(FF)V	0	1	androidx.databinding 2
+stub	Views and widgets	android.app.Activity.getReferrer:()Landroid/net/Uri;	0	1	org.qtproject 1
+stub	Views and widgets	android.app.FragmentManager.executePendingTransactions:()Z	0	1	androidx.legacy 1
+stub	App framework	android.content.BroadcastReceiver.isInitialStickyBroadcast:()Z	0	1	com.twilio 1
+stub	App framework	android.content.Intent.setExtrasClassLoader:(Ljava/lang/ClassLoader;)V	0	1	com.google 1
+method	Graphics	android.graphics.Canvas.drawDoubleRoundRect:(Landroid/graphics/RectF;FFLandroid/graphics/RectF;FFLandroid/graphics/Paint;)V	0	1	io.sentry 1
+method	Graphics	android.graphics.Canvas.drawDoubleRoundRect:(Landroid/graphics/RectF;[FLandroid/graphics/RectF;[FLandroid/graphics/Paint;)V	0	1	io.sentry 1
+method	Graphics	android.graphics.Canvas.drawPatch:(Landroid/graphics/NinePatch;Landroid/graphics/Rect;Landroid/graphics/Paint;)V	0	1	io.sentry 1
+method	Graphics	android.graphics.Canvas.drawPatch:(Landroid/graphics/NinePatch;Landroid/graphics/RectF;Landroid/graphics/Paint;)V	0	1	io.sentry 1
+stub	Graphics	android.graphics.Canvas.quickReject:(FFFF)Z	0	1	io.sentry 1
+stub	Graphics	android.graphics.Canvas.quickReject:(FFFFLandroid/graphics/Canvas$EdgeType;)Z	0	1	io.sentry 1
+stub	Graphics	android.graphics.Canvas.quickReject:(Landroid/graphics/Path;)Z	0	1	io.sentry 1
+stub	Graphics	android.graphics.Canvas.quickReject:(Landroid/graphics/Path;Landroid/graphics/Canvas$EdgeType;)Z	0	1	io.sentry 1
+stub	Graphics	android.graphics.Canvas.quickReject:(Landroid/graphics/RectF;)Z	0	1	io.sentry 1
+stub	Graphics	android.graphics.Canvas.quickReject:(Landroid/graphics/RectF;Landroid/graphics/Canvas$EdgeType;)Z	0	1	io.sentry 1
+stub	Graphics	android.graphics.Paint.setDither:(Z)V	0	1	com.davemorrissey 1
+stub	Graphics	android.graphics.Picture.endRecording:()V	0	1	io.sentry 1
+stub	Graphics	android.graphics.drawable.Drawable.setLayoutDirection:(I)Z	0	1	com.google 1
+stub	Graphics	android.graphics.drawable.RippleDrawable.setRadius:(I)V	0	1	com.google 1
+stub	Sensors	android.hardware.SensorManager.unregisterListener:(Landroid/hardware/SensorEventListener;Landroid/hardware/Sensor;)V	0	1	com.trusteer 1
+field	Camera	android.hardware.camera2.CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE	0	1	com.trusteer 1
+field	Camera	android.hardware.camera2.CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE	0	1	androidx.camera 1
+method	Camera	android.hardware.camera2.CameraManager.getCameraDeviceSetup:(Ljava/lang/String;)Landroid/hardware/camera2/CameraDevice$CameraDeviceSetup;	0	1	androidx.camera 1
+stub	Camera	android.hardware.camera2.CameraManager.registerAvailabilityCallback:(Landroid/hardware/camera2/CameraManager$AvailabilityCallback;Landroid/os/Handler;)V	0	1	androidx.camera 1
+method	Audio and video	android.media.AudioRecord.getTimestamp:(Landroid/media/AudioTimestamp;I)I	0	1	tvo.webrtc 1
+method	Audio and video	android.media.MediaFormat.createVideoFormat:(Ljava/lang/String;II)Landroid/media/MediaFormat;	0	1	io.sentry 1
+method	Audio and video	android.view.Surface.lockCanvas:(Landroid/graphics/Rect;)Landroid/graphics/Canvas;	0	1	io.sentry 1
+stub	Views and widgets	android.view.View.getAccessibilityDelegate:()Landroid/view/View$AccessibilityDelegate;	0	1	com.trusteer 1
+stub	Views and widgets	android.view.View.isAccessibilityFocused:()Z	0	1	androidx.recyclerview 1
+stub	Views and widgets	android.view.View.setTouchDelegate:(Landroid/view/TouchDelegate;)V	0	1	androidx.appcompat 1
+stub	Views and widgets	android.view.ViewGroup.dispatchFreezeSelfOnly:(Landroid/util/SparseArray;)V	0	1	androidx.recyclerview 1
+stub	Views and widgets	android.view.ViewGroup.dispatchThawSelfOnly:(Landroid/util/SparseArray;)V	0	1	androidx.recyclerview 1
+method	Autofill	android.view.ViewStructure.newChild:(I)Landroid/view/ViewStructure;	0	1	com.google 1
+method	Views and widgets	android.view.Window$Callback.onPointerCaptureChanged:(Z)V	0	1	io.sentry 1
+method	Views and widgets	android.view.Window$Callback.onProvideKeyboardShortcuts:(Ljava/util/List;Landroid/view/Menu;I)V	0	1	io.sentry 1
+stub	Accessibility	android.view.accessibility.AccessibilityNodeInfo.setParent:(Landroid/view/View;)V	0	1	org.qtproject 1
+stub	Accessibility	android.view.accessibility.AccessibilityNodeInfo.setParent:(Landroid/view/View;I)V	0	1	org.qtproject 1
+stub	Views and widgets	android.widget.TextView.setMaxWidth:(I)V	0	1	com.google 1
+method	Animation	android.animation.LayoutTransition.isChangingLayout:()Z	0	1	
+stub	Animation	android.animation.LayoutTransition.setDuration:(J)V	0	1	
+method	Animation	android.animation.ObjectAnimator.ofObject:(Ljava/lang/Object;Landroid/util/Property;Landroid/animation/TypeConverter;Landroid/graphics/Path;)Landroid/animation/ObjectAnimator;	0	1	
+stub	Views and widgets	android.app.Activity.closeOptionsMenu:()V	0	1	
+stub	Views and widgets	android.app.Activity.dispatchKeyShortcutEvent:(Landroid/view/KeyEvent;)Z	0	1	
+stub	Views and widgets	android.app.Activity.dump:(Ljava/lang/String;Ljava/io/FileDescriptor;Ljava/io/PrintWriter;[Ljava/lang/String;)V	0	1	
+stub	Views and widgets	android.app.Activity.getParentActivityIntent:()Landroid/content/Intent;	0	1	
+method	Views and widgets	android.app.Activity.onPictureInPictureUiStateChanged:(Landroid/app/PictureInPictureUiState;)V	0	1	
+stub	Views and widgets	android.app.Activity.overrideActivityTransition:(III)V	1	0	
+stub	Views and widgets	android.app.Activity.reportFullyDrawn:()V	0	1	
+stub	Views and widgets	android.app.Activity.setRecentsScreenshotEnabled:(Z)V	0	1	
+stub	Views and widgets	android.app.Activity.shouldUpRecreateTask:(Landroid/content/Intent;)Z	0	1	
+stub	Views and widgets	android.app.ActivityManager.isRunningInTestHarness:()Z	0	1	
+stub	Views and widgets	android.app.AppOpsManager.checkOpNoThrow:(Ljava/lang/String;ILjava/lang/String;)I	0	1	
+stub	Views and widgets	android.app.AppOpsManager.noteProxyOpNoThrow:(Ljava/lang/String;Ljava/lang/String;)I	0	1	
+method	Views and widgets	android.app.Dialog.addContentView:(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V	0	1	
+method	Views and widgets	android.app.DownloadManager$Request.setDestinationInExternalPublicDir:(Ljava/lang/String;Ljava/lang/String;)Landroid/app/DownloadManager$Request;	1	0	
+method	Notifications	android.app.Notification$Builder.setLocusId:(Landroid/content/LocusId;)Landroid/app/Notification$Builder;	0	1	
+field	Notifications	android.app.Notification.CREATOR	0	1	
+stub	Notifications	android.app.NotificationManager.cancelAll:()V	0	1	
+method	Views and widgets	android.app.RemoteInput$Builder.setAllowDataType:(Ljava/lang/String;Z)Landroid/app/RemoteInput$Builder;	0	1	
+method	Views and widgets	android.app.RemoteInput$Builder.setEditChoicesBeforeSending:(I)Landroid/app/RemoteInput$Builder;	0	1	
+method	Views and widgets	android.app.SearchableInfo.getSuggestPath:()Ljava/lang/String;	0	1	
+method	Views and widgets	android.app.SearchableInfo.getSuggestSelection:()Ljava/lang/String;	0	1	
+method	Views and widgets	android.app.SearchableInfo.shouldRewriteQueryFromData:()Z	0	1	
+method	Views and widgets	android.app.SearchableInfo.shouldRewriteQueryFromText:()Z	0	1	
+method	Views and widgets	android.app.admin.DevicePolicyManager.getCameraDisabled:(Landroid/content/ComponentName;)Z	0	1	
+method	Clipboard	android.content.ClipData$Item.coerceToStyledText:(Landroid/content/Context;)Ljava/lang/CharSequence;	0	1	
+method	App framework	android.content.ContentResolver.openOutputStream:(Landroid/net/Uri;Ljava/lang/String;)Ljava/io/OutputStream;	0	1	
+method	App framework	android.content.Context.registerDeviceIdChangeListener:(Ljava/util/concurrent/Executor;Ljava/util/function/IntConsumer;)V	0	1	
+method	App framework	android.content.Context.unregisterDeviceIdChangeListener:(Ljava/util/function/IntConsumer;)V	0	1	
+method	App framework	android.content.DialogInterface$OnMultiChoiceClickListener.onClick:(Landroid/content/DialogInterface;IZ)V	0	1	
+stub	App framework	android.content.Intent.filterHashCode:()I	0	1	
+stub	App framework	android.content.pm.PackageManager.getDefaultActivityIcon:()Landroid/graphics/drawable/Drawable;	0	1	
+stub	App framework	android.content.pm.PackageManager.queryIntentActivityOptions:(Landroid/content/ComponentName;[Landroid/content/Intent;Landroid/content/Intent;I)Ljava/util/List;	0	1	
+stub	App framework	android.content.pm.PackageManager.queryIntentContentProviders:(Landroid/content/Intent;I)Ljava/util/List;	0	1	
+stub	App framework	android.content.pm.PackageManager.resolveService:(Landroid/content/Intent;I)Landroid/content/pm/ResolveInfo;	0	1	
+stub	App framework	android.content.pm.ShortcutInfo.getDisabledReason:()I	0	1	
+stub	App framework	android.content.pm.ShortcutInfo.hasKeyFieldsOnly:()Z	0	1	
+stub	App framework	android.content.pm.ShortcutInfo.isCached:()Z	0	1	
+stub	App framework	android.content.pm.ShortcutInfo.isDeclaredInManifest:()Z	0	1	
+stub	App framework	android.content.pm.ShortcutInfo.isDynamic:()Z	0	1	
+stub	App framework	android.content.pm.ShortcutInfo.isImmutable:()Z	0	1	
+stub	App framework	android.content.pm.ShortcutInfo.isPinned:()Z	0	1	
+stub	App framework	android.content.pm.ShortcutManager.pushDynamicShortcut:(Landroid/content/pm/ShortcutInfo;)V	0	1	
+stub	App framework	android.content.pm.ShortcutManager.removeDynamicShortcuts:(Ljava/util/List;)V	0	1	
+stub	App framework	android.content.pm.ShortcutManager.reportShortcutUsed:(Ljava/lang/String;)V	0	1	
+stub	App framework	android.content.res.Resources$Theme.rebase:()V	0	1	
+method	App framework	android.database.Cursor.setExtras:(Landroid/os/Bundle;)V	0	1	
+method	Graphics	android.graphics.Bitmap.createBitmap:(Landroid/graphics/Picture;)Landroid/graphics/Bitmap;	0	1	
+method	Graphics	android.graphics.Bitmap.hasGainmap:()Z	0	1	
+method	Graphics	android.graphics.BitmapRegionDecoder.newInstance:(Ljava/io/InputStream;)Landroid/graphics/BitmapRegionDecoder;	0	1	
+method	Graphics	android.graphics.BitmapRegionDecoder.newInstance:([BIIZ)Landroid/graphics/BitmapRegionDecoder;	0	1	
+stub	Graphics	android.graphics.Canvas.drawBitmap:([IIIFFIIZLandroid/graphics/Paint;)V	0	1	
+method	Graphics	android.graphics.Canvas.drawBitmapMesh:(Landroid/graphics/Bitmap;II[FI[IILandroid/graphics/Paint;)V	0	1	
+method	Graphics	android.graphics.Canvas.drawGlyphs:([II[FIILandroid/graphics/fonts/Font;Landroid/graphics/Paint;)V	0	1	
+method	Graphics	android.graphics.Canvas.drawPosText:(Ljava/lang/String;[FLandroid/graphics/Paint;)V	0	1	
+method	Graphics	android.graphics.Canvas.drawPosText:([CII[FLandroid/graphics/Paint;)V	0	1	
+method	Graphics	android.graphics.Canvas.drawTextOnPath:([CIILandroid/graphics/Path;FFLandroid/graphics/Paint;)V	0	1	
+method	Graphics	android.graphics.Canvas.drawTextRun:(Landroid/graphics/text/MeasuredText;IIIIFFZLandroid/graphics/Paint;)V	0	1	
+method	Graphics	android.graphics.Canvas.drawVertices:(Landroid/graphics/Canvas$VertexMode;I[FI[FI[II[SIILandroid/graphics/Paint;)V	0	1	
+stub	Graphics	android.graphics.ImageDecoder.setAllocator:(I)V	0	1	
+stub	Graphics	android.graphics.ImageDecoder.setMemorySizePolicy:(I)V	0	1	
+stub	Graphics	android.graphics.ImageDecoder.setOnPartialImageListener:(Landroid/graphics/ImageDecoder$OnPartialImageListener;)V	0	1	
+stub	Graphics	android.graphics.ImageDecoder.setTargetColorSpace:(Landroid/graphics/ColorSpace;)V	0	1	
+stub	Graphics	android.graphics.ImageDecoder.setUnpremultipliedRequired:(Z)V	0	1	
+stub	Graphics	android.graphics.Paint.getStrokeMiter:()F	0	1	
+method	Graphics	android.graphics.Paint.getTextPath:(Ljava/lang/String;IIFFLandroid/graphics/Path;)V	0	1	
+method	Graphics	android.graphics.Paint.getTextPath:([CIIFFLandroid/graphics/Path;)V	0	1	
+stub	Graphics	android.graphics.Paint.hasGlyph:(Ljava/lang/String;)Z	0	1	
+stub	Graphics	android.graphics.Paint.isFilterBitmap:()Z	0	1	
+stub	Graphics	android.graphics.Paint.setLinearText:(Z)V	0	1	
+stub	Graphics	android.graphics.Paint.setTextLocales:(Landroid/os/LocaleList;)V	0	1	
+stub	Graphics	android.graphics.Paint.setTextScaleX:(F)V	0	1	
+stub	Graphics	android.graphics.RenderNode.setAmbientShadowColor:(I)Z	0	1	
+stub	Graphics	android.graphics.RenderNode.setSpotShadowColor:(I)Z	0	1	
+field	Graphics	android.graphics.Shader$TileMode.DECAL	0	1	
+method	Graphics	android.graphics.SweepGradient.<init>:(FF[J[F)V	0	1	
+stub	Graphics	android.graphics.drawable.BitmapDrawable.setTileModeX:(Landroid/graphics/Shader$TileMode;)V	0	1	
+method	Graphics	android.graphics.drawable.ColorStateListDrawable.getColorStateList:()Landroid/content/res/ColorStateList;	0	1	
+stub	Graphics	android.graphics.drawable.Drawable.getLayoutDirection:()I	0	1	
+stub	Graphics	android.graphics.drawable.DrawableContainer.setEnterFadeDuration:(I)V	0	1	
+stub	Graphics	android.graphics.drawable.DrawableContainer.setExitFadeDuration:(I)V	0	1	
+method	Graphics	android.graphics.drawable.TransitionDrawable.reverseTransition:(I)V	0	1	
+stub	Graphics	android.graphics.drawable.TransitionDrawable.startTransition:(I)V	0	1	
+class	Graphics	android.graphics.text.TextRunShaper	0	1	
+method	Biometrics	android.hardware.biometrics.BiometricPrompt$CryptoObject.<init>:(Landroid/security/identity/IdentityCredential;)V	0	1	
+method	Biometrics	android.hardware.biometrics.BiometricPrompt$CryptoObject.getIdentityCredential:()Landroid/security/identity/IdentityCredential;	0	1	
+method	Camera	android.hardware.camera2.CameraAccessException.getReason:()I	0	1	
+method	Camera	android.hardware.camera2.CameraCaptureSession.captureBurst:(Ljava/util/List;Landroid/hardware/camera2/CameraCaptureSession$CaptureCallback;Landroid/os/Handler;)I	0	1	
+method	Camera	android.hardware.camera2.CameraCaptureSession.finalizeOutputConfigurations:(Ljava/util/List;)V	0	1	
+method	Camera	android.hardware.camera2.CameraCaptureSession.getInputSurface:()Landroid/view/Surface;	0	1	
+method	Camera	android.hardware.camera2.CameraCaptureSession.setRepeatingBurst:(Ljava/util/List;Landroid/hardware/camera2/CameraCaptureSession$CaptureCallback;Landroid/os/Handler;)I	0	1	
+field	Camera	android.hardware.camera2.CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE	0	1	
+field	Camera	android.hardware.camera2.CameraCharacteristics.CONTROL_AE_COMPENSATION_STEP	0	1	
+field	Camera	android.hardware.camera2.CameraCharacteristics.CONTROL_AVAILABLE_SETTINGS_OVERRIDES	0	1	
+field	Camera	android.hardware.camera2.CameraCharacteristics.CONTROL_AWB_AVAILABLE_MODES	0	1	
+field	Camera	android.hardware.camera2.CameraCharacteristics.CONTROL_MAX_REGIONS_AE	0	1	
+field	Camera	android.hardware.camera2.CameraCharacteristics.CONTROL_MAX_REGIONS_AF	0	1	
+field	Camera	android.hardware.camera2.CameraCharacteristics.CONTROL_MAX_REGIONS_AWB	0	1	
+field	Camera	android.hardware.camera2.CameraCharacteristics.FLASH_TORCH_STRENGTH_DEFAULT_LEVEL	0	1	
+field	Camera	android.hardware.camera2.CameraCharacteristics.INFO_DEVICE_STATE_SENSOR_ORIENTATION_MAP	0	1	
+field	Camera	android.hardware.camera2.CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS	0	1	
+field	Camera	android.hardware.camera2.CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE	0	1	
+field	Camera	android.hardware.camera2.CameraCharacteristics.REQUEST_AVAILABLE_DYNAMIC_RANGE_PROFILES	0	1	
+field	Camera	android.hardware.camera2.CameraCharacteristics.REQUEST_RECOMMENDED_TEN_BIT_DYNAMIC_RANGE_PROFILE	0	1	
+field	Camera	android.hardware.camera2.CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM	0	1	
+field	Camera	android.hardware.camera2.CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE	0	1	
+method	Camera	android.hardware.camera2.CameraCharacteristics.getAvailableCaptureRequestKeys:()Ljava/util/List;	0	1	
+method	Camera	android.hardware.camera2.CameraCharacteristics.getAvailableCaptureResultKeys:()Ljava/util/List;	0	1	
+method	Camera	android.hardware.camera2.CameraCharacteristics.getAvailablePhysicalCameraRequestKeys:()Ljava/util/List;	0	1	
+method	Camera	android.hardware.camera2.CameraCharacteristics.getAvailableSessionCharacteristicsKeys:()Ljava/util/List;	0	1	
+method	Camera	android.hardware.camera2.CameraCharacteristics.getAvailableSessionKeys:()Ljava/util/List;	0	1	
+method	Camera	android.hardware.camera2.CameraCharacteristics.getPhysicalCameraIds:()Ljava/util/Set;	0	1	
+method	Camera	android.hardware.camera2.CameraDevice.createCaptureSessionByOutputConfigurations:(Ljava/util/List;Landroid/hardware/camera2/CameraCaptureSession$StateCallback;Landroid/os/Handler;)V	0	1	
+method	Camera	android.hardware.camera2.CameraDevice.createConstrainedHighSpeedCaptureSession:(Ljava/util/List;Landroid/hardware/camera2/CameraCaptureSession$StateCallback;Landroid/os/Handler;)V	0	1	
+method	Camera	android.hardware.camera2.CameraDevice.createExtensionSession:(Landroid/hardware/camera2/params/ExtensionSessionConfiguration;)V	0	1	
+method	Camera	android.hardware.camera2.CameraDevice.createReprocessCaptureRequest:(Landroid/hardware/camera2/TotalCaptureResult;)Landroid/hardware/camera2/CaptureRequest$Builder;	0	1	
+method	Camera	android.hardware.camera2.CameraDevice.createReprocessableCaptureSession:(Landroid/hardware/camera2/params/InputConfiguration;Ljava/util/List;Landroid/hardware/camera2/CameraCaptureSession$StateCallback;Landroid/os/Handler;)V	0	1	
+method	Camera	android.hardware.camera2.CameraDevice.createReprocessableCaptureSessionByConfigurations:(Landroid/hardware/camera2/params/InputConfiguration;Ljava/util/List;Landroid/hardware/camera2/CameraCaptureSession$StateCallback;Landroid/os/Handler;)V	0	1	
+method	Camera	android.hardware.camera2.CameraDevice.setCameraAudioRestriction:(I)V	0	1	
+method	Camera	android.hardware.camera2.CameraExtensionSession.stopRepeating:()V	0	1	
+method	Camera	android.hardware.camera2.CameraManager.getCameraExtensionCharacteristics:(Ljava/lang/String;)Landroid/hardware/camera2/CameraExtensionCharacteristics;	0	1	
+method	Camera	android.hardware.camera2.CameraManager.getConcurrentCameraIds:()Ljava/util/Set;	0	1	
+stub	Camera	android.hardware.camera2.CameraManager.registerAvailabilityCallback:(Ljava/util/concurrent/Executor;Landroid/hardware/camera2/CameraManager$AvailabilityCallback;)V	0	1	
+stub	Camera	android.hardware.camera2.CaptureFailure.getReason:()I	0	1	
+stub	Camera	android.hardware.camera2.CaptureFailure.wasImageCaptured:()Z	0	1	
+stub	Camera	android.hardware.camera2.CaptureRequest$Builder.addTarget:(Landroid/view/Surface;)V	0	1	
+stub	Camera	android.hardware.camera2.CaptureRequest$Builder.setTag:(Ljava/lang/Object;)V	0	1	
+field	Camera	android.hardware.camera2.CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION	0	1	
+field	Camera	android.hardware.camera2.CaptureRequest.CONTROL_AE_REGIONS	0	1	
+field	Camera	android.hardware.camera2.CaptureRequest.CONTROL_AF_REGIONS	0	1	
+field	Camera	android.hardware.camera2.CaptureRequest.CONTROL_AWB_LOCK	0	1	
+field	Camera	android.hardware.camera2.CaptureRequest.CONTROL_AWB_REGIONS	0	1	
+field	Camera	android.hardware.camera2.CaptureRequest.FLASH_MODE	0	1	
+field	Camera	android.hardware.camera2.CaptureRequest.FLASH_STRENGTH_LEVEL	0	1	
+field	Camera	android.hardware.camera2.CaptureRequest.JPEG_ORIENTATION	0	1	
+field	Camera	android.hardware.camera2.CaptureRequest.JPEG_QUALITY	0	1	
+field	Camera	android.hardware.camera2.CaptureRequest.TONEMAP_MODE	0	1	
+field	Camera	android.hardware.camera2.CaptureResult.CONTROL_AE_EXPOSURE_COMPENSATION	0	1	
+field	Camera	android.hardware.camera2.CaptureResult.CONTROL_LOW_LIGHT_BOOST_STATE	0	1	
+field	Camera	android.hardware.camera2.CaptureResult.CONTROL_POST_RAW_SENSITIVITY_BOOST	0	1	
+field	Camera	android.hardware.camera2.CaptureResult.FLASH_MODE	0	1	
+field	Camera	android.hardware.camera2.CaptureResult.FLASH_STATE	0	1	
+field	Camera	android.hardware.camera2.CaptureResult.JPEG_ORIENTATION	0	1	
+field	Camera	android.hardware.camera2.CaptureResult.LENS_APERTURE	0	1	
+field	Camera	android.hardware.camera2.CaptureResult.LENS_FOCAL_LENGTH	0	1	
+field	Camera	android.hardware.camera2.CaptureResult.LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID	0	1	
+field	Camera	android.hardware.camera2.CaptureResult.SENSOR_EXPOSURE_TIME	0	1	
+field	Camera	android.hardware.camera2.CaptureResult.SENSOR_SENSITIVITY	0	1	
+method	Camera	android.hardware.camera2.TotalCaptureResult.getPhysicalCameraResults:()Ljava/util/Map;	0	1	
+method	Camera	android.hardware.camera2.TotalCaptureResult.getPhysicalCameraTotalResults:()Ljava/util/Map;	0	1	
+method	Camera	android.hardware.camera2.params.OutputConfiguration.<init>:(ILandroid/util/Size;)V	0	1	
+method	Camera	android.hardware.camera2.params.OutputConfiguration.<init>:(ILandroid/view/Surface;)V	0	1	
+method	Camera	android.hardware.camera2.params.OutputConfiguration.<init>:(Landroid/util/Size;Ljava/lang/Class;)V	0	1	
+method	Camera	android.hardware.camera2.params.OutputConfiguration.addSensorPixelModeUsed:(I)V	0	1	
+method	Camera	android.hardware.camera2.params.OutputConfiguration.addSurface:(Landroid/view/Surface;)V	0	1	
+method	Camera	android.hardware.camera2.params.OutputConfiguration.createInstancesForMultiResolutionOutput:(Landroid/hardware/camera2/MultiResolutionImageReader;)Ljava/util/Collection;	0	1	
+method	Camera	android.hardware.camera2.params.OutputConfiguration.enableSurfaceSharing:()V	0	1	
+method	Camera	android.hardware.camera2.params.OutputConfiguration.getMaxSharedSurfaceCount:()I	0	1	
+method	Camera	android.hardware.camera2.params.OutputConfiguration.getSurfaceGroupId:()I	0	1	
+method	Camera	android.hardware.camera2.params.OutputConfiguration.setDynamicRangeProfile:(J)V	0	1	
+method	Camera	android.hardware.camera2.params.OutputConfiguration.setMirrorMode:(I)V	0	1	
+method	Camera	android.hardware.camera2.params.OutputConfiguration.setPhysicalCameraId:(Ljava/lang/String;)V	0	1	
+method	Camera	android.hardware.camera2.params.OutputConfiguration.setStreamUseCase:(J)V	0	1	
+method	Camera	android.hardware.camera2.params.OutputConfiguration.setTimestampBase:(I)V	0	1	
+method	Camera	android.hardware.camera2.params.SessionConfiguration.<init>:(ILjava/util/List;)V	0	1	
+method	Camera	android.hardware.camera2.params.SessionConfiguration.setColorSpace:(Landroid/graphics/ColorSpace$Named;)V	0	1	
+method	Camera	android.hardware.camera2.params.SessionConfiguration.setInputConfiguration:(Landroid/hardware/camera2/params/InputConfiguration;)V	0	1	
+method	Camera	android.hardware.camera2.params.SessionConfiguration.setSessionParameters:(Landroid/hardware/camera2/CaptureRequest;)V	0	1	
+stub	Audio and video	android.media.AudioDeviceInfo.getSpeakerLayoutChannelMask:()I	0	1	
+stub	Audio and video	android.media.AudioManager.generateAudioSessionId:()I	0	1	
+stub	Audio and video	android.media.AudioManager.getDirectPlaybackSupport:(Landroid/media/AudioFormat;Landroid/media/AudioAttributes;)I	0	1	
+stub	Audio and video	android.media.AudioManager.getPlaybackOffloadSupport:(Landroid/media/AudioFormat;Landroid/media/AudioAttributes;)I	0	1	
+stub	Audio and video	android.media.AudioManager.isOffloadedPlaybackSupported:(Landroid/media/AudioFormat;Landroid/media/AudioAttributes;)Z	0	1	
+stub	Audio and video	android.media.AudioManager.registerAudioDeviceCallback:(Landroid/media/AudioDeviceCallback;Landroid/os/Handler;)V	0	1	
+method	Audio and video	android.media.AudioRecord$Builder.setContext:(Landroid/content/Context;)Landroid/media/AudioRecord$Builder;	0	1	
+method	Audio and video	android.media.AudioRecord.getActiveRecordingConfiguration:()Landroid/media/AudioRecordingConfiguration;	0	1	
+method	Audio and video	android.media.AudioRecord.registerAudioRecordingCallback:(Ljava/util/concurrent/Executor;Landroid/media/AudioManager$AudioRecordingCallback;)V	0	1	
+method	Audio and video	android.media.AudioRecord.unregisterAudioRecordingCallback:(Landroid/media/AudioManager$AudioRecordingCallback;)V	0	1	
+stub	Audio and video	android.media.AudioTrack.addOnRoutingChangedListener:(Landroid/media/AudioRouting$OnRoutingChangedListener;Landroid/os/Handler;)V	0	1	
+method	Audio and video	android.media.AudioTrack.attachAuxEffect:(I)I	0	1	
+stub	Audio and video	android.media.AudioTrack.getTimestamp:(Landroid/media/AudioTimestamp;)Z	0	1	
+stub	Audio and video	android.media.AudioTrack.registerStreamEventCallback:(Ljava/util/concurrent/Executor;Landroid/media/AudioTrack$StreamEventCallback;)V	0	1	
+stub	Audio and video	android.media.AudioTrack.removeOnRoutingChangedListener:(Landroid/media/AudioRouting$OnRoutingChangedListener;)V	0	1	
+method	Audio and video	android.media.AudioTrack.setAuxEffectSendLevel:(F)I	0	1	
+stub	Audio and video	android.media.AudioTrack.setLogSessionId:(Landroid/media/metrics/LogSessionId;)V	0	1	
+stub	Audio and video	android.media.AudioTrack.setOffloadDelayPadding:(II)V	0	1	
+stub	Audio and video	android.media.AudioTrack.setOffloadEndOfStream:()V	0	1	
+stub	Audio and video	android.media.AudioTrack.unregisterStreamEventCallback:(Landroid/media/AudioTrack$StreamEventCallback;)V	0	1	
+method	Camera	android.media.Image.getCropRect:()Landroid/graphics/Rect;	0	1	
+stub	Camera	android.media.Image.getHardwareBuffer:()Landroid/hardware/HardwareBuffer;	0	1	
+method	Camera	android.media.Image.setCropRect:(Landroid/graphics/Rect;)V	0	1	
+method	Camera	android.media.ImageReader.discardFreeBuffers:()V	0	1	
+method	Camera	android.media.ImageReader.getMaxImages:()I	0	1	
+method	Camera	android.media.ImageReader.newInstance:(IIIIJ)Landroid/media/ImageReader;	0	1	
+method	Camera	android.media.ImageWriter.dequeueInputImage:()Landroid/media/Image;	0	1	
+method	Camera	android.media.ImageWriter.getMaxImages:()I	0	1	
+method	Camera	android.media.ImageWriter.newInstance:(Landroid/view/Surface;II)Landroid/media/ImageWriter;	0	1	
+method	Camera	android.media.ImageWriter.setOnImageReleasedListener:(Landroid/media/ImageWriter$OnImageReleasedListener;Landroid/os/Handler;)V	0	1	
+stub	Audio and video	android.media.MediaCodecInfo$VideoCapabilities.getAchievableFrameRatesFor:(II)Landroid/util/Range;	0	1	
+method	Audio and video	android.media.MediaCodecInfo$VideoCapabilities.getSupportedHeightsFor:(I)Landroid/util/Range;	0	1	
+method	Audio and video	android.media.MediaCodecInfo$VideoCapabilities.getSupportedWidthsFor:(I)Landroid/util/Range;	0	1	
+stub	Audio and video	android.media.MediaCrypto.requiresSecureDecoderComponent:(Ljava/lang/String;)Z	0	1	
+field	Audio and video	android.media.MediaDescription.CREATOR	0	1	
+method	Audio and video	android.media.MediaDescription.getDescription:()Ljava/lang/CharSequence;	0	1	
+method	Audio and video	android.media.MediaDescription.getExtras:()Landroid/os/Bundle;	0	1	
+method	Audio and video	android.media.MediaDescription.getIconBitmap:()Landroid/graphics/Bitmap;	0	1	
+method	Audio and video	android.media.MediaDescription.getIconUri:()Landroid/net/Uri;	0	1	
+method	Audio and video	android.media.MediaDescription.getMediaId:()Ljava/lang/String;	0	1	
+method	Audio and video	android.media.MediaDescription.getMediaUri:()Landroid/net/Uri;	0	1	
+method	Audio and video	android.media.MediaDescription.getSubtitle:()Ljava/lang/CharSequence;	0	1	
+method	Audio and video	android.media.MediaDescription.getTitle:()Ljava/lang/CharSequence;	0	1	
+method	Audio and video	android.media.MediaDescription.writeToParcel:(Landroid/os/Parcel;I)V	0	1	
+method	Audio and video	android.media.MediaDrm.getPlaybackComponent:([B)Landroid/media/MediaDrm$PlaybackComponent;	0	1	
+stub	Audio and video	android.media.MediaDrm.provideProvisionResponse:([B)V	0	1	
+stub	Audio and video	android.media.MediaDrm.release:()V	0	1	
+stub	Audio and video	android.media.MediaDrm.requiresSecureDecoder:(Ljava/lang/String;I)Z	0	1	
+stub	Audio and video	android.media.MediaDrm.setOnEventListener:(Landroid/media/MediaDrm$OnEventListener;)V	0	1	
+method	Audio and video	android.media.MediaFormat.createAudioFormat:(Ljava/lang/String;II)Landroid/media/MediaFormat;	0	1	
+method	Audio and video	android.media.MediaFormat.setFeatureEnabled:(Ljava/lang/String;Z)V	0	1	
+method	Audio and video	android.media.MediaMetadataRetriever.setDataSource:(Landroid/media/MediaDataSource;)V	0	1	
+method	Audio and video	android.media.MediaPlayer.create:(Landroid/content/Context;Landroid/net/Uri;)Landroid/media/MediaPlayer;	0	1	
+method	Audio and video	android.media.MediaRouter2.unregisterControllerCallback:(Landroid/media/MediaRouter2$ControllerCallback;)V	0	1	
+method	Audio and video	android.media.MediaRouter2.unregisterRouteCallback:(Landroid/media/MediaRouter2$RouteCallback;)V	0	1	
+stub	Audio and video	android.media.Spatializer.addOnSpatializerStateChangedListener:(Ljava/util/concurrent/Executor;Landroid/media/Spatializer$OnSpatializerStateChangedListener;)V	0	1	
+stub	Audio and video	android.media.Spatializer.canBeSpatialized:(Landroid/media/AudioAttributes;Landroid/media/AudioFormat;)Z	0	1	
+stub	Audio and video	android.media.Spatializer.getImmersiveAudioLevel:()I	0	1	
+method	Audio and video	android.media.Spatializer.getSpatializedChannelMasks:()Ljava/util/List;	0	1	
+stub	Audio and video	android.media.Spatializer.isAvailable:()Z	0	1	
+stub	Audio and video	android.media.Spatializer.isEnabled:()Z	0	1	
+stub	Audio and video	android.media.Spatializer.removeOnSpatializerStateChangedListener:(Landroid/media/Spatializer$OnSpatializerStateChangedListener;)V	0	1	
+class	Audio and video	android.media.browse.MediaBrowser$ItemCallback	0	1	
+class	Audio and video	android.media.browse.MediaBrowser$MediaItem	0	1	
+method	Audio and video	android.media.metrics.MediaMetricsManager.createPlaybackSession:()Landroid/media/metrics/PlaybackSession;	0	1	
+class	Audio and video	android.media.session.MediaController$Callback	0	1	
+method	Audio and video	android.media.session.MediaSession$QueueItem.getDescription:()Landroid/media/MediaDescription;	0	1	
+method	Audio and video	android.media.session.MediaSession$QueueItem.getQueueId:()J	0	1	
+method	Audio and video	android.media.session.PlaybackState$CustomAction.getAction:()Ljava/lang/String;	0	1	
+method	Audio and video	android.media.session.PlaybackState$CustomAction.getExtras:()Landroid/os/Bundle;	0	1	
+method	Audio and video	android.media.session.PlaybackState$CustomAction.getIcon:()I	0	1	
+method	Audio and video	android.media.session.PlaybackState$CustomAction.getName:()Ljava/lang/CharSequence;	0	1	
+method	Audio and video	android.media.session.PlaybackState.getActions:()J	0	1	
+method	Audio and video	android.media.session.PlaybackState.getActiveQueueItemId:()J	0	1	
+method	Audio and video	android.media.session.PlaybackState.getBufferedPosition:()J	0	1	
+method	Audio and video	android.media.session.PlaybackState.getCustomActions:()Ljava/util/List;	0	1	
+method	Audio and video	android.media.session.PlaybackState.getErrorMessage:()Ljava/lang/CharSequence;	0	1	
+method	Audio and video	android.media.session.PlaybackState.getExtras:()Landroid/os/Bundle;	0	1	
+method	Audio and video	android.media.session.PlaybackState.getLastPositionUpdateTime:()J	0	1	
+method	Audio and video	android.media.session.PlaybackState.getPlaybackSpeed:()F	0	1	
+method	Audio and video	android.media.session.PlaybackState.getPosition:()J	0	1	
+method	Audio and video	android.media.session.PlaybackState.getState:()I	0	1	
+stub	Network	android.net.ssl.SSLSockets.isSupportedSocket:(Ljavax/net/ssl/SSLSocket;)Z	0	1	
+method	Network	android.net.ssl.SSLSockets.setUseSessionTickets:(Ljavax/net/ssl/SSLSocket;Z)V	0	1	
+stub	Network	android.net.wifi.WifiManager$WifiLock.acquire:()V	0	1	
+stub	Network	android.net.wifi.WifiManager$WifiLock.setReferenceCounted:(Z)V	0	1	
+field	App framework	android.os.Build$VERSION.SDK_INT_FULL	0	1	
+field	App framework	android.os.Build.ODM_SKU	0	1	
+field	App framework	android.os.Build.SKU	0	1	
+method	App framework	android.os.Bundle.getSparseParcelableArray:(Ljava/lang/String;Ljava/lang/Class;)Landroid/util/SparseArray;	0	1	
+method	App framework	android.os.IBinder.getSuggestedMaxIpcSizeBytes:()I	0	1	
+stub	App framework	android.os.IBinder.linkToDeath:(Landroid/os/IBinder$DeathRecipient;I)V	0	1	
+method	App framework	android.os.PersistableBundle.getPersistableBundle:(Ljava/lang/String;)Landroid/os/PersistableBundle;	0	1	
+stub	App framework	android.os.RemoteCallbackList.beginBroadcast:()I	0	1	
+method	App framework	android.os.RemoteCallbackList.getBroadcastCookie:(I)Ljava/lang/Object;	0	1	
+method	App framework	android.os.RemoteCallbackList.getBroadcastItem:(I)Landroid/os/IInterface;	0	1	
+method	App framework	android.os.RemoteCallbackList.register:(Landroid/os/IInterface;Ljava/lang/Object;)Z	0	1	
+method	App framework	android.os.RemoteCallbackList.unregister:(Landroid/os/IInterface;)Z	0	1	
+method	App framework	android.os.UserHandle.writeToParcel:(Landroid/os/Parcel;I)V	0	1	
+stub	App framework	android.os.UserManager.isManagedProfile:()Z	0	1	
+class	Printing	android.print.PrintAttributes$Margins	0	1	
+class	Printing	android.print.PrintAttributes$MediaSize	0	1	
+method	Printing	android.print.PrintDocumentAdapter.onLayout:(Landroid/print/PrintAttributes;Landroid/print/PrintAttributes;Landroid/os/CancellationSignal;Landroid/print/PrintDocumentAdapter$LayoutResultCallback;Landroid/os/Bundle;)V	0	1	
+method	Printing	android.print.PrintDocumentAdapter.onWrite:([Landroid/print/PageRange;Landroid/os/ParcelFileDescriptor;Landroid/os/CancellationSignal;Landroid/print/PrintDocumentAdapter$WriteResultCallback;)V	0	1	
+stub	Crypto and keystore	android.security.keystore.KeyInfo.isInsideSecureHardware:()Z	0	1	
+stub	Telephony	android.telephony.TelephonyDisplayInfo.getOverrideNetworkType:()I	0	1	
+stub	Telephony	android.telephony.TelephonyManager.getPhoneType:()I	0	1	
+stub	Telephony	android.telephony.TelephonyManager.registerTelephonyCallback:(Ljava/util/concurrent/Executor;Landroid/telephony/TelephonyCallback;)V	0	1	
+stub	Telephony	android.telephony.TelephonyManager.unregisterTelephonyCallback:(Landroid/telephony/TelephonyCallback;)V	0	1	
+stub	Views and widgets	android.text.BoringLayout.isBoring:(Ljava/lang/CharSequence;Landroid/text/TextPaint;Landroid/text/BoringLayout$Metrics;)Landroid/text/BoringLayout$Metrics;	0	1	
+stub	Views and widgets	android.text.BoringLayout.isBoring:(Ljava/lang/CharSequence;Landroid/text/TextPaint;Landroid/text/TextDirectionHeuristic;ZLandroid/text/BoringLayout$Metrics;)Landroid/text/BoringLayout$Metrics;	0	1	
+stub	Views and widgets	android.text.BoringLayout.isFallbackLineSpacingEnabled:()Z	0	1	
+method	Views and widgets	android.text.Layout.getRangeForRect:(Landroid/graphics/RectF;Landroid/text/SegmentFinder;Landroid/text/Layout$TextInclusionStrategy;)[I	0	1	
+stub	Views and widgets	android.text.StaticLayout.isFallbackLineSpacingEnabled:()Z	0	1	
+stub	Views and widgets	android.text.TextUtils.getLayoutDirectionFromLocale:(Ljava/util/Locale;)I	0	1	
+method	App framework	android.util.SparseArray.contentEquals:(Landroid/util/SparseArray;)Z	0	1	
+method	App framework	android.util.SparseArray.contentHashCode:()I	0	1	
+method	App framework	android.util.TypedValue.deriveDimension:(IFLandroid/util/DisplayMetrics;)F	0	1	
+method	Views and widgets	android.view.ActionProvider.hasSubMenu:()Z	0	1	
+method	Views and widgets	android.view.ActionProvider.isVisible:()Z	0	1	
+method	Views and widgets	android.view.ActionProvider.onCreateActionView:(Landroid/view/MenuItem;)Landroid/view/View;	0	1	
+method	Views and widgets	android.view.ActionProvider.onPerformDefaultAction:()Z	0	1	
+method	Views and widgets	android.view.ActionProvider.onPrepareSubMenu:(Landroid/view/SubMenu;)V	0	1	
+method	Views and widgets	android.view.ActionProvider.overridesItemVisibility:()Z	0	1	
+method	Views and widgets	android.view.ActionProvider.setVisibilityListener:(Landroid/view/ActionProvider$VisibilityListener;)V	0	1	
+stub	Views and widgets	android.view.Display.getRoundedCorner:(I)Landroid/view/RoundedCorner;	0	1	
+stub	Views and widgets	android.view.Display.isHdr:()Z	0	1	
+method	Views and widgets	android.view.DisplayCutout.getBoundingRects:()Ljava/util/List;	0	1	
+method	Views and widgets	android.view.DisplayCutout.getCutoutPath:()Landroid/graphics/Path;	0	1	
+stub	Views and widgets	android.view.DisplayCutout.getSafeInsetBottom:()I	0	1	
+stub	Views and widgets	android.view.DisplayCutout.getSafeInsetLeft:()I	0	1	
+stub	Views and widgets	android.view.DisplayCutout.getSafeInsetRight:()I	0	1	
+stub	Views and widgets	android.view.DisplayCutout.getSafeInsetTop:()I	0	1	
+field	Views and widgets	android.view.KeyEvent.CREATOR	0	1	
+method	Views and widgets	android.view.MenuItem.collapseActionView:()Z	0	1	
+method	Views and widgets	android.view.MenuItem.setAlphabeticShortcut:(CI)Landroid/view/MenuItem;	0	1	
+method	Views and widgets	android.view.MenuItem.setIconTintMode:(Landroid/graphics/PorterDuff$Mode;)Landroid/view/MenuItem;	0	1	
+method	Views and widgets	android.view.MenuItem.setNumericShortcut:(CI)Landroid/view/MenuItem;	0	1	
+method	Views and widgets	android.view.MenuItem.setTooltipText:(Ljava/lang/CharSequence;)Landroid/view/MenuItem;	0	1	
+method	Views and widgets	android.view.ScaleGestureDetector.getCurrentSpanX:()F	0	1	
+method	Views and widgets	android.view.ScaleGestureDetector.getCurrentSpanY:()F	0	1	
+stub	Views and widgets	android.view.ScaleGestureDetector.getFocusX:()F	0	1	
+stub	Views and widgets	android.view.ScaleGestureDetector.getFocusY:()F	0	1	
+method	Audio and video	android.view.Surface.<init>:(Landroid/view/SurfaceControl;)V	0	1	
+stub	Audio and video	android.view.Surface.setFrameRate:(FI)V	0	1	
+method	Audio and video	android.view.SurfaceControl.isValid:()Z	0	1	
+method	Audio and video	android.view.SurfaceView.getSurfaceControl:()Landroid/view/SurfaceControl;	0	1	
+method	Audio and video	android.view.SurfaceView.setSecure:(Z)V	0	1	
+method	Views and widgets	android.view.VelocityTracker.getAxisVelocity:(I)F	0	1	
+stub	Views and widgets	android.view.View.clearViewTranslationCallback:()V	0	1	
+stub	Views and widgets	android.view.View.getAccessibilityLiveRegion:()I	0	1	
+stub	Views and widgets	android.view.View.getAccessibilityPaneTitle:()Ljava/lang/CharSequence;	0	1	
+stub	Views and widgets	android.view.View.getContentCaptureSession:()Landroid/view/contentcapture/ContentCaptureSession;	0	1	
+stub	Views and widgets	android.view.View.getLayerType:()I	0	1	
+stub	Views and widgets	android.view.View.getPointerIcon:()Landroid/view/PointerIcon;	0	1	
+stub	Views and widgets	android.view.View.getReceiveContentMimeTypes:()[Ljava/lang/String;	0	1	
+stub	Views and widgets	android.view.View.hasTransientState:()Z	0	1	
+stub	Views and widgets	android.view.View.isAccessibilityHeading:()Z	0	1	
+stub	Views and widgets	android.view.View.isInLayout:()Z	0	1	
+stub	Views and widgets	android.view.View.isShowingLayoutBounds:()Z	0	1	
+method	Views and widgets	android.view.View.performReceiveContent:(Landroid/view/ContentInfo;)Landroid/view/ContentInfo;	0	1	
+stub	Views and widgets	android.view.View.saveAttributeDataForStyleable:(Landroid/content/Context;[ILandroid/util/AttributeSet;Landroid/content/res/TypedArray;II)V	0	1	
+stub	Views and widgets	android.view.View.setAccessibilityPaneTitle:(Ljava/lang/CharSequence;)V	0	1	
+stub	Views and widgets	android.view.View.setAnimationMatrix:(Landroid/graphics/Matrix;)V	0	1	
+stub	Views and widgets	android.view.View.setForceDarkAllowed:(Z)V	0	1	
+stub	Views and widgets	android.view.View.setImportantForContentCapture:(I)V	0	1	
+stub	Views and widgets	android.view.View.setRequestedFrameRate:(F)V	0	1	
+stub	Views and widgets	android.view.View.setScrollIndicators:(II)V	0	1	
+stub	Views and widgets	android.view.View.setViewTranslationCallback:(Landroid/view/translation/ViewTranslationCallback;)V	0	1	
+stub	Views and widgets	android.view.View.setWindowInsetsAnimationCallback:(Landroid/view/WindowInsetsAnimation$Callback;)V	0	1	
+stub	Views and widgets	android.view.View.startDragAndDrop:(Landroid/content/ClipData;Landroid/view/View$DragShadowBuilder;Ljava/lang/Object;I)Z	0	1	
+method	Views and widgets	android.view.ViewConfiguration.getScaledHandwritingGestureLineMargin:()I	0	1	
+method	Views and widgets	android.view.ViewConfiguration.getScaledHandwritingSlop:()I	0	1	
+stub	Views and widgets	android.view.ViewGroup$MarginLayoutParams.getLayoutDirection:()I	0	1	
+stub	Views and widgets	android.view.ViewGroup.bringChildToFront:(Landroid/view/View;)V	0	1	
+method	Views and widgets	android.view.ViewGroup.getChildDrawingOrder:(I)I	0	1	
+method	Views and widgets	android.view.ViewGroup.getLayoutMode:()I	0	1	
+method	Views and widgets	android.view.ViewGroup.invalidateChildInParent:([ILandroid/graphics/Rect;)Landroid/view/ViewParent;	0	1	
+stub	Views and widgets	android.view.ViewGroup.setTransitionGroup:(Z)V	0	1	
+method	Views and widgets	android.view.ViewGroup.suppressLayout:(Z)V	0	1	
+method	Views and widgets	android.view.ViewPropertyAnimator.getDuration:()J	0	1	
+method	Autofill	android.view.ViewStructure.addChildCount:(I)I	0	1	
+method	Autofill	android.view.ViewStructure.getExtras:()Landroid/os/Bundle;	0	1	
+method	Autofill	android.view.ViewStructure.setAutofillHints:([Ljava/lang/String;)V	0	1	
+method	Autofill	android.view.ViewStructure.setAutofillId:(Landroid/view/autofill/AutofillId;I)V	0	1	
+method	Autofill	android.view.ViewStructure.setAutofillType:(I)V	0	1	
+method	Autofill	android.view.ViewStructure.setAutofillValue:(Landroid/view/autofill/AutofillValue;)V	0	1	
+method	Autofill	android.view.ViewStructure.setCheckable:(Z)V	0	1	
+method	Autofill	android.view.ViewStructure.setChecked:(Z)V	0	1	
+method	Autofill	android.view.ViewStructure.setClickable:(Z)V	0	1	
+method	Autofill	android.view.ViewStructure.setDataIsSensitive:(Z)V	0	1	
+method	Autofill	android.view.ViewStructure.setEnabled:(Z)V	0	1	
+method	Autofill	android.view.ViewStructure.setFocusable:(Z)V	0	1	
+method	Autofill	android.view.ViewStructure.setFocused:(Z)V	0	1	
+method	Autofill	android.view.ViewStructure.setInputType:(I)V	0	1	
+method	Autofill	android.view.ViewStructure.setLongClickable:(Z)V	0	1	
+method	Autofill	android.view.ViewStructure.setMaxTextLength:(I)V	0	1	
+method	Autofill	android.view.ViewStructure.setPendingCredentialRequest:(Landroid/credentials/GetCredentialRequest;Landroid/os/OutcomeReceiver;)V	0	1	
+method	Autofill	android.view.ViewStructure.setSelected:(Z)V	0	1	
+method	Autofill	android.view.ViewStructure.setTextStyle:(FIII)V	0	1	
+method	Autofill	android.view.ViewStructure.setVisibility:(I)V	0	1	
+method	Views and widgets	android.view.WindowInsetsAnimation.<init>:(ILandroid/view/animation/Interpolator;J)V	0	1	
+method	Views and widgets	android.view.WindowInsetsAnimation.getAlpha:()F	0	1	
+method	Views and widgets	android.view.WindowInsetsAnimation.getDurationMillis:()J	0	1	
+method	Views and widgets	android.view.WindowInsetsAnimation.getFraction:()F	0	1	
+method	Views and widgets	android.view.WindowInsetsAnimation.getInterpolatedFraction:()F	0	1	
+method	Views and widgets	android.view.WindowInsetsAnimation.getTypeMask:()I	0	1	
+method	Views and widgets	android.view.WindowInsetsAnimation.setFraction:(F)V	0	1	
+stub	Views and widgets	android.view.WindowInsetsController.removeOnControllableInsetsChangedListener:(Landroid/view/WindowInsetsController$OnControllableInsetsChangedListener;)V	0	1	
+stub	Views and widgets	android.view.WindowManager$LayoutParams.setFitInsetsSides:(I)V	0	1	
+stub	Views and widgets	android.view.WindowManager$LayoutParams.setFitInsetsTypes:(I)V	0	1	
+method	Views and widgets	android.view.WindowManager.addScreenRecordingCallback:(Ljava/util/concurrent/Executor;Ljava/util/function/Consumer;)I	0	1	
+method	Views and widgets	android.view.WindowManager.removeScreenRecordingCallback:(Ljava/util/function/Consumer;)V	0	1	
+stub	Accessibility	android.view.accessibility.AccessibilityManager.addAccessibilityServicesStateChangeListener:(Landroid/view/accessibility/AccessibilityManager$AccessibilityServicesStateChangeListener;)V	0	1	
+stub	Accessibility	android.view.accessibility.AccessibilityManager.isRequestFromAccessibilityTool:()Z	0	1	
+stub	Accessibility	android.view.accessibility.AccessibilityManager.removeAccessibilityServicesStateChangeListener:(Landroid/view/accessibility/AccessibilityManager$AccessibilityServicesStateChangeListener;)Z	0	1	
+stub	Accessibility	android.view.accessibility.AccessibilityNodeInfo.performAction:(ILandroid/os/Bundle;)Z	0	1	
+method	Accessibility	android.view.accessibility.AccessibilityNodeInfo.setCanOpenPopup:(Z)V	0	1	
+stub	Accessibility	android.view.accessibility.AccessibilityNodeInfo.setLabelFor:(Landroid/view/View;)V	0	1	
+stub	Accessibility	android.view.accessibility.AccessibilityNodeInfo.setLabeledBy:(Landroid/view/View;)V	0	1	
+stub	Accessibility	android.view.accessibility.AccessibilityNodeInfo.setTraversalAfter:(Landroid/view/View;)V	0	1	
+stub	Accessibility	android.view.accessibility.AccessibilityNodeInfo.setTraversalAfter:(Landroid/view/View;I)V	0	1	
+stub	Accessibility	android.view.accessibility.AccessibilityNodeInfo.setTraversalBefore:(Landroid/view/View;)V	0	1	
+stub	Accessibility	android.view.accessibility.AccessibilityNodeInfo.setTraversalBefore:(Landroid/view/View;I)V	0	1	
+stub	Accessibility	android.view.accessibility.CaptioningManager.getLocale:()Ljava/util/Locale;	0	1	
+stub	Animation	android.view.animation.Animation.applyTransformation:(FLandroid/view/animation/Transformation;)V	0	1	
+stub	Animation	android.view.animation.Animation.cancel:()V	0	1	
+method	Animation	android.view.animation.Animation.scaleCurrentDuration:(F)V	0	1	
+stub	Animation	android.view.animation.Animation.setFillBefore:(Z)V	0	1	
+method	Animation	android.view.animation.AnimationSet.getTransformation:(JLandroid/view/animation/Transformation;)Z	0	1	
+method	Animation	android.view.animation.AnimationSet.getTransformation:(JLandroid/view/animation/Transformation;F)Z	0	1	
+stub	Autofill	android.view.autofill.AutofillManager.commit:()V	0	1	
+stub	Autofill	android.view.autofill.AutofillManager.notifyValueChanged:(Landroid/view/View;ILandroid/view/autofill/AutofillValue;)V	0	1	
+stub	Autofill	android.view.autofill.AutofillManager.notifyViewEntered:(Landroid/view/View;ILandroid/graphics/Rect;)V	0	1	
+stub	Autofill	android.view.autofill.AutofillManager.notifyViewExited:(Landroid/view/View;I)V	0	1	
+stub	Autofill	android.view.autofill.AutofillManager.notifyViewVisibilityChanged:(Landroid/view/View;IZ)V	0	1	
+stub	Autofill	android.view.autofill.AutofillManager.requestAutofill:(Landroid/view/View;ILandroid/graphics/Rect;)V	0	1	
+method	Views and widgets	android.view.contentcapture.ContentCaptureSession.newAutofillId:(Landroid/view/autofill/AutofillId;J)Landroid/view/autofill/AutofillId;	0	1	
+method	Views and widgets	android.view.contentcapture.ContentCaptureSession.newVirtualViewStructure:(Landroid/view/autofill/AutofillId;J)Landroid/view/ViewStructure;	0	1	
+method	Views and widgets	android.view.contentcapture.ContentCaptureSession.notifyViewAppeared:(Landroid/view/ViewStructure;)V	0	1	
+method	Views and widgets	android.view.contentcapture.ContentCaptureSession.notifyViewDisappeared:(Landroid/view/autofill/AutofillId;)V	0	1	
+method	Views and widgets	android.view.contentcapture.ContentCaptureSession.notifyViewTextChanged:(Landroid/view/autofill/AutofillId;Ljava/lang/CharSequence;)V	0	1	
+method	Views and widgets	android.view.contentcapture.ContentCaptureSession.notifyViewsDisappeared:(Landroid/view/autofill/AutofillId;[J)V	0	1	
+stub	Text input	android.view.inputmethod.EditorInfo.setInitialSurroundingSubText:(Ljava/lang/CharSequence;I)V	0	1	
+stub	Text input	android.view.inputmethod.EditorInfo.setStylusHandwritingEnabled:(Z)V	0	1	
+method	Text input	android.view.inputmethod.EditorInfo.setSupportedHandwritingGesturePreviews:(Ljava/util/Set;)V	0	1	
+method	Text input	android.view.inputmethod.EditorInfo.setSupportedHandwritingGestures:(Ljava/util/List;)V	0	1	
+method	Text input	android.view.inputmethod.InputConnection.commitContent:(Landroid/view/inputmethod/InputContentInfo;ILandroid/os/Bundle;)Z	0	1	
+method	Text input	android.view.inputmethod.InputConnection.performHandwritingGesture:(Landroid/view/inputmethod/HandwritingGesture;Ljava/util/concurrent/Executor;Ljava/util/function/IntConsumer;)V	0	1	
+method	Text input	android.view.inputmethod.InputConnection.previewHandwritingGesture:(Landroid/view/inputmethod/PreviewableHandwritingGesture;Landroid/os/CancellationSignal;)Z	0	1	
+method	Text input	android.view.inputmethod.InputConnectionWrapper.commitContent:(Landroid/view/inputmethod/InputContentInfo;ILandroid/os/Bundle;)Z	0	1	
+stub	Text input	android.view.inputmethod.InputMethodManager.startStylusHandwriting:(Landroid/view/View;)V	0	1	
+stub	WebView	android.webkit.WebSettings.setAllowFileAccessFromFileURLs:(Z)V	0	1	
+stub	WebView	android.webkit.WebSettings.setAllowUniversalAccessFromFileURLs:(Z)V	0	1	
+stub	WebView	android.webkit.WebSettings.setBlockNetworkLoads:(Z)V	0	1	
+stub	WebView	android.webkit.WebSettings.setDatabaseEnabled:(Z)V	0	1	
+stub	WebView	android.webkit.WebSettings.setDomStorageEnabled:(Z)V	0	1	
+stub	WebView	android.webkit.WebSettings.setJavaScriptCanOpenWindowsAutomatically:(Z)V	0	1	
+stub	WebView	android.webkit.WebSettings.setTextZoom:(I)V	0	1	
+method	WebView	android.webkit.WebView.createPrintDocumentAdapter:(Ljava/lang/String;)Landroid/print/PrintDocumentAdapter;	0	1	
+method	WebView	android.webkit.WebView.pauseTimers:()V	0	1	
+stub	WebView	android.webkit.WebView.resumeTimers:()V	0	1	
+stub	WebView	android.webkit.WebView.stopLoading:()V	0	1	
+stub	Views and widgets	android.widget.AbsSeekBar.setThumb:(Landroid/graphics/drawable/Drawable;)V	0	1	
+method	Views and widgets	android.widget.CheckBox.onResolvePointerIcon:(Landroid/view/MotionEvent;I)Landroid/view/PointerIcon;	0	1	
+stub	Views and widgets	android.widget.CheckBox.setLines:(I)V	0	1	
+field	Views and widgets	android.widget.Checkable.FOCUSED_STATE_SET	0	1	
+field	Views and widgets	android.widget.Checkable.PRESSED_STATE_SET	0	1	
+stub	Views and widgets	android.widget.CheckedTextView.getCheckMarkDrawable:()Landroid/graphics/drawable/Drawable;	0	1	
+method	Views and widgets	android.widget.CheckedTextView.setCheckMarkTintList:(Landroid/content/res/ColorStateList;)V	0	1	
+method	Views and widgets	android.widget.CheckedTextView.setCheckMarkTintMode:(Landroid/graphics/PorterDuff$Mode;)V	0	1	
+stub	Views and widgets	android.widget.CompoundButton.getButtonTintMode:()Landroid/graphics/PorterDuff$Mode;	0	1	
+stub	Views and widgets	android.widget.CompoundButton.setButtonTintMode:(Landroid/graphics/PorterDuff$Mode;)V	0	1	
+method	Views and widgets	android.widget.EditText.getTextClassifier:()Landroid/view/textclassifier/TextClassifier;	0	1	
+method	Views and widgets	android.widget.EditText.onDragEvent:(Landroid/view/DragEvent;)Z	0	1	
+method	Views and widgets	android.widget.EditText.onTextContextMenuItem:(I)Z	0	1	
+method	Views and widgets	android.widget.EditText.setTextClassifier:(Landroid/view/textclassifier/TextClassifier;)V	0	1	
+method	Views and widgets	android.widget.ListView.setChildrenDrawingCacheEnabled:(Z)V	0	1	
+stub	Views and widgets	android.widget.Magnifier.dismiss:()V	0	1	
+stub	Views and widgets	android.widget.Magnifier.show:(FFFF)V	0	1	
+stub	Views and widgets	android.widget.Magnifier.update:()V	0	1	
+stub	Views and widgets	android.widget.MultiAutoCompleteTextView.setTokenizer:(Landroid/widget/MultiAutoCompleteTextView$Tokenizer;)V	0	1	
+stub	Views and widgets	android.widget.PopupWindow.setElevation:(F)V	0	1	
+method	Views and widgets	android.widget.PopupWindow.setEnterTransition:(Landroid/transition/Transition;)V	0	1	
+stub	Views and widgets	android.widget.PopupWindow.setEpicenterBounds:(Landroid/graphics/Rect;)V	0	1	
+method	Views and widgets	android.widget.PopupWindow.setExitTransition:(Landroid/transition/Transition;)V	0	1	
+stub	Views and widgets	android.widget.PopupWindow.setIsClippedToScreen:(Z)V	0	1	
+stub	Views and widgets	android.widget.PopupWindow.setTouchInterceptor:(Landroid/view/View$OnTouchListener;)V	0	1	
+stub	Views and widgets	android.widget.PopupWindow.setWindowLayoutType:(I)V	0	1	
+stub	Views and widgets	android.widget.ProgressBar.getSecondaryProgress:()I	0	1	
+method	Views and widgets	android.widget.RatingBar.getNumStars:()I	0	1	
+stub	Views and widgets	android.widget.TextView.beginBatchEdit:()V	0	1	
+stub	Views and widgets	android.widget.TextView.getMinHeight:()I	0	1	
+stub	Views and widgets	android.widget.TextView.getMinWidth:()I	0	1	
+method	Views and widgets	android.widget.TextView.getTextClassifier:()Landroid/view/textclassifier/TextClassifier;	0	1	
+stub	Views and widgets	android.widget.TextView.setCompoundDrawableTintMode:(Landroid/graphics/PorterDuff$Mode;)V	0	1	
+stub	Views and widgets	android.widget.TextView.setLastBaselineToBottomHeight:(I)V	0	1	
+stub	Views and widgets	android.widget.TextView.setMarqueeRepeatLimit:(I)V	0	1	
+method	Views and widgets	android.widget.TextView.setTextClassifier:(Landroid/view/textclassifier/TextClassifier;)V	0	1	
+method	Views and widgets	android.widget.Toolbar.getSubtitle:()Ljava/lang/CharSequence;	0	1	
+method	Views and widgets	android.widget.Toolbar.getTitle:()Ljava/lang/CharSequence;	0	1	
+method	Views and widgets	android.widget.Toolbar.getTitleMarginBottom:()I	0	1	
+method	Views and widgets	android.widget.Toolbar.getTitleMarginEnd:()I	0	1	
+method	Views and widgets	android.widget.Toolbar.getTitleMarginStart:()I	0	1	
+method	Views and widgets	android.widget.Toolbar.getTitleMarginTop:()I	0	1	
+method	Java library	java.lang.Object.addSubMenu:(Ljava/lang/CharSequence;)Landroid/view/SubMenu;	0	1	
+method	Java library	java.lang.Object.getAlphabeticShortcut:()C	0	1	
+method	Java library	java.lang.Object.getIntent:()Landroid/content/Intent;	0	1	
+method	Java library	java.lang.Object.getMenuInfo:()Landroid/view/ContextMenu$ContextMenuInfo;	0	1	
+method	Java library	java.lang.Object.getNumericShortcut:()C	0	1	
+method	Java library	java.lang.Object.isShortcutKey:(ILandroid/view/KeyEvent;)Z	0	1	
+method	Java library	java.lang.Object.performIdentifierAction:(II)Z	0	1	
+method	Java library	java.lang.Object.performShortcut:(ILandroid/view/KeyEvent;I)Z	0	1	
+method	Java library	java.lang.Object.setGroupEnabled:(IZ)V	0	1	
+method	Java library	java.lang.Object.setHeaderIcon:(I)Landroid/view/SubMenu;	0	1	
+method	Java library	java.lang.Object.setHeaderIcon:(Landroid/graphics/drawable/Drawable;)Landroid/view/SubMenu;	0	1	
+method	Java library	java.lang.Object.setHeaderTitle:(I)Landroid/view/SubMenu;	0	1	
+method	Java library	java.lang.Object.setHeaderTitle:(Ljava/lang/CharSequence;)Landroid/view/SubMenu;	0	1	
+method	Java library	java.lang.Object.setHeaderView:(Landroid/view/View;)Landroid/view/SubMenu;	0	1	
+method	Java library	java.lang.Object.setIcon:(I)Landroid/view/SubMenu;	0	1	
+method	Java library	java.lang.Object.setQwertyMode:(Z)V	0	1	
+method	Java library	java.util.List.of:(Ljava/lang/Object;Ljava/lang/Object;)Ljava/util/List;	0	1	
+method	Java library	java.util.Set.of:(Ljava/lang/Object;)Ljava/util/Set;	0	1	
+class	Java library	java.awt.image.BufferedImage	0	0	org.apache 208
+class	Java library	java.awt.Rectangle	0	0	org.apache 65
+class	Java library	java.awt.Dimension	0	0	org.apache 30
+class	Java library	java.awt.RenderingHints	0	0	org.apache 30
+class	Java library	java.awt.image.DirectColorModel	0	0	org.apache 25
+class	Java library	java.awt.image.ColorModel	0	0	org.apache 17
+class	Views and widgets	android.view.FrameMetrics	0	0	androidx.core 9, io.sentry 7
+class	Java library	java.awt.image.ComponentColorModel	0	0	org.apache 16
+class	Java library	java.awt.image.RasterFormatException	0	0	org.apache 16
+class	Java library	java.awt.image.Raster	0	0	org.apache 15
+stub	Views and widgets	android.view.View.canScrollHorizontally:(I)Z	0	0	androidx.recyclerview 10, com.google 2, androidx.viewpager 1, androidx.viewpager2 1
+class	Java library	java.awt.color.ICC_ColorSpace	0	0	org.apache 14
+class	Java library	java.awt.image.IndexColorModel	0	0	org.apache 14
+class	Telephony	android.telephony.SubscriptionInfo	0	0	com.trusteer 12
+field	Graphics	android.graphics.Point.CREATOR	0	0	com.google 11
+class	Java library	java.awt.Color	0	0	org.apache 11
+class	Java library	java.lang.ClassValue	0	0	kotlinx.serialization 5, kotlin.reflect 4, kotlinx.coroutines 2
+field	Graphics	android.graphics.Rect.CREATOR	0	0	com.google 10
+stub	Audio and video	android.media.AudioManager.getStreamVolume:(I)I	0	0	tvo.webrtc 8, com.trusteer 2
+stub	Views and widgets	android.view.View.getOverScrollMode:()I	0	0	androidx.recyclerview 5, androidx.core 3, androidx.viewpager 1, com.google 1
+class	Java library	java.awt.image.ColorConvertOp	0	0	org.apache 10
+class	Java library	java.awt.image.DataBufferByte	0	0	org.apache 10
+class	Java library	javax.naming.NamingEnumeration	0	0	org.bouncycastle 10
+class	Java library	javax.naming.directory.SearchControls	0	0	org.bouncycastle 10
+method	Views and widgets	android.app.ApplicationExitInfo.getTimestamp:()J	0	0	io.sentry 8, androidx.work 1
+class	Java library	java.awt.color.ICC_Profile	0	0	org.apache 9
+stub	Views and widgets	android.view.WindowInsets.getSystemWindowInsetTop:()I	0	0	androidx.drawerlayout 7, androidx.core 1
+class	Java library	java.awt.image.DataBuffer	0	0	org.apache 8
+class	Java library	javax.naming.directory.DirContext	0	0	org.bouncycastle 8
+class	Bluetooth	android.bluetooth.BluetoothHeadset	0	0	com.twilio 7
+class	Views and widgets	android.app.BroadcastOptions	0	0	com.google 6
+field	App framework	android.content.Intent.CREATOR	0	0	com.google 5, androidx.activity 1
+class	App framework	android.content.UriPermission	0	0	org.qtproject 6
+stub	Audio and video	android.media.AudioDeviceInfo.getId:()I	0	0	tvo.webrtc 6
+stub	App framework	android.os.StrictMode.setVmPolicy:(Landroid/os/StrictMode$VmPolicy;)V	0	0	com.google 4, androidx.compose 2
+stub	Views and widgets	android.view.WindowInsets.getSystemWindowInsetBottom:()I	0	0	androidx.drawerlayout 5, androidx.core 1
+method	Views and widgets	android.widget.TabHost.getCurrentTabTag:()Ljava/lang/String;	0	0	androidx.databinding 2, androidx.fragment 2, androidx.legacy 2
+class	Java library	java.awt.color.ColorSpace	0	0	org.apache 6
+class	Java library	javax.naming.directory.InitialDirContext	0	0	org.bouncycastle 6
+class	Views and widgets	android.app.ApplicationStartInfo	0	0	io.sentry 5
+class	Files and storage	android.app.usage.UsageEvents$Event	0	0	com.trusteer 5
+field	Graphics	android.graphics.PointF.CREATOR	0	0	com.google 5
+method	Audio and video	android.media.AudioFormat.getChannelIndexMask:()I	0	0	tvo.webrtc 5
+stub	Audio and video	android.media.MediaDrm.close:()V	0	0	com.trusteer 5
+stub	App framework	android.os.Binder.restoreCallingIdentity:(J)V	0	0	com.google 5
+stub	Views and widgets	android.view.ViewGroup.focusSearch:(Landroid/view/View;I)Landroid/view/View;	0	0	androidx.compose 3, androidx.recyclerview 2
+stub	Views and widgets	android.view.ViewGroup.getDescendantFocusability:()I	0	0	androidx.recyclerview 2, androidx.core 1, androidx.viewpager 1, androidx.drawerlayout 1
+class	Text input	android.view.textclassifier.TextSelection$Request$Builder	0	0	androidx.compose 5
+class	Java library	javax.naming.directory.Attribute	0	0	org.bouncycastle 5
+class	Views and widgets	android.app.DialogFragment	0	0	com.google 4
+method	App framework	android.content.BroadcastReceiver.setResultCode:(I)V	0	0	androidx.profileinstaller 4
+stub	Audio and video	android.media.AudioManager.isSpeakerphoneOn:()Z	0	0	com.twilio 2, tvo.webrtc 2
+stub	Audio and video	android.media.AudioManager.isVolumeFixed:()Z	0	0	tvo.webrtc 4
+method	Audio and video	android.media.AudioRecord.getChannelCount:()I	0	0	tvo.webrtc 4
+stub	Audio and video	android.media.audiofx.AudioEffect.release:()V	0	0	tvo.webrtc 4
+stub	Telephony	android.telephony.TelephonyManager.hasCarrierPrivileges:()Z	0	0	com.trusteer 4
+stub	Views and widgets	android.view.View.awakenScrollBars:()Z	0	0	androidx.recyclerview 4
+stub	Views and widgets	android.view.View.dispatchProvideAutofillStructure:(Landroid/view/ViewStructure;I)V	0	0	com.google 3, androidx.compose 1
+stub	Views and widgets	android.view.WindowInsets.getSystemWindowInsetLeft:()I	0	0	androidx.drawerlayout 3, androidx.core 1
+stub	Views and widgets	android.view.WindowInsets.getSystemWindowInsetRight:()I	0	0	androidx.drawerlayout 3, androidx.core 1
+class	Text input	android.view.textclassifier.TextSelection	0	0	androidx.compose 4
+class	Views and widgets	android.view.translation.ViewTranslationRequest$Builder	0	0	androidx.compose 4
+class	Views and widgets	android.widget.SearchView	0	0	androidx.databinding 4
+stub	Views and widgets	android.widget.TabHost.setOnTabChangedListener:(Landroid/widget/TabHost$OnTabChangeListener;)V	0	0	androidx.databinding 2, androidx.fragment 1, androidx.legacy 1
+stub	Views and widgets	android.widget.TabHost.setup:()V	0	0	androidx.fragment 2, androidx.legacy 2
+class	Java library	java.awt.image.WritableRaster	0	0	org.apache 4
+method	Files and storage	java.nio.ByteBuffer.clear:()Ljava/nio/ByteBuffer;	0	0	tvo.webrtc 4
+class	Java library	javax.naming.directory.SearchResult	0	0	org.bouncycastle 4
+stub	Views and widgets	android.app.Activity.getActionBar:()Landroid/app/ActionBar;	0	0	org.qtproject 3
+method	Views and widgets	android.app.ApplicationExitInfo.getReason:()I	0	0	io.sentry 2, androidx.work 1
+method	Views and widgets	android.app.SearchableInfo.getHintId:()I	0	0	androidx.appcompat 3
+method	Views and widgets	android.app.SearchableInfo.getVoiceSearchLaunchWebSearch:()Z	0	0	androidx.appcompat 3
+method	Graphics	android.graphics.BitmapRegionDecoder.isRecycled:()Z	0	0	com.davemorrissey 3
+class	Graphics	android.graphics.NinePatch	0	0	org.qtproject 3
+class	Camera	android.hardware.Camera$Size	0	0	com.trusteer 3
+stub	Audio and video	android.media.AudioDeviceInfo.isSource:()Z	0	0	tvo.webrtc 3
+stub	Audio and video	android.media.AudioManager.isMicrophoneMute:()Z	0	0	tvo.webrtc 2, com.twilio 1
+stub	Audio and video	android.media.AudioManager.isMusicActive:()Z	0	0	tvo.webrtc 2, com.trusteer 1
+stub	Audio and video	android.media.AudioManager.setMode:(I)V	0	0	com.twilio 3
+method	Contacts, calendar, media store	android.provider.MediaStore.getGeneration:(Landroid/content/Context;Ljava/lang/String;)J	0	0	com.trusteer 3
+stub	Views and widgets	android.view.View.getVerticalFadingEdgeLength:()I	0	0	androidx.core 3
+stub	Views and widgets	android.view.View.setOnCreateContextMenuListener:(Landroid/view/View$OnCreateContextMenuListener;)V	0	0	androidx.fragment 2, androidx.preference 1
+stub	Views and widgets	android.view.ViewGroup.getClipToPadding:()Z	0	0	androidx.core 3
+stub	Views and widgets	android.view.ViewGroup.requestChildFocus:(Landroid/view/View;Landroid/view/View;)V	0	0	androidx.core 1, androidx.recyclerview 1, androidx.slidingpanelayout 1
+stub	Views and widgets	android.view.Window.removeOnFrameMetricsAvailableListener:(Landroid/view/Window$OnFrameMetricsAvailableListener;)V	0	0	androidx.core 2, io.sentry 1
+stub	Views and widgets	android.view.WindowInsets.isVisible:(I)Z	0	0	androidx.core 2, org.qtproject 1
+stub	WebView	android.webkit.WebViewClient.shouldOverrideUrlLoading:(Landroid/webkit/WebView;Ljava/lang/String;)Z	0	0	com.trusteer 2, androidx.webkit 1
+stub	Views and widgets	android.widget.TabHost.setCurrentTabByTag:(Ljava/lang/String;)V	0	0	androidx.databinding 1, androidx.fragment 1, androidx.legacy 1
+class	Java library	javax.naming.directory.Attributes	0	0	org.bouncycastle 3
+class	Java library	sun.misc.Signal	0	0	kotlinx.coroutines 3
+method	Views and widgets	android.app.Activity.closeContextMenu:()V	0	0	org.qtproject 2
+method	Views and widgets	android.app.Activity.onContextItemSelected:(Landroid/view/MenuItem;)Z	0	0	org.qtproject 2
+method	Views and widgets	android.app.Activity.onContextMenuClosed:(Landroid/view/Menu;)V	0	0	org.qtproject 2
+stub	Views and widgets	android.app.ActivityManager.getMyMemoryState:(Landroid/app/ActivityManager$RunningAppProcessInfo;)V	0	0	io.sentry 1, com.google 1
+method	Views and widgets	android.app.ApplicationExitInfo.getTraceInputStream:()Ljava/io/InputStream;	0	0	io.sentry 2
+method	Views and widgets	android.app.Fragment.isDetached:()Z	0	0	androidx.legacy 1, com.google 1
+method	Views and widgets	android.app.Fragment.isRemoving:()Z	0	0	com.google 2
+method	Views and widgets	android.app.FragmentTransaction.detach:(Landroid/app/Fragment;)Landroid/app/FragmentTransaction;	0	0	androidx.legacy 2
+method	Views and widgets	android.app.SearchableInfo.getSuggestIntentData:()Ljava/lang/String;	0	0	androidx.appcompat 2
+method	Views and widgets	android.app.SearchableInfo.getVoiceLanguageId:()I	0	0	androidx.appcompat 2
+method	Views and widgets	android.app.SearchableInfo.getVoiceLanguageModeId:()I	0	0	androidx.appcompat 2
+method	Views and widgets	android.app.SearchableInfo.getVoiceMaxResults:()I	0	0	androidx.appcompat 2
+method	Views and widgets	android.app.SearchableInfo.getVoicePromptTextId:()I	0	0	androidx.appcompat 2
+method	Views and widgets	android.app.SearchableInfo.getVoiceSearchLaunchRecognizer:()Z	0	0	androidx.appcompat 2
+class	Files and storage	android.app.usage.UsageEvents	0	0	com.trusteer 2
+stub	App framework	android.content.Context.checkUriPermission:(Landroid/net/Uri;III)I	0	0	com.google 1, org.qtproject 1
+class	App framework	android.database.CursorIndexOutOfBoundsException	0	0	com.google 2
+method	Graphics	android.graphics.BitmapRegionDecoder.getHeight:()I	0	0	com.davemorrissey 2
+stub	Graphics	android.graphics.BitmapRegionDecoder.getWidth:()I	0	0	com.davemorrissey 2
+method	Graphics	android.graphics.BitmapRegionDecoder.newInstance:(Ljava/lang/String;Z)Landroid/graphics/BitmapRegionDecoder;	0	0	com.davemorrissey 2
+stub	Graphics	android.graphics.drawable.AnimatedStateListDrawable.addTransition:(IILandroid/graphics/drawable/Drawable;Z)V	0	0	com.google 2
+method	Graphics	android.graphics.drawable.ScaleDrawable.getDrawable:()Landroid/graphics/drawable/Drawable;	0	0	org.qtproject 2
+field	Camera	android.hardware.camera2.CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES	0	0	androidx.camera 2
+stub	Audio and video	android.media.AudioAttributes.getContentType:()I	0	0	tvo.webrtc 2
+stub	Audio and video	android.media.AudioManager.isBluetoothScoOn:()Z	0	0	tvo.webrtc 2
+stub	Audio and video	android.media.AudioManager.isStreamMute:(I)Z	0	0	tvo.webrtc 2
+method	Audio and video	android.media.AudioRecord.getAudioFormat:()I	0	0	tvo.webrtc 2
+method	Audio and video	android.media.AudioRecord.getBufferSizeInFrames:()I	0	0	tvo.webrtc 2
+method	Audio and video	android.media.AudioTrack.getChannelCount:()I	0	0	tvo.webrtc 2
+stub	Audio and video	android.media.AudioTrack.getNativeOutputSampleRate:(I)I	0	0	tvo.webrtc 2
+method	Audio and video	android.media.AudioTrack.getPlaybackRate:()I	0	0	tvo.webrtc 2
+method	Audio and video	android.media.AudioTrack.setBufferSizeInFrames:(I)I	0	0	tvo.webrtc 2
+method	Audio and video	android.media.MediaCodec.signalEndOfInputStream:()V	0	0	androidx.camera 1, io.sentry 1
+stub	Audio and video	android.media.audiofx.AcousticEchoCanceler.create:(I)Landroid/media/audiofx/AcousticEchoCanceler;	0	0	tvo.webrtc 2
+stub	Audio and video	android.media.audiofx.NoiseSuppressor.create:(I)Landroid/media/audiofx/NoiseSuppressor;	0	0	tvo.webrtc 2
+method	Graphics	android.opengl.EGL14.eglQuerySurface:(Landroid/opengl/EGLDisplay;Landroid/opengl/EGLSurface;I[II)Z	0	0	androidx.camera 2
+stub	App framework	android.os.Binder.clearCallingIdentity:()J	0	0	com.google 2
+stub	App framework	android.os.Debug.isDebuggerConnected:()Z	0	0	io.sentry 1, org.qtproject 1
+method	App framework	android.os.Parcel.readParcelable:(Ljava/lang/ClassLoader;Ljava/lang/Class;)Ljava/lang/Object;	0	0	net.idrnd 2
+method	App framework	android.os.Parcel.readSerializable:(Ljava/lang/ClassLoader;Ljava/lang/Class;)Ljava/lang/Object;	0	0	net.idrnd 2
+stub	App framework	android.os.PowerManager.isPowerSaveMode:()Z	0	0	androidx.appcompat 1, com.trusteer 1
+method	Contacts, calendar, media store	android.provider.MediaStore.getVersion:(Landroid/content/Context;Ljava/lang/String;)Ljava/lang/String;	0	0	com.trusteer 2
+stub	Telephony	android.telephony.TelephonyManager.listen:(Landroid/telephony/PhoneStateListener;I)V	0	0	com.trusteer 2
+stub	Views and widgets	android.view.MotionEvent.getEdgeFlags:()I	0	0	androidx.compose 1, androidx.viewpager 1
+stub	Views and widgets	android.view.SoundEffectConstants.getContantForFocusDirection:(I)I	0	0	androidx.compose 1, androidx.viewpager 1
+method	Views and widgets	android.view.View$AccessibilityDelegate.addExtraDataToAccessibilityNodeInfo:(Landroid/view/View;Landroid/view/accessibility/AccessibilityNodeInfo;Ljava/lang/String;Landroid/os/Bundle;)V	0	0	com.trusteer 2
+stub	Views and widgets	android.view.View.setFrameContentVelocity:(F)V	0	0	androidx.core 1, androidx.recyclerview 1
+field	Views and widgets	android.view.ViewGroup.FOCUSED_STATE_SET	0	0	androidx.appcompat 2
+stub	Views and widgets	android.view.ViewGroup.requestSendAccessibilityEvent:(Landroid/view/View;Landroid/view/accessibility/AccessibilityEvent;)Z	0	0	org.qtproject 2
+stub	Views and widgets	android.view.ViewGroup.setAddStatesFromChildren:(Z)V	0	0	com.google 2
+stub	Views and widgets	android.view.Window.addOnFrameMetricsAvailableListener:(Landroid/view/Window$OnFrameMetricsAvailableListener;Landroid/os/Handler;)V	0	0	androidx.core 1, io.sentry 1
+stub	Accessibility	android.view.accessibility.AccessibilityNodeProvider.performAction:(IILandroid/os/Bundle;)Z	0	0	org.qtproject 2
+class	Views and widgets	android.view.translation.ViewTranslationResponse	0	0	androidx.compose 2
+stub	WebView	android.webkit.WebViewClient.doUpdateVisitedHistory:(Landroid/webkit/WebView;Ljava/lang/String;Z)V	0	0	com.trusteer 2
+method	WebView	android.webkit.WebViewClient.onReceivedClientCertRequest:(Landroid/webkit/WebView;Landroid/webkit/ClientCertRequest;)V	0	0	com.trusteer 2
+method	WebView	android.webkit.WebViewClient.onSafeBrowsingHit:(Landroid/webkit/WebView;Landroid/webkit/WebResourceRequest;ILandroid/webkit/SafeBrowsingResponse;)V	0	0	com.trusteer 2
+method	WebView	android.webkit.WebViewClient.onTooManyRedirects:(Landroid/webkit/WebView;Landroid/os/Message;Landroid/os/Message;)V	0	0	com.trusteer 2
+stub	WebView	android.webkit.WebViewClient.shouldInterceptRequest:(Landroid/webkit/WebView;Ljava/lang/String;)Landroid/webkit/WebResourceResponse;	0	0	com.trusteer 2
+stub	WebView	android.webkit.WebViewClient.shouldOverrideKeyEvent:(Landroid/webkit/WebView;Landroid/view/KeyEvent;)Z	0	0	com.trusteer 2
+method	Views and widgets	android.widget.CalendarView.setOnDateChangeListener:(Landroid/widget/CalendarView$OnDateChangeListener;)V	0	0	androidx.databinding 2
+stub	Views and widgets	android.widget.PopupWindow.setClippingEnabled:(Z)V	0	0	org.qtproject 2
+method	Views and widgets	android.widget.PopupWindow.setSplitTouchEnabled:(Z)V	0	0	org.qtproject 2
+stub	Views and widgets	android.widget.PopupWindow.update:(IIII)V	0	0	org.qtproject 2
+method	Views and widgets	android.widget.RatingBar.setOnRatingBarChangeListener:(Landroid/widget/RatingBar$OnRatingBarChangeListener;)V	0	0	androidx.databinding 2
+method	Views and widgets	android.widget.TabHost.getCurrentTab:()I	0	0	androidx.databinding 2
+stub	Views and widgets	android.widget.TextView.getLetterSpacing:()F	0	0	com.google 2
+stub	Views and widgets	android.widget.TextView.getMinLines:()I	0	0	com.google 2
+stub	Views and widgets	android.widget.TextView.setImeActionLabel:(Ljava/lang/CharSequence;I)V	0	0	androidx.databinding 2
+class	Java library	java.awt.Point	0	0	org.apache 2
+class	Java library	java.awt.image.BandedSampleModel	0	0	org.apache 2
+class	Java library	java.awt.image.DataBufferFloat	0	0	org.apache 2
+class	Java library	java.awt.image.DataBufferInt	0	0	org.apache 2
+class	Java library	java.awt.image.ImagingOpException	0	0	org.apache 2
+method	Files and storage	java.nio.ByteBuffer.position:(I)Ljava/nio/ByteBuffer;	0	0	tvo.webrtc 2
+method	Files and storage	java.nio.ByteBuffer.rewind:()Ljava/nio/ByteBuffer;	0	0	tvo.webrtc 2
+class	Java library	javax.imageio.ImageIO	0	0	org.apache 2
+method	Animation	android.animation.StateListAnimator.jumpToCurrentState:()V	0	0	com.google 1
+method	Views and widgets	android.app.ActionBar.hide:()V	0	0	org.qtproject 1
+method	Views and widgets	android.app.ActionBar.show:()V	0	0	org.qtproject 1
+method	Views and widgets	android.app.Activity.createPendingResult:(ILandroid/content/Intent;I)Landroid/app/PendingIntent;	0	0	com.google 1
+method	Views and widgets	android.app.Activity.dispatchGenericMotionEvent:(Landroid/view/MotionEvent;)Z	0	0	org.qtproject 1
+stub	Views and widgets	android.app.Activity.isChild:()Z	0	0	androidx.appcompat 1
+method	Views and widgets	android.app.Activity.onRetainNonConfigurationInstance:()Ljava/lang/Object;	0	0	org.qtproject 1
+stub	Views and widgets	android.app.Activity.registerForContextMenu:(Landroid/view/View;)V	0	0	org.qtproject 1
+stub	Views and widgets	android.app.Activity.requestWindowFeature:(I)Z	0	0	org.qtproject 1
+method	Views and widgets	android.app.ActivityManager$AppTask.getTaskInfo:()Landroid/app/ActivityManager$RecentTaskInfo;	0	0	io.sentry 1
+field	Views and widgets	android.app.ActivityManager$RunningAppProcessInfo.importanceReasonCode	0	0	com.trusteer 1
+field	Views and widgets	android.app.ActivityManager$RunningAppProcessInfo.pkgList	0	0	com.trusteer 1
+method	Views and widgets	android.app.AlertDialog.setIcon:(Landroid/graphics/drawable/Drawable;)V	0	0	org.qtproject 1
+stub	Views and widgets	android.app.AppOpsManager.checkPackage:(ILjava/lang/String;)V	0	0	com.google 1
+method	Views and widgets	android.app.ApplicationExitInfo.getImportance:()I	0	0	io.sentry 1
+method	Views and widgets	android.app.Fragment.dump:(Ljava/lang/String;Ljava/io/FileDescriptor;Ljava/io/PrintWriter;[Ljava/lang/String;)V	0	0	com.google 1
+method	Views and widgets	android.app.Fragment.getArguments:()Landroid/os/Bundle;	0	0	com.google 1
+method	Views and widgets	android.app.Fragment.getId:()I	0	0	com.google 1
+method	Views and widgets	android.app.Fragment.getParentFragment:()Landroid/app/Fragment;	0	0	com.google 1
+method	Views and widgets	android.app.Fragment.getResources:()Landroid/content/res/Resources;	0	0	com.google 1
+method	Views and widgets	android.app.Fragment.getRetainInstance:()Z	0	0	com.google 1
+method	Views and widgets	android.app.Fragment.getTargetFragment:()Landroid/app/Fragment;	0	0	com.google 1
+method	Views and widgets	android.app.Fragment.getTargetRequestCode:()I	0	0	com.google 1
+method	Views and widgets	android.app.Fragment.getUserVisibleHint:()Z	0	0	com.google 1
+method	Views and widgets	android.app.Fragment.getView:()Landroid/view/View;	0	0	com.google 1
+method	Views and widgets	android.app.Fragment.isAdded:()Z	0	0	com.google 1
+method	Views and widgets	android.app.Fragment.isHidden:()Z	0	0	com.google 1
+method	Views and widgets	android.app.Fragment.isInLayout:()Z	0	0	com.google 1
+method	Views and widgets	android.app.Fragment.isResumed:()Z	0	0	com.google 1
+method	Views and widgets	android.app.Fragment.isVisible:()Z	0	0	com.google 1
+method	Views and widgets	android.app.Fragment.onActivityResult:(IILandroid/content/Intent;)V	0	0	com.google 1
+method	Views and widgets	android.app.Fragment.onSaveInstanceState:(Landroid/os/Bundle;)V	0	0	com.google 1
+method	Views and widgets	android.app.Fragment.registerForContextMenu:(Landroid/view/View;)V	0	0	com.google 1
+method	Views and widgets	android.app.Fragment.setHasOptionsMenu:(Z)V	0	0	com.google 1
+method	Views and widgets	android.app.Fragment.setMenuVisibility:(Z)V	0	0	com.google 1
+method	Views and widgets	android.app.Fragment.setRetainInstance:(Z)V	0	0	com.google 1
+method	Views and widgets	android.app.Fragment.setUserVisibleHint:(Z)V	0	0	com.google 1
+method	Views and widgets	android.app.Fragment.startActivity:(Landroid/content/Intent;)V	0	0	com.google 1
+method	Views and widgets	android.app.Fragment.startActivityForResult:(Landroid/content/Intent;I)V	0	0	com.google 1
+method	Views and widgets	android.app.Fragment.unregisterForContextMenu:(Landroid/view/View;)V	0	0	com.google 1
+method	Views and widgets	android.app.FragmentTransaction.add:(ILandroid/app/Fragment;Ljava/lang/String;)Landroid/app/FragmentTransaction;	0	0	androidx.legacy 1
+method	Views and widgets	android.app.FragmentTransaction.attach:(Landroid/app/Fragment;)Landroid/app/FragmentTransaction;	0	0	androidx.legacy 1
+method	Views and widgets	android.app.FragmentTransaction.commitAllowingStateLoss:()I	0	0	com.google 1
+stub	Views and widgets	android.app.PendingIntent.cancel:()V	0	0	androidx.work 1
+method	Views and widgets	android.app.PendingIntent.readPendingIntentOrNullFromParcel:(Landroid/os/Parcel;)Landroid/app/PendingIntent;	0	0	com.google 1
+method	Views and widgets	android.app.PendingIntent.send:(I)V	0	0	com.google 1
+method	Views and widgets	android.app.PendingIntent.writePendingIntentOrNullToParcel:(Landroid/app/PendingIntent;Landroid/os/Parcel;)V	0	0	com.google 1
+method	Views and widgets	android.app.SearchableInfo.getImeOptions:()I	0	0	androidx.appcompat 1
+method	Views and widgets	android.app.SearchableInfo.getInputType:()I	0	0	androidx.appcompat 1
+method	Views and widgets	android.app.SearchableInfo.getSuggestIntentAction:()Ljava/lang/String;	0	0	androidx.appcompat 1
+method	Views and widgets	android.app.SearchableInfo.getSuggestThreshold:()I	0	0	androidx.appcompat 1
+method	Views and widgets	android.app.SearchableInfo.getVoiceSearchEnabled:()Z	0	0	androidx.appcompat 1
+stub	Views and widgets	android.app.admin.DevicePolicyManager.getActiveAdmins:()Ljava/util/List;	0	0	com.trusteer 1
+method	Views and widgets	android.app.admin.DevicePolicyManager.getPendingSystemUpdate:(Landroid/content/ComponentName;)Landroid/app/admin/SystemUpdateInfo;	0	0	com.trusteer 1
+stub	Views and widgets	android.app.admin.DevicePolicyManager.isProfileOwnerApp:(Ljava/lang/String;)Z	0	0	com.trusteer 1
+stub	Background work	android.app.job.JobParameters.getStopReason:()I	0	0	androidx.work 1
+stub	Background work	android.app.job.JobServiceEngine.getBinder:()Landroid/os/IBinder;	0	0	com.trusteer 1
+stub	Background work	android.app.job.JobServiceEngine.jobFinished:(Landroid/app/job/JobParameters;Z)V	0	0	com.trusteer 1
+method	Files and storage	android.app.usage.UsageStatsManager.queryEvents:(JJ)Landroid/app/usage/UsageEvents;	0	0	com.trusteer 1
+stub	Bluetooth	android.bluetooth.BluetoothAdapter.closeProfileProxy:(ILandroid/bluetooth/BluetoothProfile;)V	0	0	com.twilio 1
+stub	App framework	android.content.BroadcastReceiver$PendingResult.setResultCode:(I)V	0	0	com.google 1
+stub	Clipboard	android.content.ClipboardManager.addPrimaryClipChangedListener:(Landroid/content/ClipboardManager$OnPrimaryClipChangedListener;)V	0	0	org.qtproject 1
+stub	App framework	android.content.pm.PackageManager.isInstantApp:()Z	0	0	com.google 1
+stub	App framework	android.content.pm.PackageManager.isInstantApp:(Ljava/lang/String;)Z	0	0	com.google 1
+field	App framework	android.database.CursorWindow.CREATOR	0	0	com.google 1
+method	Graphics	android.graphics.Bitmap.asShared:()Landroid/graphics/Bitmap;	0	0	io.sentry 1
+stub	Graphics	android.graphics.Bitmap.setPremultiplied:(Z)V	0	0	com.miteksystems 1
+method	Graphics	android.graphics.Color.RGBToHSV:(III[F)V	0	0	com.github 1
+method	Graphics	android.graphics.SurfaceTexture.detachFromGLContext:()V	0	0	androidx.camera 1
+method	Graphics	android.graphics.drawable.BitmapDrawable.getGravity:()I	0	0	org.qtproject 1
+method	Graphics	android.graphics.drawable.BitmapDrawable.getTileModeX:()Landroid/graphics/Shader$TileMode;	0	0	org.qtproject 1
+method	Graphics	android.graphics.drawable.BitmapDrawable.getTileModeY:()Landroid/graphics/Shader$TileMode;	0	0	org.qtproject 1
+method	Graphics	android.graphics.drawable.GradientDrawable.getCornerRadii:()[F	0	0	com.google 1
+method	Graphics	android.graphics.drawable.GradientDrawable.getCornerRadius:()F	0	0	com.google 1
+method	Graphics	android.graphics.drawable.Icon.createWithAdaptiveBitmapContentUri:(Landroid/net/Uri;)Landroid/graphics/drawable/Icon;	0	0	androidx.core 1
+method	Graphics	android.graphics.drawable.Icon.createWithContentUri:(Ljava/lang/String;)Landroid/graphics/drawable/Icon;	0	0	androidx.core 1
+method	Graphics	android.graphics.drawable.Icon.createWithData:([BII)Landroid/graphics/drawable/Icon;	0	0	androidx.core 1
+method	Graphics	android.graphics.drawable.Icon.getResId:()I	0	0	androidx.core 1
+method	Graphics	android.graphics.drawable.Icon.getResPackage:()Ljava/lang/String;	0	0	androidx.core 1
+method	Graphics	android.graphics.drawable.Icon.getType:()I	0	0	androidx.core 1
+method	Graphics	android.graphics.drawable.Icon.getUri:()Landroid/net/Uri;	0	0	androidx.core 1
+method	Graphics	android.graphics.drawable.Icon.setTintList:(Landroid/content/res/ColorStateList;)Landroid/graphics/drawable/Icon;	0	0	androidx.core 1
+method	Graphics	android.graphics.drawable.Icon.setTintMode:(Landroid/graphics/PorterDuff$Mode;)Landroid/graphics/drawable/Icon;	0	0	androidx.core 1
+method	Graphics	android.graphics.drawable.LayerDrawable.addLayer:(Landroid/graphics/drawable/Drawable;)I	0	0	com.google 1
+method	Graphics	android.graphics.drawable.StateListDrawable.getStateCount:()I	0	0	org.qtproject 1
+class	Camera	android.hardware.Camera$Parameters	0	0	com.trusteer 1
+method	Camera	android.hardware.Camera.getParameters:()Landroid/hardware/Camera$Parameters;	0	0	com.trusteer 1
+stub	Camera	android.hardware.Camera.open:(I)Landroid/hardware/Camera;	0	0	com.trusteer 1
+method	Camera	android.hardware.Camera.release:()V	0	0	com.trusteer 1
+method	Sensors	android.hardware.SensorManager.getDefaultSensor:(IZ)Landroid/hardware/Sensor;	0	0	io.sentry 1
+field	Camera	android.hardware.camera2.CameraCharacteristics.INFO_SESSION_CONFIGURATION_QUERY_VERSION	0	0	androidx.camera 1
+field	Camera	android.hardware.camera2.CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP_MAXIMUM_RESOLUTION	0	0	androidx.camera 1
+method	Camera	android.hardware.camera2.CameraManager.isCameraDeviceSetupSupported:(Ljava/lang/String;)Z	0	0	androidx.camera 1
+method	Biometrics	android.hardware.fingerprint.FingerprintManager.hasEnrolledFingerprints:()Z	0	0	com.trusteer 1
+stub	Biometrics	android.hardware.fingerprint.FingerprintManager.isHardwareDetected:()Z	0	0	com.trusteer 1
+stub	Audio and video	android.media.AudioManager.setSpeakerphoneOn:(Z)V	0	0	com.twilio 1
+stub	Audio and video	android.media.AudioManager.startBluetoothSco:()V	0	0	com.twilio 1
+stub	Audio and video	android.media.AudioManager.stopBluetoothSco:()V	0	0	com.twilio 1
+method	Audio and video	android.media.AudioRecord.getAudioSource:()I	0	0	tvo.webrtc 1
+method	Audio and video	android.media.AudioRecord.getFormat:()Landroid/media/AudioFormat;	0	0	tvo.webrtc 1
+stub	Audio and video	android.media.AudioRecord.getRoutedDevice:()Landroid/media/AudioDeviceInfo;	0	0	tvo.webrtc 1
+stub	Audio and video	android.media.MediaCodec$CodecException.isRecoverable:()Z	0	0	androidx.media3 1
+method	Audio and video	android.media.MediaCodec.createInputSurface:()Landroid/view/Surface;	0	0	io.sentry 1
+method	Audio and video	android.media.MediaCodec.createPersistentInputSurface:()Landroid/view/Surface;	0	0	androidx.camera 1
+method	Audio and video	android.media.MediaCodec.reset:()V	0	0	androidx.camera 1
+method	Audio and video	android.media.MediaCodec.setInputSurface:(Landroid/view/Surface;)V	0	0	androidx.camera 1
+stub	Audio and video	android.media.MediaCodecInfo.isAlias:()Z	0	0	androidx.media3 1
+stub	Audio and video	android.media.MediaCodecInfo.isEncoder:()Z	0	0	androidx.media3 1
+stub	Audio and video	android.media.MediaCodecInfo.isHardwareAccelerated:()Z	0	0	androidx.media3 1
+stub	Audio and video	android.media.MediaCodecInfo.isVendor:()Z	0	0	androidx.media3 1
+method	Audio and video	android.media.MediaFormat.setLong:(Ljava/lang/String;J)V	0	0	androidx.media3 1
+method	Network	android.net.ConnectivityManager$NetworkCallback.<init>:(I)V	0	0	com.trusteer 1
+stub	Network	android.net.ConnectivityManager.getDefaultProxy:()Landroid/net/ProxyInfo;	0	0	org.qtproject 1
+stub	Network	android.net.NetworkCapabilities.getLinkDownstreamBandwidthKbps:()I	0	0	io.sentry 1
+stub	Network	android.net.NetworkCapabilities.getLinkUpstreamBandwidthKbps:()I	0	0	io.sentry 1
+stub	Network	android.net.NetworkCapabilities.getTransportInfo:()Landroid/net/TransportInfo;	0	0	com.trusteer 1
+method	Network	android.net.NetworkRequest$Builder.clearCapabilities:()Landroid/net/NetworkRequest$Builder;	0	0	org.qtproject 1
+method	Network	android.net.ProxyInfo.getHost:()Ljava/lang/String;	0	0	com.twilio 1
+method	Network	android.net.ProxyInfo.getPort:()I	0	0	com.twilio 1
+method	Network	android.net.wifi.ScanResult.getWifiSsid:()Landroid/net/wifi/WifiSsid;	0	0	com.trusteer 1
+stub	Network	android.net.wifi.WifiInfo.getHiddenSSID:()Z	0	0	com.trusteer 1
+stub	Network	android.net.wifi.WifiManager.isWifiEnabled:()Z	0	0	com.trusteer 1
+class	Network	android.net.wifi.WifiSsid	0	0	com.trusteer 1
+stub	App framework	android.os.Binder.flushPendingCommands:()V	0	0	androidx.loader 1
+stub	App framework	android.os.Debug.getNativeHeapFreeSize:()J	0	0	io.sentry 1
+stub	App framework	android.os.Debug.getNativeHeapSize:()J	0	0	io.sentry 1
+method	App framework	android.os.Debug.startMethodTracingSampling:(Ljava/lang/String;II)V	0	0	io.sentry 1
+stub	App framework	android.os.Debug.stopMethodTracing:()V	0	0	io.sentry 1
+stub	App framework	android.os.Debug.waitingForDebugger:()Z	0	0	io.sentry 1
+stub	App framework	android.os.FileObserver.startWatching:()V	0	0	io.sentry 1
+stub	App framework	android.os.FileObserver.stopWatching:()V	0	0	io.sentry 1
+method	App framework	android.os.Parcel.readParcelableArray:(Ljava/lang/ClassLoader;Ljava/lang/Class;)[Ljava/lang/Object;	0	0	net.idrnd 1
+stub	App framework	android.os.PowerManager$WakeLock.setWorkSource:(Landroid/os/WorkSource;)V	0	0	com.google 1
+stub	App framework	android.os.Process.isIsolated:()Z	0	0	com.google 1
+stub	App framework	android.os.ResultReceiver.writeToParcel:(Landroid/os/Parcel;I)V	0	0	android.support 1
+method	App framework	android.os.UserManager.getApplicationRestrictions:(Ljava/lang/String;)Landroid/os/Bundle;	0	0	com.google 1
+method	Contacts, calendar, media store	android.provider.MediaStore.getExternalVolumeNames:(Landroid/content/Context;)Ljava/util/Set;	0	0	com.trusteer 1
+method	Telephony	android.telephony.SubscriptionManager.getActiveSubscriptionInfoForSimSlotIndex:(I)Landroid/telephony/SubscriptionInfo;	0	0	com.trusteer 1
+stub	Telephony	android.telephony.TelephonyManager.getSimState:()I	0	0	com.trusteer 1
+class	Views and widgets	android.text.method.DialerKeyListener	0	0	androidx.databinding 1
+method	Views and widgets	android.view.AttachedSurfaceControl.applyTransactionOnDraw:(Landroid/view/SurfaceControl$Transaction;)Z	0	0	androidx.media3 1
+stub	Views and widgets	android.view.ContextThemeWrapper.applyOverrideConfiguration:(Landroid/content/res/Configuration;)V	0	0	androidx.appcompat 1
+stub	Views and widgets	android.view.MotionEvent.getFlags:()I	0	0	androidx.compose 1
+stub	Views and widgets	android.view.MotionEvent.getOrientation:(I)F	0	0	org.qtproject 1
+method	Views and widgets	android.view.View$OnApplyWindowInsetsListener.onApplyWindowInsets:(Landroid/view/View;Landroid/view/WindowInsets;)Landroid/view/WindowInsets;	0	0	androidx.fragment 1
+stub	Views and widgets	android.view.View.dispatchProvideStructure:(Landroid/view/ViewStructure;)V	0	0	androidx.compose 1
+stub	Views and widgets	android.view.View.getRootSurfaceControl:()Landroid/view/AttachedSurfaceControl;	0	0	androidx.media3 1
+stub	Views and widgets	android.view.View.getTextDirection:()I	0	0	androidx.appcompat 1
+stub	Views and widgets	android.view.View.requestRectangleOnScreen:(Landroid/graphics/Rect;Z)Z	0	0	androidx.compose 1
+stub	Views and widgets	android.view.View.setHapticFeedbackEnabled:(Z)V	0	0	com.miteksystems 1
+stub	Views and widgets	android.view.View.setKeyboardNavigationCluster:(Z)V	0	0	com.google 1
+stub	Views and widgets	android.view.View.setOnDragListener:(Landroid/view/View$OnDragListener;)V	0	0	androidx.compose 1
+stub	Views and widgets	android.view.View.setOnHoverListener:(Landroid/view/View$OnHoverListener;)V	0	0	org.qtproject 1
+stub	Views and widgets	android.view.View.setVerticalFadingEdgeEnabled:(Z)V	0	0	androidx.databinding 1
+stub	Views and widgets	android.view.View.willNotDraw:()Z	0	0	com.google 1
+method	Views and widgets	android.view.ViewGroup.dispatchKeyEventPreIme:(Landroid/view/KeyEvent;)Z	0	0	androidx.compose 1
+method	Views and widgets	android.view.ViewGroup.dispatchRestoreInstanceState:(Landroid/util/SparseArray;)V	0	0	androidx.viewpager2 1
+method	Views and widgets	android.view.ViewGroup.onRequestFocusInDescendants:(ILandroid/graphics/Rect;)Z	0	0	androidx.recyclerview 1
+method	Views and widgets	android.view.ViewGroup.onResolvePointerIcon:(Landroid/view/MotionEvent;I)Landroid/view/PointerIcon;	0	0	androidx.compose 1
+method	Views and widgets	android.view.ViewGroup.setHandwritingBoundsOffsets:(FFFF)V	0	0	com.google 1
+method	Views and widgets	android.view.ViewGroup.setHandwritingDelegatorCallback:(Ljava/lang/Runnable;)V	0	0	com.google 1
+stub	Views and widgets	android.view.ViewGroup.setMotionEventSplittingEnabled:(Z)V	0	0	androidx.drawerlayout 1
+method	Autofill	android.view.ViewStructure.setAutofillId:(Landroid/view/autofill/AutofillId;)V	0	0	com.google 1
+method	Autofill	android.view.ViewStructure.setChildCount:(I)V	0	0	com.google 1
+method	Autofill	android.view.ViewStructure.setHint:(Ljava/lang/CharSequence;)V	0	0	com.google 1
+stub	Views and widgets	android.view.WindowInsets.getDisplayCutout:()Landroid/view/DisplayCutout;	0	0	androidx.core 1
+method	Views and widgets	android.view.WindowInsets.getDisplayShape:()Landroid/view/DisplayShape;	0	0	androidx.core 1
+stub	Views and widgets	android.view.WindowInsets.getPrivacyIndicatorBounds:()Landroid/graphics/Rect;	0	0	androidx.core 1
+stub	Views and widgets	android.view.WindowInsets.getStableInsetBottom:()I	0	0	androidx.core 1
+stub	Views and widgets	android.view.WindowInsets.getStableInsetLeft:()I	0	0	androidx.core 1
+stub	Views and widgets	android.view.WindowInsets.getStableInsetRight:()I	0	0	androidx.core 1
+stub	Views and widgets	android.view.WindowInsets.getStableInsetTop:()I	0	0	androidx.core 1
+stub	Views and widgets	android.view.WindowInsets.isConsumed:()Z	0	0	androidx.core 1
+stub	Views and widgets	android.view.WindowInsets.isRound:()Z	0	0	androidx.core 1
+stub	Autofill	android.view.autofill.AutofillManager.notifyValueChanged:(Landroid/view/View;)V	0	0	com.google 1
+stub	Text input	android.view.inputmethod.BaseInputConnection.performContextMenuAction:(I)Z	0	0	org.qtproject 1
+method	Text input	android.view.inputmethod.InputMethodManager.hideSoftInputFromWindow:(Landroid/os/IBinder;ILandroid/os/ResultReceiver;)Z	0	0	org.qtproject 1
+stub	Text input	android.view.inputmethod.InputMethodManager.showInputMethodPicker:()V	0	0	org.qtproject 1
+method	Text input	android.view.inputmethod.InputMethodManager.showSoftInput:(Landroid/view/View;ILandroid/os/ResultReceiver;)Z	0	0	org.qtproject 1
+class	Views and widgets	android.view.translation.TranslationRequestValue	0	0	androidx.compose 1
+class	Views and widgets	android.view.translation.TranslationResponseValue	0	0	androidx.compose 1
+stub	Views and widgets	android.widget.AbsSeekBar.getKeyProgressIncrement:()I	0	0	androidx.preference 1
+stub	Views and widgets	android.widget.AbsSeekBar.setKeyProgressIncrement:(I)V	0	0	androidx.preference 1
+method	Views and widgets	android.widget.CalendarView.getDate:()J	0	0	androidx.databinding 1
+method	Views and widgets	android.widget.CalendarView.setDate:(J)V	0	0	androidx.databinding 1
+method	Views and widgets	android.widget.Checkable.getTooltipText:()Ljava/lang/CharSequence;	0	0	com.google 1
+method	Views and widgets	android.widget.EditText.setIsHandwritingDelegate:(Z)V	0	0	com.google 1
+method	Views and widgets	android.widget.LinearLayout.dispatchRestoreInstanceState:(Landroid/util/SparseArray;)V	0	0	com.google 1
+method	Views and widgets	android.widget.RatingBar.getRating:()F	0	0	androidx.databinding 1
+field	Views and widgets	android.widget.RemoteViews.CREATOR	0	0	com.google 1
+stub	Views and widgets	android.widget.RemoteViews.apply:(Landroid/content/Context;Landroid/view/ViewGroup;)Landroid/view/View;	0	0	com.google 1
+method	Views and widgets	android.widget.Spinner.getDropDownHorizontalOffset:()I	0	0	androidx.appcompat 1
+method	Views and widgets	android.widget.Spinner.getDropDownVerticalOffset:()I	0	0	androidx.appcompat 1
+method	Views and widgets	android.widget.Spinner.getPopupBackground:()Landroid/graphics/drawable/Drawable;	0	0	androidx.appcompat 1
+method	Views and widgets	android.widget.Spinner.getPrompt:()Ljava/lang/CharSequence;	0	0	androidx.appcompat 1
+stub	Views and widgets	android.widget.Spinner.setDropDownHorizontalOffset:(I)V	0	0	androidx.appcompat 1
+method	Views and widgets	android.widget.Spinner.setDropDownVerticalOffset:(I)V	0	0	androidx.appcompat 1
+method	Views and widgets	android.widget.Spinner.setDropDownWidth:(I)V	0	0	androidx.appcompat 1
+method	Views and widgets	android.widget.Spinner.setPopupBackgroundDrawable:(Landroid/graphics/drawable/Drawable;)V	0	0	androidx.appcompat 1
+method	Views and widgets	android.widget.Spinner.setPrompt:(Ljava/lang/CharSequence;)V	0	0	androidx.appcompat 1
+method	Views and widgets	android.widget.Switch.setSwitchTextAppearance:(Landroid/content/Context;I)V	0	0	androidx.databinding 1
+stub	Views and widgets	android.widget.Switch.setTextOff:(Ljava/lang/CharSequence;)V	0	0	androidx.preference 1
+stub	Views and widgets	android.widget.Switch.setTextOn:(Ljava/lang/CharSequence;)V	0	0	androidx.preference 1
+stub	Views and widgets	android.widget.TabHost.setCurrentTab:(I)V	0	0	androidx.databinding 1
+stub	Views and widgets	android.widget.TextView.getExtendedPaddingTop:()I	0	0	io.sentry 1
+stub	Views and widgets	android.widget.TextView.getImeActionId:()I	0	0	androidx.databinding 1
+method	Views and widgets	android.widget.TextView.getImeActionLabel:()Ljava/lang/CharSequence;	0	0	androidx.databinding 1
+stub	Views and widgets	android.widget.TextView.getTotalPaddingTop:()I	0	0	io.sentry 1
+stub	Views and widgets	android.widget.TextView.setMinEms:(I)V	0	0	com.google 1
+stub	Views and widgets	android.widget.TextView.setPrivateImeOptions:(Ljava/lang/String;)V	0	0	androidx.appcompat 1
+stub	Views and widgets	android.widget.TextView.setWidth:(I)V	0	0	com.google 1
+method	Views and widgets	android.widget.ThemedSpinnerAdapter.getDropDownViewTheme:()Landroid/content/res/Resources$Theme;	0	0	androidx.appcompat 1
+method	Views and widgets	android.widget.ThemedSpinnerAdapter.setDropDownViewTheme:(Landroid/content/res/Resources$Theme;)V	0	0	androidx.appcompat 1
+method	Java library	java.lang.Enum.<init>:(Lhaxe/jvm/EmptyConstructor;)V	0	0	haxe.jvm 1
+method	Java library	java.lang.Object.<init>:(Lhaxe/jvm/EmptyConstructor;)V	0	0	com.lightstreamer 1
+method	Java library	java.lang.RuntimeException.<init>:(Lhaxe/jvm/EmptyConstructor;)V	0	0	haxe.Exception 1
+class	Java library	java.lang.instrument.ClassFileTransformer	0	0	kotlinx.coroutines 1
+class	Java library	java.lang.instrument.Instrumentation	0	0	kotlinx.coroutines 1
+method	Crypto and keystore	java.security.interfaces.RSAPrivateKey.getParams:()Ljava/security/spec/AlgorithmParameterSpec;	0	0	org.jmrtd 1
+method	Crypto and keystore	java.security.interfaces.RSAPublicKey.getParams:()Ljava/security/spec/AlgorithmParameterSpec;	0	0	org.jmrtd 1

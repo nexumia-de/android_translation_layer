@@ -38,6 +38,7 @@ Every element is in the snapshots, one pair per app:
 | Post & DHL | `de.dhl.paket` | 6 + 13 | 1280 + 524 | 149 |
 | Duolingo | `com.duolingo` | 72 + 146 | 1630 + 643 | 79 |
 | komoot | `de.komoot.android` | 38 + 78 | 976 + 578 | 111 |
+| ING Deutschland | `de.ingdiba.bankingapp` | 5 + 27 | 753 + 620 | 59 |
 
 Most "in total" entries come from libraries and hardware paths never reached.
 DB Navigator's own code is entirely obfuscated, so its first column says
@@ -238,6 +239,26 @@ Result: not usable yet, but sign-in and the first steps are open to testing. The
 | Login, booking, messages, documents | `untested` | Need an account |
 | Video consultation | `untested` | OpenTok (`libopentok.so`), camera and microphone |
 | Push messages | `out of scope` | Firebase messaging |
+
+# ING Deutschland
+
+`de.ingdiba.bankingapp` 2026.25.1 (240231), minSdk 30. Headless only (2027-01-01, engine `9cb1f45d`, empty data, no login, no disguise); static list against `0e18b4eb`. The app ends about 4 s after its start on a missing Java library method, before any screen, so every row below the first is from the APK alone. Its own code is almost entirely obfuscated (`o.`): use the `obfuscated` column of the snapshot. Causes and the protection: [app status](apps.md).
+
+| Feature | State | Evidence |
+|---|---|---|
+| Start | `missing` | `NoSuchMethodError` for `java.util.Objects.checkIndex(int, int)` while `WelcomeActivity` is composed; black window, exit status 10, twice. 669 call sites on the static list |
+| Device checks (native guard `libe7f7.so`, ING's environment checks, RootBeer, IBM Trusteer) | `untested` | The guard loads and RootBeer's search for `su` runs; the app ends before any verdict. Trusteer reports to ING's server. A refusal would need a disguise: owner's choice |
+| Play Integrity, SafetyNet | `untested` | No client class or service name in the dex strings (strings are encrypted, so not excluded) |
+| Welcome screen, login, app activation for an account | `untested` | Not reached; needs the owner's account. `KeyInfo.isInsideSecureHardware` is asked at start and answers false (software keys) |
+| Fingerprint or face login | `untested` | `USE_BIOMETRIC`; 3 missing, 1 stub |
+| Accounts, transfers, inbox, PDF statements | `untested` | Behind the login. `PdfRenderer` is missing (4 call sites in named code), `DownloadManager.remove` too |
+| QR and photo scans, ID document and face capture (CameraX, ML Kit, Mitek MiSnap, ID R&D) | `missing` | camera2: 157 entries; ATL has no camera |
+| eID with the ID card over NFC | `untested` | AusweisApp SDK (Qt 6) as a service in its own process `:ausweisapp2_service`; the stand-alone AusweisApp works over PC/SC ([app status](apps.md)) |
+| In-app calls and chat | `untested` | Twilio Voice and Conversations (`libtwilio_voice_android_so.so`), WebRTC; microphone |
+| Hybrid pages | `untested` | WebView with `bridge.js` and plugins; 7 missing, 16 stubs |
+| Push messages | `out of scope` | Firebase Cloud Messaging; at start `GoogleApiManager` reports `SERVICE_INVALID` and the app goes on |
+| Google Pay (adding a card to Google Wallet) | `out of scope` | `com.google.android.gms.tapandpay`, needs Google's Wallet and its attestation |
+| Crash reports | `untested` | Sentry, also native (`libsentry.so`); the tracker list may block its server |
 
 # Gadgetbridge
 
