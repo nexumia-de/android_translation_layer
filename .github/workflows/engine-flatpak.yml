@@ -171,6 +171,33 @@ jobs:
           # the key computed before the build, which writes into tests/smoke-app
           key: ${{ steps.cache.outputs.cache-primary-key }}
 
+      - name: Restore CameraX test APK
+        id: camerax
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: camerax-app-out
+          key: camerax-app-${{ hashFiles('tests/camerax-app/**') }}
+
+      - name: Build CameraX test APK
+        if: steps.camerax.outputs.cache-hit != 'true'
+        run: |
+          export JAVA_HOME=$JAVA_HOME_17_X64
+          WORK=$RUNNER_TEMP/camerax-app tests/camerax-app/build.sh camerax-app-out
+
+      - name: Save CameraX test APK
+        if: steps.camerax.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: camerax-app-out
+          key: ${{ steps.camerax.outputs.cache-primary-key }}
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: camerax-app
+          path: camerax-app-out
+          retention-days: 14
+          if-no-files-found: error
+
       - name: Build the conformance APK
         run: |
           export JAVA_HOME=$JAVA_HOME_17_X64
@@ -209,7 +236,7 @@ jobs:
         run: |
           apt=(sudo env DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=120)
           "${apt[@]}" update -q
-          "${apt[@]}" install -y -q --no-install-recommends flatpak sway grim dbus-daemon python3-pil
+          "${apt[@]}" install -y -q --no-install-recommends flatpak sway grim dbus-daemon python3-pil pipewire pipewire-bin
           # Ubuntu 24.04 restricts unprivileged user namespaces, which
           # bubblewrap needs for the app's sandbox.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
@@ -229,6 +256,11 @@ jobs:
         with:
           name: conformance-apk
           path: conformance-out
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: camerax-app
+          path: camerax-app-out
 
       - name: Install the engine
         run: flatpak install --user -y --noninteractive "bundles/$APP_ID-$ARCH.flatpak"
@@ -258,6 +290,11 @@ jobs:
       - name: Check the domain filter
         if: always() && steps.apks.outcome == 'success'
         run: flatpak/domain-filter-test.sh -o smoke-out/domain-filter smoke-app-out/atl-smoke-app.apk
+
+      # CameraX against virtual cameras (docs/camera.md#tests)
+      - name: Check CameraX
+        if: always() && steps.apks.outcome == 'success'
+        run: tools/ci-smoke/camera.sh -o smoke-out/camera camerax-app-out/atl-camerax-app.apk
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

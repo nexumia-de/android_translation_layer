@@ -64,8 +64,9 @@ packages="build-essential clang ninja-build pkg-config zip unzip autoconf automa
   libexpat1-dev libicu-dev libcap-dev libpng-dev libselinux1-dev liblz4-dev libssl-dev
   valgrind liblzma-dev zlib1g-dev
   libsndfile1-dev libsdl2-dev
-  libasound2-dev libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev
+  libasound2-dev libgstreamer-plugins-base1.0-dev libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev
   libfontconfig-dev libglib2.0-dev libgtk-4-dev libdrm-dev libgstreamer1.0-dev libsqlite3-dev libpsl-dev
+  pipewire pipewire-bin gstreamer1.0-pipewire gstreamer1.0-plugins-base gstreamer1.0-plugins-good
   libadwaita-1-dev libgudev-1.0-dev libportal-dev libsecret-1-dev libopenxr-dev libvulkan-dev libebook1.2-dev
   libasm-java libgetopt-java
   wayland-protocols libwayland-dev libxkbcommon-dev libwebkitgtk-6.0-dev
