@@ -42,6 +42,10 @@ public final class AtlCameras {
 		return System.getenv("ATL_UGLY_ENABLE_CAMERA") != null;
 	}
 
+	public static boolean any() {
+		return !list().isEmpty();
+	}
+
 	/* without the permission there is no camera: nothing could be opened */
 	static synchronized List<Camera> list() {
 		if (!permitted())

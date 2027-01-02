@@ -95,6 +95,13 @@ public class CameraTest extends InstrumentationTestCase {
 		assertEquals(Arrays.asList("0", "1"), available);
 	}
 
+	/* CameraX asks it whether the camera is disabled */
+	public void testDevicePolicy() throws Exception {
+		android.app.admin.DevicePolicyManager policy = (android.app.admin.DevicePolicyManager)
+		        getInstrumentation().getTargetContext().getSystemService(Context.DEVICE_POLICY_SERVICE);
+		assertFalse(policy.getCameraDisabled(null));
+	}
+
 	public void testUnknownCamera() throws Exception {
 		try {
 			manager.getCameraCharacteristics("7");
