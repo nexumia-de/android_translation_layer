@@ -13,9 +13,15 @@ virtual_camera() { # logdir, name, description, location, rotation
 
 virtual_cameras() {
 	# Without a session manager nobody would grant a sandboxed client any permission, and it
-	# would see no camera: this PipeWire checks no access.
+	# would see no camera: load the access module with the socket open to everyone.
 	mkdir -p "$1/pipewire-config/pipewire/pipewire.conf.d"
-	echo 'context.properties = { module.access = false }' >"$1/pipewire-config/pipewire/pipewire.conf.d/10-open.conf"
+	cat >"$1/pipewire-config/pipewire/pipewire.conf.d/10-open.conf" <<-'CONF'
+		context.properties = { module.access = false }
+		context.modules = [
+			{ name = libpipewire-module-access
+			  args = { access.socket = { pipewire-0 = "unrestricted", pipewire-0-manager = "unrestricted" } } }
+		]
+	CONF
 	XDG_CONFIG_HOME="$1/pipewire-config" pipewire >"$1/pipewire.log" 2>&1 &
 	pids="$pids $!"
 	for _ in $(seq 50); do
