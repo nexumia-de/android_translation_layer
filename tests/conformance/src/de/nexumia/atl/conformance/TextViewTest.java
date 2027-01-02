@@ -67,4 +67,24 @@ public class TextViewTest extends AndroidTestCase {
 		assertEquals(30f, sizes[1], 0.01f);
 		assertEquals(10f * density, sizes[2], 0.01f);
 	}
+
+	/* setEms: exactly that many line heights wide, whatever the text (ING's code field) */
+	public void testEmsGiveTheWidth() throws Exception {
+		float[] r = onMainThread(new TextViewAction() {
+			@Override
+			public float[] run(TextView view) {
+				int unbounded = android.view.View.MeasureSpec.makeMeasureSpec(0, android.view.View.MeasureSpec.UNSPECIFIED);
+				view.setEms(3);
+				view.measure(unbounded, unbounded);
+				float empty = view.getMeasuredWidth();
+				view.setText("a text that is much wider than three ems");
+				view.measure(unbounded, unbounded);
+				return new float[] {empty, view.getMeasuredWidth(), 3 * view.getLineHeight(), view.getMinEms(), view.getMaxEms()};
+			}
+		});
+		assertEquals(r[2], r[0], 0.01f);
+		assertEquals(r[2], r[1], 0.01f);
+		assertEquals(3f, r[3], 0.01f);
+		assertEquals(3f, r[4], 0.01f);
+	}
 }

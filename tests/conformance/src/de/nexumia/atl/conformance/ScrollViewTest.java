@@ -74,6 +74,26 @@ public class ScrollViewTest extends AndroidTestCase {
 		return MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0);
 	}
 
+	/* the child gets the width the padding and its margins leave (ING's log-in form) */
+	public void testChildWidthWithoutPaddingAndMargins() throws Exception {
+		onMainThread(new Body() {
+			public void run() {
+				ScrollView scroll = new ScrollView(getContext());
+				scroll.setPadding(10, 3, 10, 4);
+				View child = new View(getContext());
+				child.setMinimumHeight(50);
+				FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT);
+				lp.leftMargin = 5;
+				lp.rightMargin = 7;
+				lp.topMargin = 2;
+				scroll.addView(child, lp);
+				scroll.measure(View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(500, View.MeasureSpec.AT_MOST));
+				assertEquals(168, child.getMeasuredWidth()); // 200 - 20 padding - 12 margins
+				assertEquals(59, scroll.getMeasuredHeight()); // 50 + 7 padding + 2 margin
+			}
+		});
+	}
+
 	public void testScrollToClampsAndReports() throws Exception {
 		onMainThread(new Body() {
 			public void run() {

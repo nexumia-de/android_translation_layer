@@ -121,6 +121,15 @@ public class TextView extends View {
 			else if (a.hasValue(com.android.internal.R.styleable.TextView_lines))
 				setLines(a.getInt(com.android.internal.R.styleable.TextView_lines, -1));
 
+			if (a.hasValue(com.android.internal.R.styleable.TextView_ems)) {
+				setEms(a.getInt(com.android.internal.R.styleable.TextView_ems, -1));
+			} else {
+				if (a.hasValue(com.android.internal.R.styleable.TextView_minEms))
+					setMinEms(a.getInt(com.android.internal.R.styleable.TextView_minEms, -1));
+				if (a.hasValue(com.android.internal.R.styleable.TextView_maxEms))
+					setMaxEms(a.getInt(com.android.internal.R.styleable.TextView_maxEms, -1));
+			}
+
 			if (a.hasValue(com.android.internal.R.styleable.TextView_gravity)) {
 				setGravity(a.getInt(com.android.internal.R.styleable.TextView_gravity, gravity));
 			}
@@ -226,6 +235,21 @@ public class TextView extends View {
 		}
 		cutToMaxLines(widthMeasureSpec);
 		super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+		/* as on Android: a width in ems (one em is the line height) unless the width is given */
+		int mode = MeasureSpec.getMode(widthMeasureSpec);
+		if ((minEms > 0 || maxEms > 0) && mode != MeasureSpec.EXACTLY) {
+			int em = getLineHeight();
+			int padding = getCompoundPaddingLeft() + getCompoundPaddingRight() + getPaddingLeft() + getPaddingRight();
+			int width = getMeasuredWidth();
+			if (maxEms > 0)
+				width = Math.min(width, maxEms * em + padding);
+			if (minEms > 0)
+				width = Math.max(width, minEms * em + padding);
+			if (mode == MeasureSpec.AT_MOST)
+				width = Math.min(width, MeasureSpec.getSize(widthMeasureSpec));
+			if (width != getMeasuredWidth())
+				setMeasuredDimension(width, getMeasuredHeight());
+		}
 	}
 
 	/* the text the label shows when cutToMaxLines shortened it, else null */
@@ -998,16 +1022,30 @@ public class TextView extends View {
 		return hintColors;
 	}
 
-	/* line height, baselines and ems are layout hints GTK's label does not take */
+	/* line height and baselines are layout hints GTK's label does not take */
 	public void setLineHeight(int unit, float lineHeight) {}
 
 	public void setFirstBaselineToTopHeight(int firstBaselineToTopHeight) {}
 
 	public void setLastBaselineToBottomHeight(int lastBaselineToBottomHeight) {}
 
-	public void setMaxEms(int maxEms) { this.maxEms = maxEms; }
+	public void setMaxEms(int maxEms) {
+		this.maxEms = maxEms;
+		requestLayout();
+	}
 
-	public void setMinEms(int minEms) {}
+	public void setMinEms(int minEms) {
+		this.minEms = minEms;
+		requestLayout();
+	}
+
+	/* exactly this many ems wide; ING's field for the code of a text message calls it */
+	public void setEms(int ems) {
+		minEms = maxEms = ems;
+		requestLayout();
+	}
+
+	public int getMinEms() { return minEms; }
 
 	public void setPrivateImeOptions(String type) {}
 
@@ -1274,6 +1312,7 @@ public class TextView extends View {
 	private int shadowColor;
 	private int highlightColor = 0x6633B5E5;
 	private int maxEms = -1;
+	private int minEms = -1;
 	private boolean showSoftInputOnFocus = true;
 	private Drawable textCursorDrawable;
 
