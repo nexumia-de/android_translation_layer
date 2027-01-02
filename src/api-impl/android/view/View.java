@@ -752,7 +752,7 @@ public class View implements Drawable.Callback {
 	}
 
 	public interface OnFocusChangeListener {
-		// TODO
+		void onFocusChange(View v, boolean hasFocus);
 	}
 
 	public interface OnCreateContextMenuListener {
@@ -2556,7 +2556,10 @@ public class View implements Drawable.Callback {
 			throw new IllegalArgumentException("Wrong state class, expecting View State but received " + state.getClass().toString() + " instead.");
 	}
 
-	public void clearFocus() {}
+	private static native void nativeClearFocus(long widget);
+	public void clearFocus() {
+		nativeClearFocus(widget);
+	}
 
 	public static View inflate(Context context, int resource, ViewGroup root) {
 		LayoutInflater factory = LayoutInflater.from(context);
@@ -2593,7 +2596,31 @@ public class View implements Drawable.Callback {
 
 	public void jumpDrawablesToCurrentState() {}
 
-	public void setOnFocusChangeListener(View.OnFocusChangeListener l) {}
+	private OnFocusChangeListener onFocusChangeListener;
+	private boolean focusWatched;
+	private boolean focusSeen;
+	private static native void nativeWatchFocus(long widget);
+
+	/* QUIRK: onFocusChanged() is only called for views that have a listener, and the focus also
+	 * counts as lost while the window is not the active one; Android keeps the view focus then. */
+	public void setOnFocusChangeListener(View.OnFocusChangeListener l) {
+		onFocusChangeListener = l;
+		if (l != null && !focusWatched) {
+			focusWatched = true;
+			focusSeen = isFocused();
+			nativeWatchFocus(widget);
+		}
+	}
+
+	@Export
+	final void onNativeFocusChange(boolean focused) {
+		if (focused == focusSeen)
+			return;
+		focusSeen = focused;
+		onFocusChanged(focused, FOCUS_DOWN, null);
+		if (onFocusChangeListener != null)
+			onFocusChangeListener.onFocusChange(this, focused);
+	}
 
 	public boolean hasWindowFocus() { return true; }
 
@@ -3945,7 +3972,7 @@ public class View implements Drawable.Callback {
 
 	public boolean isAccessibilityFocused() { return false; }
 
-	public OnFocusChangeListener getOnFocusChangeListener() { return null; }
+	public OnFocusChangeListener getOnFocusChangeListener() { return onFocusChangeListener; }
 
 	public int getTextDirection() { return 0; /* TEXT_DIRECTION_INHERIT */ }
 

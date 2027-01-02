@@ -1169,6 +1169,48 @@ JNIEXPORT jboolean JNICALL Java_android_view_View_nativeHasFocus(JNIEnv *env, jc
 	return focus && (focus == wrapper || gtk_widget_is_ancestor(focus, wrapper));
 }
 
+JNIEXPORT void JNICALL Java_android_view_View_nativeClearFocus(JNIEnv *env, jclass class, jlong widget_ptr)
+{
+	GtkWidget *wrapper = gtk_widget_get_parent(GTK_WIDGET(_PTR(widget_ptr)));
+	GtkRoot *root = wrapper ? gtk_widget_get_root(wrapper) : NULL;
+	if (!root)
+		return;
+	GtkWidget *focus = gtk_root_get_focus(root);
+	if (focus && (focus == wrapper || gtk_widget_is_ancestor(focus, wrapper)))
+		gtk_root_set_focus(root, NULL);
+}
+
+/* the view has the focus when its widget or the wrapper around it is the focus widget */
+static void on_focus_notify(GtkEventControllerFocus *controller, GParamSpec *pspec, GtkWidget *widget)
+{
+	GtkWidget *wrapper = gtk_widget_get_parent(widget);
+	if (!wrapper || !WRAPPER_IS_WIDGET(wrapper) || !WRAPPER_WIDGET(wrapper)->jobj)
+		return;
+	GtkEventControllerFocus *inner = g_object_get_data(G_OBJECT(widget), "atl-focus-inner");
+	GtkEventControllerFocus *outer = g_object_get_data(G_OBJECT(widget), "atl-focus-outer");
+	gboolean focused = (inner && gtk_event_controller_focus_is_focus(inner)) || (outer && gtk_event_controller_focus_is_focus(outer));
+	JNIEnv *env = get_jni_env();
+	J__View__onNativeFocusChange(env, WRAPPER_WIDGET(wrapper)->jobj, focused);
+	if ((*env)->ExceptionCheck(env))
+		atl_callback_exception(env);
+}
+
+JNIEXPORT void JNICALL Java_android_view_View_nativeWatchFocus(JNIEnv *env, jclass class, jlong widget_ptr)
+{
+	GtkWidget *widget = GTK_WIDGET(_PTR(widget_ptr));
+	GtkWidget *wrapper = gtk_widget_get_parent(widget);
+	if (!wrapper || g_object_get_data(G_OBJECT(widget), "atl-focus-inner"))
+		return;
+	GtkEventController *inner = gtk_event_controller_focus_new();
+	GtkEventController *outer = gtk_event_controller_focus_new();
+	g_object_set_data(G_OBJECT(widget), "atl-focus-inner", inner);
+	g_object_set_data(G_OBJECT(widget), "atl-focus-outer", outer);
+	g_signal_connect(inner, "notify::is-focus", G_CALLBACK(on_focus_notify), widget);
+	g_signal_connect(outer, "notify::is-focus", G_CALLBACK(on_focus_notify), widget);
+	gtk_widget_add_controller(widget, inner);
+	gtk_widget_add_controller(wrapper, outer);
+}
+
 JNIEXPORT jboolean JNICALL Java_android_view_View_nativeIsFocused(JNIEnv *env, jobject this, jlong widget_ptr)
 {
 	GtkWidget *widget = GTK_WIDGET(_PTR(widget_ptr));
