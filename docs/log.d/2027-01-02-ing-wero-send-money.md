@@ -3,4 +3,4 @@
   * Send money: `NoClassDefFoundError` for `android.text.InputFilter$AllCaps` in the fragment's `onViewCreated`. Added.
   * Transitions (androidx.transition, since #405 lets pre-draw listeners run): `ObjectAnimator.ofObject(target, property, converter, path)` and `TypeConverter` were missing; `View.getWindowId()` returned null (`NullPointerException` in `WindowId.equals`). The path is sampled into 17 points and animated through a forwarding property; `WindowId` is a public class, one object per view tree.
   * `getSystemService("device_policy")` gives the existing `DevicePolicyManager` (androidx.camera asks `getCameraDisabled`).
-* Tested: conformance tests (`AllCaps`, animation along a path, a failing download). The pages need the owner's account.
+* Tested: conformance tests (`AllCaps`, animation along a path, the download request); a failing download was run on the phone only, since on Android it needs the INTERNET permission. The pages need the owner's account.
