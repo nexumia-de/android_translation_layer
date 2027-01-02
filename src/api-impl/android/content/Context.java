@@ -118,6 +118,7 @@ public abstract class Context {
 	public static final String BIOMETRIC_SERVICE = "biometric";
 	public static final String BLUETOOTH_SERVICE = "bluetooth";
 	public static final String CAMERA_SERVICE = "camera";
+	public static final String DEVICE_POLICY_SERVICE = "device_policy";
 	public static final String CAPTIONING_SERVICE = "captioning";
 	public static final String COMPANION_DEVICE_SERVICE = "companiondevice";
 	public static final String CONNECTIVITY_SERVICE = "connectivity";

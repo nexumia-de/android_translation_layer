@@ -20,7 +20,16 @@ public class SurfaceTexture {
 
 	public void setOnFrameAvailableListener(OnFrameAvailableListener listener, Handler handler) {}
 
-	public void setDefaultBufferSize(int width, int height) {}
+	private android.util.Size bufferSize;
+
+	public void setDefaultBufferSize(int width, int height) {
+		bufferSize = width > 0 && height > 0 ? new android.util.Size(width, height) : null;
+	}
+
+	/** ATL: setDefaultBufferSize(), null before */
+	public android.util.Size atlBufferSize() {
+		return bufferSize;
+	}
 
 	public void updateTexImage() {}
 

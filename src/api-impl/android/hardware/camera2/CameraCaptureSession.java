@@ -1,20 +1,45 @@
 package android.hardware.camera2;
 
+import android.hardware.camera2.params.OutputConfiguration;
 import android.os.Handler;
 import android.view.Surface;
 import java.util.List;
+import java.util.concurrent.Executor;
 
-/* never handed out: ATL has no camera */
 public abstract class CameraCaptureSession implements AutoCloseable {
 	public abstract CameraDevice getDevice();
 
 	public abstract int capture(CaptureRequest request, CaptureCallback listener, Handler handler) throws CameraAccessException;
 
+	public abstract int captureBurst(List<CaptureRequest> requests, CaptureCallback listener, Handler handler) throws CameraAccessException;
+
 	public abstract int setRepeatingRequest(CaptureRequest request, CaptureCallback listener, Handler handler) throws CameraAccessException;
+
+	public abstract int setRepeatingBurst(List<CaptureRequest> requests, CaptureCallback listener, Handler handler) throws CameraAccessException;
+
+	public abstract int captureSingleRequest(CaptureRequest request, Executor executor, CaptureCallback listener) throws CameraAccessException;
+
+	public abstract int captureBurstRequests(List<CaptureRequest> requests, Executor executor, CaptureCallback listener) throws CameraAccessException;
+
+	public abstract int setSingleRepeatingRequest(CaptureRequest request, Executor executor, CaptureCallback listener) throws CameraAccessException;
+
+	public abstract int setRepeatingBurstRequests(List<CaptureRequest> requests, Executor executor, CaptureCallback listener) throws CameraAccessException;
 
 	public abstract void stopRepeating() throws CameraAccessException;
 
 	public abstract void abortCaptures() throws CameraAccessException;
+
+	public void prepare(Surface surface) throws CameraAccessException {}
+
+	public boolean isReprocessable() {
+		return false;
+	}
+
+	public Surface getInputSurface() {
+		return null;
+	}
+
+	public void finalizeOutputConfigurations(List<OutputConfiguration> outputConfigs) throws CameraAccessException {}
 
 	@Override
 	public abstract void close();
