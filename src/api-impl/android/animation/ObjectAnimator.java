@@ -444,6 +444,40 @@ public final class ObjectAnimator extends ValueAnimator {
 	 * @param values A set of values that the animation will animate between over time.
 	 * @return An ObjectAnimator object that is set up to animate between the given values.
 	 */
+	/* Animates a property along a path (androidx.transition's ChangeBounds). AOSP keeps the
+	 * path as keyframes; here the path is sampled into points, and a property of PointF that
+	 * converts and forwards each value stands in for the real one. */
+	@NonNull
+	public static <T, V> ObjectAnimator ofObject(T target, final Property<T, V> property, final TypeConverter<android.graphics.PointF, V> converter, android.graphics.Path path) {
+		android.graphics.PathMeasure measure = new android.graphics.PathMeasure(path, false);
+		float length = measure.getLength();
+		int count = length > 0 ? 17 : 2;
+		android.graphics.PointF[] points = new android.graphics.PointF[count];
+		float[] pos = new float[2];
+		for (int i = 0; i < count; i++) {
+			measure.getPosTan(length * i / (count - 1), pos, null);
+			points[i] = new android.graphics.PointF(pos[0], pos[1]);
+		}
+		Property<T, android.graphics.PointF> forward = new Property<T, android.graphics.PointF>(android.graphics.PointF.class, property.getName()) {
+			@Override
+			public android.graphics.PointF get(T object) {
+				return null;
+			}
+
+			@Override
+			@SuppressWarnings("unchecked")
+			public void set(T object, android.graphics.PointF value) {
+				property.set(object, converter != null ? converter.convert(value) : (V)value);
+			}
+		};
+		return ofObject(target, forward, new TypeEvaluator<android.graphics.PointF>() {
+			@Override
+			public android.graphics.PointF evaluate(float fraction, android.graphics.PointF start, android.graphics.PointF end) {
+				return new android.graphics.PointF(start.x + fraction * (end.x - start.x), start.y + fraction * (end.y - start.y));
+			}
+		}, points);
+	}
+
 	@NonNull
 	@SafeVarargs
 	public static <T, V> ObjectAnimator ofObject(T target, Property<T, V> property, TypeEvaluator<V> evaluator, V... values) {

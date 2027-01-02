@@ -246,7 +246,9 @@ public final class ContextImpl extends Context {
 			case "batterymanager":
 				return new BatteryManager();
 			case "download":
-				return new DownloadManager();
+				return new DownloadManager(this);
+			case "device_policy":
+				return new android.app.admin.DevicePolicyManager();
 			case "restrictions":
 				return new RestrictionsManager();
 			case "textservices":

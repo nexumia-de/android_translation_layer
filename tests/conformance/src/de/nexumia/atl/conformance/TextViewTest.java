@@ -87,4 +87,64 @@ public class TextViewTest extends AndroidTestCase {
 		assertEquals(3f, r[3], 0.01f);
 		assertEquals(3f, r[4], 0.01f);
 	}
+
+	/* InputFilter.AllCaps: null when nothing changes, else the upper case text */
+	public void testAllCapsFilter() {
+		android.text.InputFilter filter = new android.text.InputFilter.AllCaps();
+		android.text.SpannableStringBuilder dest = new android.text.SpannableStringBuilder();
+		assertNull(filter.filter("DE12 3", 0, 6, dest, 0, 0));
+		assertEquals("DE", filter.filter("xdey", 1, 3, dest, 0, 0).toString());
+	}
+
+	/* ObjectAnimator.ofObject along a path: the property ends at the path's end, converted */
+	public void testObjectAnimatorAlongPath() throws Exception {
+		float[] r = onMainThread(new TextViewAction() {
+			@Override
+			public float[] run(TextView view) {
+				final float[] got = new float[2];
+				android.util.Property<TextView, Float> sum = new android.util.Property<TextView, Float>(Float.class, "sum") {
+					@Override
+					public Float get(TextView object) {
+						return got[0];
+					}
+
+					@Override
+					public void set(TextView object, Float value) {
+						got[0] = value;
+						got[1]++;
+					}
+				};
+				android.graphics.Path path = new android.graphics.Path();
+				path.moveTo(1, 2);
+				path.lineTo(30, 40);
+				android.animation.ObjectAnimator animator = android.animation.ObjectAnimator.ofObject(view, sum,
+				    new android.animation.TypeConverter<android.graphics.PointF, Float>(android.graphics.PointF.class, Float.class) {
+					    @Override
+					    public Float convert(android.graphics.PointF value) {
+						    return value.x + value.y;
+					    }
+				    }, path);
+				animator.setDuration(0);
+				animator.start();
+				animator.end();
+				return got;
+			}
+		});
+		assertEquals(70f, r[0], 0.01f);
+		assertTrue(r[1] > 0);
+	}
+
+	/* DownloadManager.Request: the setters ING's Wero pages call exist, and only HTTP(S) is taken.
+	 * Nothing is enqueued: on Android that needs the INTERNET permission and a network. */
+	public void testDownloadRequest() {
+		android.app.DownloadManager.Request request = new android.app.DownloadManager.Request(android.net.Uri.parse("https://example.org/file.pdf"));
+		assertSame(request, request.setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, "conformance.pdf"));
+		assertSame(request, request.setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED));
+		assertNotNull(getContext().getSystemService("download"));
+		try {
+			new android.app.DownloadManager.Request(android.net.Uri.parse("file:///tmp/x"));
+			fail("a file URI was accepted");
+		} catch (IllegalArgumentException expected) {
+		}
+	}
 }
