@@ -35,29 +35,8 @@ trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 export XDG_RUNTIME_DIR="$run"
 
-pipewire >"$work/pipewire.log" 2>&1 &
-pids="$pids $!"
-for _ in $(seq 50); do
-	[ -S "$run/pipewire-0" ] && break
-	sleep 0.1
-done
-camera() { # name, description, location, rotation
-	pw-cli -m create-node spa-node-factory "{ factory.name=videotestsrc library.name=videotestsrc/libspa-videotestsrc \
-		node.name=$1 node.description=\"$2\" media.class=Video/Source media.role=Camera object.linger=true \
-		node.driver=true api.libcamera.location=$3 api.libcamera.rotation=$4 }" >"$work/$1.log" 2>&1 &
-	pids="$pids $!"
-}
-camera atl-test-front "Test Front Camera" front 90
-camera atl-test-back "Test Back Camera" back 270
-(
-	while :; do
-		for name in atl-test-front atl-test-back; do
-			pw-link "$name" "atl-camera.$name" >/dev/null 2>&1 || true
-		done
-		sleep 0.2
-	done
-) &
-pids="$pids $!"
+. "$here/virtual-cameras.sh"
+virtual_cameras "$work"
 
 cd "$build"
 # run the tests of one class in ATL; log to $1, the rest of the environment from the caller

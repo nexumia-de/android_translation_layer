@@ -144,9 +144,12 @@ portal's connection. A `pw-link` loop stands in for the session manager
 container). Behaviour that needs no permission is also tested in the
 conformance tests, which run on Android too.
 
-The CameraX libraries are only on Google's Maven repository
-(`dl.google.com`), which cloud sessions cannot reach; a CameraX test app
-can only be built in CI.
+CameraX itself is tried in CI only (its libraries come from Google's
+Maven repository, which cloud sessions cannot reach):
+`tests/camerax-app` binds preview, analysis and capture with CameraX
+1.6.2, and `tools/ci-smoke/camera.sh` runs it in the engine Flatpak of
+the "App smoke test" job, with a `SurfaceView` and a `TextureView`
+preview, against the same virtual cameras.
 
 # Out of scope
 

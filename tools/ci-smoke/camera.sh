@@ -1,0 +1,46 @@
+#!/bin/sh
+# CameraX in ATL, for CI: run tests/camerax-app with the installed engine Flatpak against virtual
+# PipeWire cameras in an own headless sway, once with its default preview and once with a
+# TextureView, and require its "camerax: done" (docs/camera.md#tests). The sandbox gets the test's
+# PipeWire socket and ATL_UGLY_ENABLE_CAMERA: the portal is not part of this.
+#
+# usage: tools/ci-smoke/camera.sh [-o OUT] CAMERAX_APK
+set -u
+tools=$(cd "$(dirname "$0")/.." && pwd)
+engine=de.nexumia.atl.BaseApp
+out=smoke-out/camera
+[ "${1:-}" = -o ] && { out=$2; shift 2; }
+[ $# -eq 1 ] || { echo "usage: $0 [-o OUT] CAMERAX_APK" >&2; exit 1; }
+apk=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
+mkdir -p "$out"
+out=$(cd "$out" && pwd)
+failed=0
+
+for mode in surface texture; do
+	echo "::group::camerax $mode"
+	flatpak kill "$engine" 2>/dev/null
+	rm -rf "$HOME/.var/app/$engine"
+	: >"$out/$mode.log"
+	: >"$out/$mode.pids"
+	# headless-shot.sh wants a running app: sleep, and wait in a step for the app's last line
+	WLR_RENDERER=pixman "$tools/headless-shot.sh" -c sway -d 5 -w 1 -o "$out/$mode.png" \
+		-x "i=0; until grep -a -q -E 'camerax: (done|failed)|^ATL ENDED' '$out/$mode.log' || [ \$i -ge 90 ]; do i=\$((i + 1)); sleep 1; done" -- \
+		sh -c 'out=$1 mode=$2 cameras=$3; shift 3
+			pids=
+			. "$cameras"
+			virtual_cameras "$out"
+			echo "$pids" >"$out/$mode.pids"
+			("$@" >"$out/$mode.log" 2>&1; echo "ATL ENDED" >>"$out/$mode.log") &
+			exec sleep 600' sh "$out" "$mode" "$tools/../tests/camera/virtual-cameras.sh" \
+		flatpak run --user --socket=wayland --share=ipc --device=dri --unshare=network \
+		--filesystem=xdg-run/pipewire-0 --filesystem="$(dirname "$apk"):ro" \
+		--env=ATL_UGLY_ENABLE_CAMERA=1 --env=ATL_DISABLE_WINDOW_DECORATIONS=1 \
+		"$engine" -w 360 -h 720 --sdk-int 34 "$apk" -e "mode=$mode" || failed=1
+	flatpak kill "$engine" 2>/dev/null
+	# shellcheck disable=SC2046
+	kill $(cat "$out/$mode.pids") 2>/dev/null
+	tr -d '\000' <"$out/$mode.log" | grep -a -E '^ATL: camera|camerax|Exception|FATAL|Fatal signal|^\s+at ' | head -80
+	tr -d '\000' <"$out/$mode.log" | grep -a -q 'camerax: done' || { failed=1; echo "camerax $mode: not done"; tail -n 60 "$out/$mode.log"; }
+	echo "::endgroup::"
+done
+exit $failed
