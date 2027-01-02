@@ -22,6 +22,8 @@ final class AtlCameraDevice extends CameraDevice implements Runnable {
 	private static final long FRAME_WAIT_MS = 200;
 	/* the software ISP of a phone can take seconds for the first frame */
 	private static final long NO_FRAME_ERROR_NS = 10000000000L;
+	/* frames a new stream drops before a still: exposure and white balance settle */
+	private static final int SETTLE_FRAMES = 4;
 
 	private final AtlCameras.Camera camera;
 	private final Executor executor;
@@ -166,6 +168,8 @@ final class AtlCameraDevice extends CameraDevice implements Runnable {
 
 	private long stream;
 	private AtlCaptureSession streaming;
+	private Size streamingSize;
+	private int streamFrames;
 	private final Map<Surface, Long> widgets = new HashMap<>();
 
 	@Override
@@ -175,6 +179,7 @@ final class AtlCameraDevice extends CameraDevice implements Runnable {
 		try {
 			while (true) {
 				AtlCaptureSession current;
+				Size size;
 				synchronized (this) {
 					while (!closed && (session == null || !session.hasRequests())) {
 						stopStream();
@@ -183,13 +188,15 @@ final class AtlCameraDevice extends CameraDevice implements Runnable {
 					if (closed)
 						return;
 					current = session;
+					size = wantedSize(current);
 				}
-				if (current != streaming)
+				if (current != streaming || !size.equals(streamingSize))
 					stopStream();
 				if (stream == 0) {
-					Size size = current.streamSize(camera.largest);
 					stream = AtlCameraNative.nativeOpen(camera.serial, camera.name, size.getWidth(), size.getHeight());
 					streaming = current;
+					streamingSize = size;
+					streamFrames = 0;
 					lastFrame = System.nanoTime();
 					if (stream == 0) {
 						fail();
@@ -206,6 +213,7 @@ final class AtlCameraDevice extends CameraDevice implements Runnable {
 					continue;
 				}
 				lastFrame = System.nanoTime();
+				streamFrames++;
 				try {
 					current.deliver(frame, lastFrame, frameNumber++, this);
 				} finally {
@@ -219,23 +227,40 @@ final class AtlCameraDevice extends CameraDevice implements Runnable {
 		}
 	}
 
+	/* the size for the preview and analysis, or larger while a still capture is next */
+	private Size wantedSize(AtlCaptureSession current) {
+		Size size = current.streamSize(camera.largest);
+		Size still = current.stillSize(camera.largest);
+		return still == null ? size : AtlCaptureSession.larger(size, still);
+	}
+
+	/* whether a frame of the running stream may serve the next request; under the monitor */
+	boolean ready(AtlCaptureSession current) {
+		if (current != streaming)
+			return false;
+		if (current.stillSize(camera.largest) == null)
+			return true;
+		return wantedSize(current).equals(streamingSize) && streamFrames > SETTLE_FRAMES;
+	}
+
 	private void stopStream() {
 		if (stream != 0)
 			AtlCameraNative.nativeClose(stream);
 		stream = 0;
 		streaming = null;
+		streamingSize = null;
 		for (long ref : widgets.values())
 			AtlCameraNative.nativeUnrefWidget(ref);
 		widgets.clear();
 	}
 
 	/* one frame into one target; false when the target got nothing */
-	boolean fill(Surface target, long frame, long timestamp) {
+	boolean fill(Surface target, long frame, long timestamp, CaptureRequest request) {
 		if (!target.isValid())
 			return false;
 		ImageReader reader = target.atlImageReader();
 		if (reader != null)
-			return ImageFiller.fill(reader, frame, timestamp);
+			return ImageFiller.fill(reader, frame, timestamp, request);
 		if (target.widget == 0)
 			return true; /* a SurfaceTexture of the app's own: nothing reads it here */
 		Long ref = widgets.get(target);

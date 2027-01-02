@@ -29,3 +29,7 @@ void atl_camera_stream_free(struct atl_camera_stream *stream);
 /* the frame in format, cropped to the middle to the asked proportions and scaled (0 x 0: as it
  * is); out_info describes the returned buffer, NULL on failure */
 GstBuffer *atl_camera_convert(GstSample *sample, GstVideoFormat format, int width, int height, GstVideoInfo *out_info);
+
+/* a JPEG of the frame, cropped and scaled like atl_camera_convert, with orientation (clockwise
+ * degrees) in Exif; NULL on failure */
+GBytes *atl_camera_jpeg(GstSample *sample, int width, int height, int quality, int orientation);

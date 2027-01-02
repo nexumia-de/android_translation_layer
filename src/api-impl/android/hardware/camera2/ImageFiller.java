@@ -9,7 +9,7 @@ import java.nio.ByteBuffer;
 final class ImageFiller {
 	private ImageFiller() {}
 
-	static boolean fill(ImageReader reader, long frame, long timestamp) {
+	static boolean fill(ImageReader reader, long frame, long timestamp, CaptureRequest request) {
 		int width = reader.getWidth();
 		int height = reader.getHeight();
 		int format = reader.getImageFormat();
@@ -30,6 +30,21 @@ final class ImageFiller {
 			ImageReader.AtlImage image = reader.atlDequeue(new int[] {width * height * 4}, new int[] {width * 4}, new int[] {4});
 			if (image == null || !AtlCameraNative.nativeRgba(frame, width, height, image.atlBuffers()[0]))
 				return false;
+			reader.atlQueue(image, timestamp);
+			return true;
+		}
+		if (format == ImageFormat.JPEG) {
+			Byte quality = request.get(CaptureRequest.JPEG_QUALITY);
+			Integer orientation = request.get(CaptureRequest.JPEG_ORIENTATION);
+			byte[] jpeg = AtlCameraNative.nativeJpeg(frame, width, height, quality == null ? 95 : quality & 0xff,
+			                                         orientation == null ? 0 : orientation);
+			if (jpeg == null)
+				return false;
+			/* as Android's: one plane without strides, as long as the picture */
+			ImageReader.AtlImage image = reader.atlDequeue(new int[] {jpeg.length}, new int[] {0}, new int[] {0});
+			if (image == null)
+				return false;
+			image.atlBuffers()[0].put(jpeg).rewind();
 			reader.atlQueue(image, timestamp);
 			return true;
 		}

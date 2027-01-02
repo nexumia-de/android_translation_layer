@@ -97,6 +97,14 @@ JNIEXPORT jboolean JNICALL Java_android_hardware_camera2_AtlCameraNative_nativeY
 JNIEXPORT jboolean JNICALL Java_android_hardware_camera2_AtlCameraNative_nativeRgba
   (JNIEnv *, jclass, jlong, jint, jint, jobject);
 
+/*
+ * Class:     android_hardware_camera2_AtlCameraNative
+ * Method:    nativeJpeg
+ * Signature: (JIIII)[B
+ */
+JNIEXPORT jbyteArray JNICALL Java_android_hardware_camera2_AtlCameraNative_nativeJpeg
+  (JNIEnv *, jclass, jlong, jint, jint, jint, jint);
+
 #ifdef __cplusplus
 }
 #endif

@@ -66,7 +66,7 @@ where no portal answers (tests), ATL connects to the session's PipeWire.
 | `CaptureRequest` targets | each frame is converted for each target (`GstVideoConverter`: centre crop, scale, format) |
 | `Surface` of a `SurfaceView` or `TextureView` | the frame as the widget's texture, turned by the sensor orientation, mirrored for the front camera, as Android's preview surfaces are |
 | `ImageReader` `YUV_420_888` | planes in direct `ByteBuffer`s, in sensor orientation |
-| `ImageReader` `JPEG` | not yet (the capture reports a lost buffer); planned: `jpegenc`, in sensor orientation, `JPEG_ORIENTATION` written as Exif |
+| `ImageReader` `JPEG` | `jpegenc`, in sensor orientation, `JPEG_QUALITY` applied, `JPEG_ORIENTATION` written as Exif; no other Exif tags (no `JPEG_GPS_LOCATION`, time or thumbnail) |
 | `SurfaceTexture` of the app's own GL context | frames are dropped (see below) |
 
 CameraX (`camera2.pipe`) asks `DevicePolicyManager.getCameraDisabled`
@@ -91,11 +91,12 @@ there is a camera, and is `null` otherwise.
 
 # Resolution
 
-The camera runs at the mode nearest to the largest target of the
-repeating request (`AtlCaptureSession.streamSize`). Planned with JPEG: a
-still capture with a larger target restarts the stream at that size for
-the shot, since running the software ISP at full size all the time costs
-too much.
+The camera runs at the mode nearest to the largest preview or analysis
+target of the session (`AtlCaptureSession.streamSize`). A still capture
+with a larger JPEG target restarts the stream at that size, drops the
+first frames so exposure and white balance settle, takes the shot and
+goes back: running the software ISP at full size all the time costs too
+much. The preview stands still for that moment.
 
 Buffers are copied out of PipeWire (`pipewiresrc always-copy=true`):
 without it, reading a held sample crashed with the memory unmapped.
@@ -118,7 +119,8 @@ There is no camera in CI or in a cloud session. `tests/camera/` (suite
 `camera` of `meson test`, skipped without cage or PipeWire) starts an own
 PipeWire with two `videotestsrc` nodes that have the properties of
 libcamera cameras, and runs an instrumentation APK in ATL: camera list,
-`ImageReader` frames, single captures, a `TextureView` preview turned by
+`ImageReader` frames, single captures, JPEG stills larger than the
+preview, a `TextureView` preview turned by
 the sensor orientation, and a `SurfaceView`. The app's code path is the
 same as with a real camera; only the portal is bypassed. A `pw-link` loop stands in for the session manager
 (Ubuntu 24.04's WirePlumber 0.4 did not link video streams in the

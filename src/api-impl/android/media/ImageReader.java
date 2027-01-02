@@ -127,6 +127,9 @@ public class ImageReader implements AutoCloseable {
 			for (int i = 0; i < sizes.length; i++)
 				buffers[i] = ByteBuffer.allocateDirect(sizes[i]).order(ByteOrder.nativeOrder());
 		}
+		/* the app read the last image through these */
+		for (ByteBuffer buffer : buffers)
+			buffer.clear();
 		return new AtlImage(buffers, rowStrides, pixelStrides);
 	}
 

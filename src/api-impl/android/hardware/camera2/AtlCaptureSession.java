@@ -77,7 +77,23 @@ final class AtlCaptureSession extends CameraCaptureSession {
 		return new Size(Math.min(size.getWidth(), largest.getWidth()), Math.min(size.getHeight(), largest.getHeight()));
 	}
 
-	private static Size larger(Size a, Size b) {
+	/* the size the still capture that is next in line needs, null when none is */
+	Size stillSize(Size largest) {
+		Sequence next = pending.peek();
+		if (closed || next == null)
+			return null;
+		Size still = null;
+		for (Surface surface : next.requests.get(next.next % next.requests.size()).atlTargets()) {
+			ImageReader reader = surface.atlImageReader();
+			if (reader != null && reader.getImageFormat() == ImageFormat.JPEG)
+				still = larger(still, new Size(reader.getWidth(), reader.getHeight()));
+		}
+		if (still == null)
+			return null;
+		return new Size(Math.min(still.getWidth(), largest.getWidth()), Math.min(still.getHeight(), largest.getHeight()));
+	}
+
+	static Size larger(Size a, Size b) {
 		return a != null && (long)a.getWidth() * a.getHeight() >= (long)b.getWidth() * b.getHeight() ? a : b;
 	}
 
@@ -268,7 +284,8 @@ final class AtlCaptureSession extends CameraCaptureSession {
 		final CaptureRequest request;
 		boolean last = false;
 		synchronized (device) {
-			if (closed)
+			/* a still that came in meanwhile waits for the stream to suit it */
+			if (closed || !camera.ready(this))
 				return;
 			sequence = pending.isEmpty() ? repeating : pending.peek();
 			if (sequence == null)
@@ -291,7 +308,7 @@ final class AtlCaptureSession extends CameraCaptureSession {
 			});
 		}
 		for (final Surface target : request.atlTargets()) {
-			if (!camera.fill(target, frame, timestamp) && callback != null) {
+			if (!camera.fill(target, frame, timestamp, request) && callback != null) {
 				sequence.executor.execute(new Runnable() {
 					@Override
 					public void run() {

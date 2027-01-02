@@ -244,6 +244,70 @@ public class CameraTest extends InstrumentationTestCase {
 		}
 	}
 
+	/* a still larger than the preview, and the preview goes on afterwards */
+	public void testStillCapture() throws Exception {
+		CameraDevice device = open("0");
+		final ImageReader preview = ImageReader.newInstance(640, 480, ImageFormat.YUV_420_888, 2);
+		final ImageReader still = ImageReader.newInstance(1280, 960, ImageFormat.JPEG, 1);
+		final AtomicReference<CountDownLatch> frames = new AtomicReference<>(new CountDownLatch(3));
+		final AtomicReference<String> failure = new AtomicReference<>();
+		preview.setOnImageAvailableListener(new ImageReader.OnImageAvailableListener() {
+			@Override
+			public void onImageAvailable(ImageReader source) {
+				Image image = source.acquireLatestImage();
+				if (image == null)
+					return;
+				ByteBuffer buffer = image.getPlanes()[0].getBuffer();
+				if (buffer.remaining() != 640 * 480)
+					failure.set("a buffer with " + buffer.remaining() + " bytes left");
+				buffer.position(buffer.limit()); /* reading it through must not affect the next image */
+				image.close();
+				frames.get().countDown();
+			}
+		}, handler);
+		final AtomicReference<byte[]> jpeg = new AtomicReference<>();
+		final CountDownLatch taken = new CountDownLatch(1);
+		still.setOnImageAvailableListener(new ImageReader.OnImageAvailableListener() {
+			@Override
+			public void onImageAvailable(ImageReader source) {
+				Image image = source.acquireNextImage();
+				ByteBuffer buffer = image.getPlanes()[0].getBuffer();
+				byte[] bytes = new byte[buffer.remaining()];
+				buffer.get(bytes);
+				image.close();
+				jpeg.set(bytes);
+				taken.countDown();
+			}
+		}, handler);
+		CameraCaptureSession session = session(device, preview.getSurface(), still.getSurface());
+		session.setRepeatingRequest(preview(device, preview.getSurface()), null, handler);
+		await(frames.get(), "preview frames");
+		for (int shot = 0; shot < 2; shot++) {
+			CaptureRequest.Builder builder = device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE);
+			builder.addTarget(still.getSurface());
+			builder.set(CaptureRequest.JPEG_ORIENTATION, 90);
+			session.capture(builder.build(), null, handler);
+			if (shot == 0) {
+				await(taken, "still");
+				frames.set(new CountDownLatch(3));
+				await(frames.get(), "preview frames after the still");
+			}
+		}
+		assertNull(failure.get(), failure.get());
+		byte[] bytes = jpeg.get();
+		assertEquals((byte)0xff, bytes[0]);
+		assertEquals((byte)0xd8, bytes[1]);
+		assertEquals("Exif", new String(bytes, 6, 4, "US-ASCII"));
+		assertEquals("orientation tag for 90 degrees", 6, bytes[2 + 4 + 6 + 8 + 2 + 9]);
+		android.graphics.Bitmap bitmap = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+		assertEquals("stored in the sensor's orientation", "1280x960", bitmap.getWidth() + "x" + bitmap.getHeight());
+		assertTrue("left bar brighter than the right one",
+		           brightness(bitmap.getPixel(90, 200)) > brightness(bitmap.getPixel(1190, 200)) + 200);
+		device.close();
+		preview.close();
+		still.close();
+	}
+
 	private CameraActivity activity() {
 		Intent intent = new Intent(getInstrumentation().getTargetContext(), CameraActivity.class);
 		intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

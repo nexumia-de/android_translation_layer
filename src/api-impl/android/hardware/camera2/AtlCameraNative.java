@@ -38,4 +38,7 @@ final class AtlCameraNative {
 	static native boolean nativeYuv(long frame, int width, int height, ByteBuffer y, ByteBuffer u, ByteBuffer v);
 
 	static native boolean nativeRgba(long frame, int width, int height, ByteBuffer rgba);
+
+	/* with orientation (clockwise degrees) in Exif; null on failure */
+	static native byte[] nativeJpeg(long frame, int width, int height, int quality, int orientation);
 }

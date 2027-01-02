@@ -276,3 +276,73 @@ GstBuffer *atl_camera_convert(GstSample *sample, GstVideoFormat format, int widt
 	}
 	return buffer;
 }
+
+/* the APP1 segment that says how to turn the picture, to go right after the start of image */
+static void exif_orientation(GByteArray *jpeg, int orientation)
+{
+	guint8 value = orientation == 90 ? 6 : orientation == 180 ? 3
+	                                    : orientation == 270 ? 8 : 1;
+	const guint8 segment[] = {
+		0xff, 0xe1, 0x00, 0x22, 'E', 'x', 'i', 'f', 0x00, 0x00,
+		'M', 'M', 0x00, 0x2a, 0x00, 0x00, 0x00, 0x08, /* TIFF header, big endian */
+		0x00, 0x01,                                   /* one tag: Orientation, a SHORT */
+		0x01, 0x12, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0x00, value, 0x00, 0x00,
+		0x00, 0x00, 0x00, 0x00, /* no further directory */
+	};
+	g_byte_array_append(jpeg, segment, sizeof(segment));
+}
+
+GBytes *atl_camera_jpeg(GstSample *sample, int width, int height, int quality, int orientation)
+{
+	GstVideoInfo info;
+	GstBuffer *raw = atl_camera_convert(sample, GST_VIDEO_FORMAT_I420, width, height, &info);
+	if (!raw)
+		return NULL;
+	GError *error = NULL;
+	GstElement *pipeline = gst_parse_launch("appsrc name=source ! jpegenc name=encoder ! appsink name=sink sync=false", &error);
+	if (!pipeline || error) {
+		fprintf(stderr, "ATL: camera: %s\n", error ? error->message : "no JPEG encoder");
+		g_clear_error(&error);
+		if (pipeline)
+			gst_object_unref(pipeline);
+		gst_buffer_unref(raw);
+		return NULL;
+	}
+	GstElement *source = gst_bin_get_by_name(GST_BIN(pipeline), "source");
+	GstElement *encoder = gst_bin_get_by_name(GST_BIN(pipeline), "encoder");
+	GstElement *sink = gst_bin_get_by_name(GST_BIN(pipeline), "sink");
+	GstCaps *caps = gst_video_info_to_caps(&info);
+	g_object_set(source, "caps", caps, NULL);
+	gst_caps_unref(caps);
+	g_object_set(encoder, "quality", CLAMP(quality, 1, 100), NULL);
+
+	GBytes *result = NULL;
+	gst_element_set_state(pipeline, GST_STATE_PLAYING);
+	GstFlowReturn flow;
+	g_signal_emit_by_name(source, "push-buffer", raw, &flow);
+	g_signal_emit_by_name(source, "end-of-stream", &flow);
+	GstSample *encoded = NULL;
+	g_signal_emit_by_name(sink, "try-pull-sample", (GstClockTime)(10 * GST_SECOND), &encoded);
+	GstMapInfo map;
+	if (encoded && gst_buffer_map(gst_sample_get_buffer(encoded), &map, GST_MAP_READ)) {
+		if (map.size > 2) {
+			GByteArray *jpeg = g_byte_array_sized_new(map.size + 64);
+			g_byte_array_append(jpeg, map.data, 2); /* start of image */
+			exif_orientation(jpeg, orientation);
+			g_byte_array_append(jpeg, map.data + 2, map.size - 2);
+			result = g_byte_array_free_to_bytes(jpeg);
+		}
+		gst_buffer_unmap(gst_sample_get_buffer(encoded), &map);
+	}
+	if (!result)
+		fprintf(stderr, "ATL: camera: the JPEG encoder gave nothing\n");
+	if (encoded)
+		gst_sample_unref(encoded);
+	gst_element_set_state(pipeline, GST_STATE_NULL);
+	gst_object_unref(source);
+	gst_object_unref(encoder);
+	gst_object_unref(sink);
+	gst_object_unref(pipeline);
+	gst_buffer_unref(raw);
+	return result;
+}

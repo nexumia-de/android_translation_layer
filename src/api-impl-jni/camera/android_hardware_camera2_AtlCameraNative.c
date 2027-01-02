@@ -217,3 +217,16 @@ NATIVE(jboolean, nativeRgba)(JNIEnv *env, jclass clazz, jlong sample, jint width
 	gst_buffer_unref(buffer);
 	return mapped;
 }
+
+NATIVE(jbyteArray, nativeJpeg)(JNIEnv *env, jclass clazz, jlong sample, jint width, jint height, jint quality, jint orientation)
+{
+	GBytes *jpeg = atl_camera_jpeg(_PTR(sample), width, height, quality, orientation);
+	if (!jpeg)
+		return NULL;
+	gsize size;
+	const jbyte *data = g_bytes_get_data(jpeg, &size);
+	jbyteArray result = (*env)->NewByteArray(env, size);
+	(*env)->SetByteArrayRegion(env, result, 0, size, data);
+	g_bytes_unref(jpeg);
+	return result;
+}
