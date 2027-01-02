@@ -44,7 +44,9 @@ final class AtlCaptureSession extends CameraCaptureSession {
 		executor.execute(new Runnable() {
 			@Override
 			public void run() {
+				System.err.println("ATLTRACE onConfigured " + stateCallback);
 				stateCallback.onConfigured(AtlCaptureSession.this);
+				System.err.println("ATLTRACE onConfigured returned, executor " + executor);
 				stateCallback.onReady(AtlCaptureSession.this);
 			}
 		});
@@ -123,6 +125,7 @@ final class AtlCaptureSession extends CameraCaptureSession {
 	}
 
 	private int submit(List<CaptureRequest> requests, CaptureCallback callback, Executor callbackExecutor, boolean repeat) {
+		System.err.println("ATLTRACE submit repeat=" + repeat + " " + requests.size());
 		synchronized (device) {
 			Sequence sequence = sequence(requests, callback, callbackExecutor);
 			if (repeat) {

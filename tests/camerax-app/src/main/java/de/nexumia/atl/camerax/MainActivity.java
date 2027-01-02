@@ -78,6 +78,7 @@ public class MainActivity extends ComponentActivity {
 			if (analysed && captured && streaming)
 				return;
 			say("not done after 45 s: analysed " + analysed + ", captured " + captured + ", streaming " + streaming);
+			runOnUiThread(() -> say("the main thread answers"));
 			for (Map.Entry<Thread, StackTraceElement[]> thread : Thread.getAllStackTraces().entrySet()) {
 				StringBuilder stack = new StringBuilder("thread \"" + thread.getKey().getName() + "\" " + thread.getKey().getState());
 				for (StackTraceElement frame : thread.getValue())

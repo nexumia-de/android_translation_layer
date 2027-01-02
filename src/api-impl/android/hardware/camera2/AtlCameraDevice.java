@@ -61,6 +61,7 @@ final class AtlCameraDevice extends CameraDevice implements Runnable {
 
 	@Override
 	public CaptureRequest.Builder createCaptureRequest(int templateType) throws CameraAccessException {
+		System.err.println("ATLTRACE createCaptureRequest " + templateType);
 		if (templateType < TEMPLATE_PREVIEW || templateType > TEMPLATE_MANUAL)
 			throw new IllegalArgumentException("unknown template " + templateType);
 		synchronized (this) {
@@ -105,6 +106,7 @@ final class AtlCameraDevice extends CameraDevice implements Runnable {
 	}
 
 	private void configure(List<Surface> outputs, CameraCaptureSession.StateCallback stateCallback, Executor sessionExecutor) throws CameraAccessException {
+		System.err.println("ATLTRACE configure " + outputs + " " + sessionExecutor);
 		for (Surface surface : outputs) {
 			if (surface == null || !surface.isValid())
 				throw new IllegalArgumentException("invalid output surface " + surface);
