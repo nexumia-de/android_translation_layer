@@ -26,6 +26,9 @@ struct _SurfaceViewWidget {
 	graphene_matrix_t transform;
 	/* a TextureView's buffers have at most this many pixels, 0: no limit, see surface_view_widget_get_buffer_size */
 	int max_pixels;
+	/* SurfaceHolder.setFixedSize(): the buffers' size, 0: the widget's */
+	int fixed_width;
+	int fixed_height;
 };
 
 struct _SurfaceViewWidgetClass {

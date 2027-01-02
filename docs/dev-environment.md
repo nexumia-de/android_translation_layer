@@ -528,6 +528,10 @@ of libcore, without which the conformance tests `Java9Test` and
 
 ## Tests in the container
 
+The `camera` suite ([camera](camera.md#tests)) runs against virtual
+PipeWire cameras that it starts itself and passes in the container; it is
+skipped where cage, PipeWire or GStreamer's PipeWire plugin is missing.
+
 State of 2027-01-01: 8 of the 9 meson tests pass. `conformance` fails,
 with 199 of its 202 tests passed:
 
