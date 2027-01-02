@@ -191,6 +191,11 @@ GPtrArray *atl_camera_enumerate(gboolean use_portal)
 		}
 		gst_structure_free(properties);
 	}
+	static gboolean told_none;
+	if (!cameras->len && !told_none) {
+		fprintf(stderr, "ATL: camera: PipeWire shows no camera\n");
+		told_none = TRUE;
+	}
 	g_list_free_full(devices, gst_object_unref);
 	gst_object_unref(provider);
 	return cameras;

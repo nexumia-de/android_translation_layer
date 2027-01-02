@@ -40,7 +40,7 @@ for mode in surface texture; do
 	# shellcheck disable=SC2046
 	kill $(cat "$out/$mode.pids") 2>/dev/null
 	tr -d '\000' <"$out/$mode.log" | grep -a -E '^ATL: camera|camerax|Exception|FATAL|Fatal signal|^\s+at ' | head -80
-	tr -d '\000' <"$out/$mode.log" | grep -a -q 'camerax: done' || { failed=1; echo "camerax $mode: not done"; tail -n 60 "$out/$mode.log"; }
+	tr -d '\000' <"$out/$mode.log" | grep -a -q 'camerax: done' || { failed=1; echo "camerax $mode: not done"; tail -n 60 "$out/$mode.log"; cat "$out/pipewire.log" "$out"/atl-test-*.log; }
 	echo "::endgroup::"
 done
 exit $failed

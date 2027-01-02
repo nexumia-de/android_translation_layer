@@ -12,7 +12,11 @@ virtual_camera() { # logdir, name, description, location, rotation
 }
 
 virtual_cameras() {
-	pipewire >"$1/pipewire.log" 2>&1 &
+	# Without a session manager nobody would grant a sandboxed client any permission, and it
+	# would see no camera: this PipeWire checks no access.
+	mkdir -p "$1/pipewire-config/pipewire/pipewire.conf.d"
+	echo 'context.properties = { module.access = false }' >"$1/pipewire-config/pipewire/pipewire.conf.d/10-open.conf"
+	XDG_CONFIG_HOME="$1/pipewire-config" pipewire >"$1/pipewire.log" 2>&1 &
 	pids="$pids $!"
 	for _ in $(seq 50); do
 		[ -S "$XDG_RUNTIME_DIR/pipewire-0" ] && break
