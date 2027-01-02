@@ -1119,4 +1119,16 @@ public class ViewGroup extends View implements ViewParent, ViewManager {
 	public View focusSearch(View focused, int direction) {
 		return null;
 	}
+
+	/* androidx.transition (ChangeBounds) holds back layout requests while it moves the children */
+	private boolean layoutSuppressed;
+
+	/* only remembered: layout goes on, the transition's frames are a little off at worst */
+	public void suppressLayout(boolean suppress) {
+		layoutSuppressed = suppress;
+	}
+
+	public boolean isLayoutSuppressed() {
+		return layoutSuppressed;
+	}
 }

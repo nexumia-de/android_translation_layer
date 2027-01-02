@@ -102,6 +102,10 @@ public class ScrollViewTest extends AndroidTestCase {
 				View child = new View(getContext());
 				child.setId(42);
 				parent.addView(child);
+				parent.suppressLayout(true);
+				assertTrue(parent.isLayoutSuppressed());
+				parent.suppressLayout(false);
+				assertFalse(parent.isLayoutSuppressed());
 				assertNull(parent.findViewById(View.NO_ID));
 				assertNull(child.findViewById(View.NO_ID));
 				assertSame(child, parent.findViewById(42));

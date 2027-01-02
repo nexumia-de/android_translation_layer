@@ -248,7 +248,12 @@ public final class ContextImpl extends Context {
 			case "download":
 				return new DownloadManager(this);
 			case "device_policy":
-				return new android.app.admin.DevicePolicyManager();
+				/* Not before ATL has cameras. CameraX (camera2.pipe) asks it first; with an
+				 * answer its initialisation goes on and never ends with an empty camera list,
+				 * and ING's "Send money" page, which waits for it on the main thread, freezes
+				 * (#406 did that). Without the service the initialisation fails at once and
+				 * the app goes on without a camera. */
+				return null;
 			case "restrictions":
 				return new RestrictionsManager();
 			case "textservices":
