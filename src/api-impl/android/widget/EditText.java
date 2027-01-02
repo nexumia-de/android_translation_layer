@@ -115,7 +115,7 @@ public class EditText extends TextView {
 
 	@Override
 	public void setText(CharSequence text) {
-		String s = text == null ? "" : text.toString();
+		String s = text == null ? "" : filterNewText(text).toString();
 		replacingText = true;
 		try {
 			native_setText(widget, s);
