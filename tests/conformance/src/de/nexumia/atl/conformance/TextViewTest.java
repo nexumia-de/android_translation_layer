@@ -134,23 +134,17 @@ public class TextViewTest extends AndroidTestCase {
 		assertTrue(r[1] > 0);
 	}
 
-	/* DownloadManager: a download that cannot connect is listed as failed and can be removed */
-	public void testDownloadManagerReportsFailure() throws Exception {
-		android.app.DownloadManager manager = (android.app.DownloadManager)getContext().getSystemService("download");
-		android.app.DownloadManager.Request request = new android.app.DownloadManager.Request(android.net.Uri.parse("http://127.0.0.1:9/file.pdf"));
-		request.setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, "conformance.pdf");
-		request.setNotificationVisibility(1);
-		long id = manager.enqueue(request);
-		int status = 0;
-		for (int i = 0; i < 100 && status != android.app.DownloadManager.STATUS_FAILED; i++) {
-			Thread.sleep(100);
-			android.database.Cursor cursor = manager.query(new android.app.DownloadManager.Query().setFilterById(id));
-			assertTrue(cursor.moveToFirst());
-			status = cursor.getInt(cursor.getColumnIndex(android.app.DownloadManager.COLUMN_STATUS));
-			cursor.close();
+	/* DownloadManager.Request: the setters ING's Wero pages call exist, and only HTTP(S) is taken.
+	 * Nothing is enqueued: on Android that needs the INTERNET permission and a network. */
+	public void testDownloadRequest() {
+		android.app.DownloadManager.Request request = new android.app.DownloadManager.Request(android.net.Uri.parse("https://example.org/file.pdf"));
+		assertSame(request, request.setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, "conformance.pdf"));
+		assertSame(request, request.setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED));
+		assertNotNull(getContext().getSystemService("download"));
+		try {
+			new android.app.DownloadManager.Request(android.net.Uri.parse("file:///tmp/x"));
+			fail("a file URI was accepted");
+		} catch (IllegalArgumentException expected) {
 		}
-		assertEquals(android.app.DownloadManager.STATUS_FAILED, status);
-		assertEquals(1, manager.remove(id));
-		assertFalse(manager.query(new android.app.DownloadManager.Query().setFilterById(id)).moveToFirst());
 	}
 }
