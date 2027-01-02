@@ -1244,6 +1244,10 @@ public class View implements Drawable.Callback {
 	}
 
 	public View findViewById(int id) {
+		/* as on Android: NO_ID finds nothing. Every view without an id has it, so the first
+		 * view asked was returned (ING's overview cast the root to its AppBarLayout). */
+		if (id == NO_ID)
+			return null;
 		if (this.id == id)
 			return this;
 		else
