@@ -94,6 +94,21 @@ public class ScrollViewTest extends AndroidTestCase {
 		});
 	}
 
+	/* View.NO_ID finds nothing, although views without an id carry it (ING's overview) */
+	public void testFindViewByIdNoId() throws Exception {
+		onMainThread(new Body() {
+			public void run() {
+				FrameLayout parent = new FrameLayout(getContext());
+				View child = new View(getContext());
+				child.setId(42);
+				parent.addView(child);
+				assertNull(parent.findViewById(View.NO_ID));
+				assertNull(child.findViewById(View.NO_ID));
+				assertSame(child, parent.findViewById(42));
+			}
+		});
+	}
+
 	public void testScrollToClampsAndReports() throws Exception {
 		onMainThread(new Body() {
 			public void run() {
