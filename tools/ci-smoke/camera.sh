@@ -20,6 +20,9 @@ failed=0
 # enough for a socket name.
 export PIPEWIRE_RUNTIME_DIR="$HOME/atl-ci-pipewire"
 
+# have the kernel say which signal ended the app, and where (a CI runner only: needs sudo without password)
+sudo -n sysctl -q kernel.print-fatal-signals=1 2>/dev/null || true
+
 for mode in surface texture; do
 	echo "::group::camerax $mode"
 	flatpak kill "$engine" 2>/dev/null
@@ -45,18 +48,19 @@ for mode in surface texture; do
 					--command=sh de.nexumia.atl.BaseApp -c \
 					"ls -l \$PIPEWIRE_RUNTIME_DIR; pw-cli ls Node; gst-device-monitor-1.0 Video/Source"
 			} >"$out/$mode.diagnostics" 2>&1
-			("$@" >"$out/$mode.log" 2>&1; echo "ATL ENDED" >>"$out/$mode.log") &
+			("$@" >"$out/$mode.log" 2>&1; echo "ATL ENDED, status $?" >>"$out/$mode.log") &
 			exec sleep 600' sh "$out" "$mode" "$tools/../tests/camera/virtual-cameras.sh" \
 		flatpak run --user --socket=wayland --share=ipc --device=dri --unshare=network \
 		--filesystem="$PIPEWIRE_RUNTIME_DIR" --env=PIPEWIRE_RUNTIME_DIR="$PIPEWIRE_RUNTIME_DIR" \
 		--filesystem="$(dirname "$apk"):ro" \
-		--env=ATL_UGLY_ENABLE_CAMERA=1 --env=ATL_DISABLE_WINDOW_DECORATIONS=1 \
+		--env=ATL_UGLY_ENABLE_CAMERA=1 --env=ATL_DISABLE_WINDOW_DECORATIONS=1 --env=GST_DEBUG=2 \
 		"$engine" -w 360 -h 720 --sdk-int 34 "$apk" -e "mode=$mode" || failed=1
 	flatpak kill "$engine" 2>/dev/null
 	# shellcheck disable=SC2046
 	kill $(cat "$out/$mode.pids") 2>/dev/null
 	tr -d '\000' <"$out/$mode.log" | grep -a -E '^ATL: camera|camerax|Exception|FATAL|Fatal signal|^\s+at ' | head -80
-	tr -d '\000' <"$out/$mode.log" | grep -a -q 'camerax: done' || { failed=1; echo "camerax $mode: not done"; tail -n 60 "$out/$mode.log"; grep -a -v -E '^\[[DT]\]' "$out/$mode.diagnostics" | head -150; cat "$out/pipewire.log" "$out"/atl-test-*.log; }
+	tr -d '\000' <"$out/$mode.log" | grep -a -q 'camerax: done' || { failed=1; echo "camerax $mode: not done"; tail -n 60 "$out/$mode.log"; grep -a -v -E '^\[[DT]\]' "$out/$mode.diagnostics" | head -150; cat "$out/pipewire.log" "$out"/atl-test-*.log
+		grep -a 'ATL ENDED' "$out/$mode.log"; sudo -n dmesg 2>/dev/null | tail -n 60; }
 	echo "::endgroup::"
 done
 exit $failed

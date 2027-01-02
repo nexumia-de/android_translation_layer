@@ -1,5 +1,8 @@
 package de.nexumia.atl.camera;
 
+import java.util.concurrent.Executor;
+import android.hardware.camera2.params.SessionConfiguration;
+import android.hardware.camera2.params.OutputConfiguration;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -316,6 +319,52 @@ public class CameraTest extends InstrumentationTestCase {
 
 	private static int brightness(int color) {
 		return Color.red(color) + Color.green(color) + Color.blue(color);
+	}
+
+	/* as CameraX binds preview, analysis and still capture: three outputs, given as a SessionConfiguration */
+	public void testThreeStreams() throws Exception {
+		final CameraActivity activity = activity();
+		await(CameraActivity.surface, "SurfaceView");
+		CameraDevice device = open("0");
+		final ImageReader analysis = ImageReader.newInstance(640, 480, ImageFormat.YUV_420_888, 4);
+		final ImageReader still = ImageReader.newInstance(1280, 960, ImageFormat.JPEG, 2);
+		final CountDownLatch frames = new CountDownLatch(5);
+		analysis.setOnImageAvailableListener(new ImageReader.OnImageAvailableListener() {
+			@Override
+			public void onImageAvailable(ImageReader source) {
+				Image image = source.acquireLatestImage();
+				if (image == null)
+					return;
+				image.close();
+				frames.countDown();
+			}
+		}, handler);
+		List<OutputConfiguration> outputs = new ArrayList<>();
+		for (Surface surface : new Surface[] {activity.surfaceView.getHolder().getSurface(), analysis.getSurface(), still.getSurface()})
+			outputs.add(new OutputConfiguration(surface));
+		final AtomicReference<CameraCaptureSession> session = new AtomicReference<>();
+		final CountDownLatch configured = new CountDownLatch(1);
+		device.createCaptureSession(new SessionConfiguration(SessionConfiguration.SESSION_REGULAR, outputs, new Executor() {
+			@Override
+			public void execute(Runnable command) {
+				handler.post(command);
+			}
+		}, new CameraCaptureSession.StateCallback() {
+			@Override
+			public void onConfigured(CameraCaptureSession created) {
+				session.set(created);
+				configured.countDown();
+			}
+
+			@Override
+			public void onConfigureFailed(CameraCaptureSession failed) {}
+		}));
+		await(configured, "configure");
+		session.get().setRepeatingRequest(preview(device, activity.surfaceView.getHolder().getSurface(), analysis.getSurface()), null, handler);
+		await(frames, "analysis frames");
+		device.close();
+		analysis.close();
+		still.close();
 	}
 
 	/* a preview surface shows the sensor's frame turned upright: the back camera's left is up */
