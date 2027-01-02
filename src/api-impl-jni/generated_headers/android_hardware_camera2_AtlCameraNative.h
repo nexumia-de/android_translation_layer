@@ -12,18 +12,42 @@ extern "C" {
 /*
  * Class:     android_hardware_camera2_AtlCameraNative
  * Method:    nativeEnumerate
- * Signature: ()[Ljava/lang/String;
+ * Signature: (Z)[Ljava/lang/String;
  */
 JNIEXPORT jobjectArray JNICALL Java_android_hardware_camera2_AtlCameraNative_nativeEnumerate
-  (JNIEnv *, jclass);
+  (JNIEnv *, jclass, jboolean);
 
 /*
  * Class:     android_hardware_camera2_AtlCameraNative
  * Method:    nativeOpen
- * Signature: (Ljava/lang/String;Ljava/lang/String;II)J
+ * Signature: (Ljava/lang/String;Ljava/lang/String;IIZ)J
  */
 JNIEXPORT jlong JNICALL Java_android_hardware_camera2_AtlCameraNative_nativeOpen
-  (JNIEnv *, jclass, jstring, jstring, jint, jint);
+  (JNIEnv *, jclass, jstring, jstring, jint, jint, jboolean);
+
+/*
+ * Class:     android_hardware_camera2_AtlCameraNative
+ * Method:    nativePortalPresent
+ * Signature: ()Z
+ */
+JNIEXPORT jboolean JNICALL Java_android_hardware_camera2_AtlCameraNative_nativePortalPresent
+  (JNIEnv *, jclass);
+
+/*
+ * Class:     android_hardware_camera2_AtlCameraNative
+ * Method:    nativePortalGranted
+ * Signature: ()Z
+ */
+JNIEXPORT jboolean JNICALL Java_android_hardware_camera2_AtlCameraNative_nativePortalGranted
+  (JNIEnv *, jclass);
+
+/*
+ * Class:     android_hardware_camera2_AtlCameraNative
+ * Method:    nativePortalRequest
+ * Signature: ()V
+ */
+JNIEXPORT void JNICALL Java_android_hardware_camera2_AtlCameraNative_nativePortalRequest
+  (JNIEnv *, jclass);
 
 /*
  * Class:     android_hardware_camera2_AtlCameraNative

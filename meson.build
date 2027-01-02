@@ -420,7 +420,7 @@ shared_library('translation_layer_camera', [
                                            install_rpath: '$ORIGIN/:' + get_option('prefix') / get_option('libdir') / 'art',
                                            dependencies: [
                                            	dependency('glib-2.0'), dependency('gtk4', version: '>=4.14'), dependency('jni'),
-                                           	dependency('gstreamer-1.0'), dependency('gstreamer-video-1.0'), upcalls_header,
+                                           	dependency('gstreamer-1.0'), dependency('gstreamer-video-1.0'), dependency('libportal'), upcalls_header,
                                            ],
                                            link_with: [ libtranslationlayer_so ],
                                            c_args: [

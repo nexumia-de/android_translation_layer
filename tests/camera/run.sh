@@ -6,13 +6,14 @@
 #
 # Starts an own PipeWire with videotestsrc nodes that have the properties of
 # libcamera's cameras, links the app's streams to them with pw-link (in place
-# of a session manager), and runs the test APK in an own headless cage. Exits
+# of a session manager), and runs the test APK in an own headless cage, once
+# with ATL_UGLY_ENABLE_CAMERA and twice through a mock Camera portal. Exits
 # 77 (skipped) without cage or PipeWire. The logs are in BUILDDIR/camera-test.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 build=$(cd "$1" && pwd)
 shift
-for tool in cage dbus-run-session pipewire pw-cli pw-link gst-inspect-1.0; do
+for tool in cage dbus-run-session gdbus pipewire pw-cli pw-link gst-inspect-1.0; do
 	command -v $tool >/dev/null || { echo "$tool not found, skipped"; exit 77; }
 done
 gst-inspect-1.0 pipewiresrc >/dev/null 2>&1 || { echo "no GStreamer PipeWire plugin, skipped"; exit 77; }
@@ -59,13 +60,37 @@ camera atl-test-back "Test Back Camera" back 270
 pids="$pids $!"
 
 cd "$build"
-XDG_CACHE_HOME=$work/cache ANDROID_APP_DATA_DIR=$work/data ATL_UGLY_ENABLE_CAMERA=1 \
-	RUN_FROM_BUILDDIR=1 LD_LIBRARY_PATH=$build:${LD_LIBRARY_PATH:-} \
-	WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 \
-	timeout 240 cage -- dbus-run-session -- ./android-translation-layer \
-	--instrument android.test.InstrumentationTestRunner "$@" tests/camera/camera.apk \
-	>"$work/log" 2>&1 &
-pid=$!
-pids="$pids $pid"
-wait "$pid" || true
-python3 -I "$here/../../tools/conformance/report.py" "$work/log" /dev/null
+# run the tests of one class in ATL; log to $1, the rest of the environment from the caller
+atl() {
+	log=$1
+	shift
+	# shellcheck disable=SC2016
+	XDG_CACHE_HOME=$work/cache ANDROID_APP_DATA_DIR=$work/data \
+		RUN_FROM_BUILDDIR=1 LD_LIBRARY_PATH=$build:${LD_LIBRARY_PATH:-} \
+		WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 \
+		timeout 240 cage -- dbus-run-session -- sh -c '
+			if [ -n "${ATL_TEST_PORTAL_ANSWER:-}" ]; then
+				"$0" "$ATL_TEST_PORTAL_ANSWER" &
+				gdbus wait --session --timeout 10 org.freedesktop.portal.Desktop
+			fi
+			exec "$@"' "$build/tests/camera/camera-mock-portal" ./android-translation-layer \
+		--instrument android.test.InstrumentationTestRunner "$@" tests/camera/camera.apk \
+		>"$work/$log" 2>&1 &
+	pid=$!
+	pids="$pids $pid"
+	wait "$pid" || true
+	python3 -I "$here/../../tools/conformance/report.py" "$work/$log" /dev/null
+}
+
+if [ $# -gt 0 ]; then
+	ATL_UGLY_ENABLE_CAMERA=1 atl log "$@"
+	exit
+fi
+status=0
+ATL_UGLY_ENABLE_CAMERA=1 atl log -e class=de.nexumia.atl.camera.CameraTest || status=1
+# through the portal, and no way around it to PipeWire
+for answer in allow deny; do
+	ATL_CAMERA_PORTAL=1 PIPEWIRE_REMOTE=none ATL_TEST_PORTAL_ANSWER=$answer \
+		atl log-portal-$answer -e class=de.nexumia.atl.camera.CameraPortalTest || status=1
+done
+exit $status

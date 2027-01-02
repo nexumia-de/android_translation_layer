@@ -14,6 +14,16 @@ public class CameraActivity extends Activity {
 	static final CountDownLatch texture = new CountDownLatch(1);
 	static final CountDownLatch surface = new CountDownLatch(1);
 
+	/* the answer to requestPermissions */
+	static final CountDownLatch answered = new CountDownLatch(1);
+	static volatile int answer;
+
+	@Override
+	public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+		answer = grantResults[0];
+		answered.countDown();
+	}
+
 	TextureView textureView;
 	SurfaceView surfaceView;
 	volatile int surfaceWidth;

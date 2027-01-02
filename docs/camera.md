@@ -103,15 +103,29 @@ without it, reading a held sample crashed with the memory unmapped.
 
 # Permission
 
-Today only `ATL_UGLY_ENABLE_CAMERA=1` grants
-`android.permission.CAMERA`, like location and microphone. Without it the
-camera list is empty, `openCamera` throws `SecurityException` and the
-camera features are not reported.
+In an app Flatpak the portal decides:
 
-Planned: the portal's answer to `requestPermissions` is what
-`checkSelfPermission` reports, and the variable is left for use without a
-portal. Until then an app Flatpak sees no camera: it has no PipeWire
-socket.
+* `requestPermissions` calls `AccessCamera`, which asks the user the
+  first time; the portal keeps the answer per app.
+* `checkSelfPermission` asks for a PipeWire connection
+  (`OpenPipeWireRemote`) and closes it: the portal has no query, and
+  refuses the connection without a dialog when the app has no grant.
+* Enumeration and every stream use a new connection from the portal.
+* Before the grant, where the portal says a camera is present
+  (`IsCameraPresent`), ATL lists a back camera `"0"` and a front camera
+  `"1"` with default characteristics, because Android lists cameras
+  without the permission and apps look before they ask. This is a guess:
+  a device with other cameras shows them only after the grant.
+  `openCamera` throws `SecurityException`.
+
+Outside a Flatpak only `ATL_UGLY_ENABLE_CAMERA=1` grants the permission,
+like location and microphone; ATL then connects to the session's
+PipeWire. `ATL_CAMERA_PORTAL=1` uses the portal outside a Flatpak too
+(tests; for an unsandboxed program the portal's answer depends on its
+permission store).
+
+A legacy app (target SDK below 23) never calls `requestPermissions`, so
+nothing asks for it yet.
 
 # Tests
 
@@ -122,7 +136,10 @@ libcamera cameras, and runs an instrumentation APK in ATL: camera list,
 `ImageReader` frames, single captures, JPEG stills larger than the
 preview, a `TextureView` preview turned by
 the sensor orientation, and a `SurfaceView`. The app's code path is the
-same as with a real camera; only the portal is bypassed. A `pw-link` loop stands in for the session manager
+same as with a real camera. Two further runs go through a mock of the
+Camera portal (`tests/camera/mock-portal.c`), once allowing and once
+denying, with the session's PipeWire out of reach except through the
+portal's connection. A `pw-link` loop stands in for the session manager
 (Ubuntu 24.04's WirePlumber 0.4 did not link video streams in the
 container). Behaviour that needs no permission is also tested in the
 conformance tests, which run on Android too.

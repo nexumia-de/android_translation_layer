@@ -13,10 +13,17 @@ final class AtlCameraNative {
 	/* per camera: serial, node name, description, location, rotation, largest width, height ("0": any) */
 	static final int FIELDS = 7;
 
-	static native String[] nativeEnumerate();
+	static native String[] nativeEnumerate(boolean portal);
 
 	/* 0 when the stream cannot be started */
-	static native long nativeOpen(String serial, String name, int width, int height);
+	static native long nativeOpen(String serial, String name, int width, int height, boolean portal);
+
+	/* the Camera portal: whether there is a camera, whether the user granted it, and asking */
+	static native boolean nativePortalPresent();
+
+	static native boolean nativePortalGranted();
+
+	static native void nativePortalRequest();
 
 	/* the next frame, 0 when none came in time; release with nativeReleaseFrame */
 	static native long nativeFrame(long stream, long timeoutMs);

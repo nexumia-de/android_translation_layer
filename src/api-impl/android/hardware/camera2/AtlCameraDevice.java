@@ -193,7 +193,7 @@ final class AtlCameraDevice extends CameraDevice implements Runnable {
 				if (current != streaming || !size.equals(streamingSize))
 					stopStream();
 				if (stream == 0) {
-					stream = AtlCameraNative.nativeOpen(camera.serial, camera.name, size.getWidth(), size.getHeight());
+					stream = AtlCameraNative.nativeOpen(camera.serial, camera.name, size.getWidth(), size.getHeight(), AtlCameras.PORTAL);
 					streaming = current;
 					streamingSize = size;
 					streamFrames = 0;

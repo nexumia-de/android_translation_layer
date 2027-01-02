@@ -42,7 +42,8 @@ id>` or `flatpak run --env=NAME=value <app id>`.
 
 | Variable | Effect | Default | Details |
 |---|---|---|---|
-| `ATL_UGLY_ENABLE_CAMERA=1` | Grant `android.permission.CAMERA` and offer the PipeWire cameras the process can reach | off: no camera | [Camera](camera.md#permission) |
+| `ATL_UGLY_ENABLE_CAMERA=1` | Grant `android.permission.CAMERA` and offer the PipeWire cameras the process can reach | off: no camera, except through the portal in a Flatpak | [Camera](camera.md#permission) |
+| `ATL_CAMERA_PORTAL=1` | Use the Camera portal outside a Flatpak too | off: only in a Flatpak | [Camera](camera.md#permission) |
 
 # Environment disguise
 

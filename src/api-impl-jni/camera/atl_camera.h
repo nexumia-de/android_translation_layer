@@ -17,10 +17,17 @@ struct atl_camera_info {
 
 struct atl_camera_stream;
 
-/* a GPtrArray of struct atl_camera_info */
-GPtrArray *atl_camera_enumerate(void);
+/* The Camera portal, for the sandbox. With portal TRUE below, PipeWire is the connection it
+ * gives, which only the user's grant opens */
+gboolean atl_camera_portal_present(void);
+gboolean atl_camera_portal_granted(void);
+/* asks the user and waits for the answer; not on the main thread */
+void atl_camera_portal_request(void);
 
-struct atl_camera_stream *atl_camera_stream_new(const char *serial, const char *name, int width, int height);
+/* a GPtrArray of struct atl_camera_info */
+GPtrArray *atl_camera_enumerate(gboolean portal);
+
+struct atl_camera_stream *atl_camera_stream_new(const char *serial, const char *name, int width, int height, gboolean portal);
 /* the next frame, NULL when none came in time */
 GstSample *atl_camera_stream_pull(struct atl_camera_stream *stream, int timeout_ms);
 gboolean atl_camera_stream_failed(struct atl_camera_stream *stream);

@@ -1,5 +1,6 @@
 package android.hardware.camera2;
 
+import android.atl.ATLPaths;
 import android.graphics.Rect;
 import android.hardware.camera2.params.StreamConfigurationMap;
 import android.util.Range;
@@ -34,32 +35,78 @@ public final class AtlCameras {
 
 	private static List<Camera> cameras = Collections.emptyList();
 	private static long enumeratedAt;
+	private static boolean enumeratedGranted;
+
+	private static final boolean UGLY = System.getenv("ATL_UGLY_ENABLE_CAMERA") != null;
+	/* in a sandbox the user grants the camera through the portal */
+	static final boolean PORTAL = !UGLY && (ATLPaths.in_flatpak || System.getenv("ATL_CAMERA_PORTAL") != null);
+	private static boolean granted;
+	private static long grantCheckedAt;
+
+	/* what is listed before the grant, as on Android, where the list needs no permission: the
+	 * real cameras are only visible after it, so this guesses a phone's two */
+	private static final String[] GUESSED = {
+		"", "", "Built-in Back Camera", "back", "", "0", "0",
+		"", "", "Built-in Front Camera", "front", "", "0", "0",
+	};
 
 	private AtlCameras() {}
 
-	/* whether the app may use the camera; ATL_UGLY_ENABLE_CAMERA as for location and microphone */
+	/* whether the app may use the camera: the portal's grant, or, as for location and
+	 * microphone, ATL_UGLY_ENABLE_CAMERA outside a sandbox */
 	public static boolean permitted() {
-		return System.getenv("ATL_UGLY_ENABLE_CAMERA") != null;
+		return UGLY || (PORTAL && portalGranted());
+	}
+
+	private static synchronized boolean portalGranted() {
+		if (grantCheckedAt == 0 || System.nanoTime() - grantCheckedAt >= CACHE_NS) {
+			try {
+				granted = AtlCameraNative.nativePortalGranted();
+			} catch (UnsatisfiedLinkError e) {
+				System.err.println("ATL: no camera support: " + e.getMessage());
+				granted = false;
+			}
+			grantCheckedAt = System.nanoTime();
+		}
+		return granted;
+	}
+
+	/* whether requestPermissions can get this permission by asking the portal */
+	public static boolean askable(String permission) {
+		return PORTAL && "android.permission.CAMERA".equals(permission);
+	}
+
+	/* asks the user and waits for the answer; not on the main thread */
+	public static void request() {
+		if (permitted())
+			return;
+		AtlCameraNative.nativePortalRequest();
+		synchronized (AtlCameras.class) {
+			grantCheckedAt = 0;
+		}
 	}
 
 	public static boolean any() {
 		return !list().isEmpty();
 	}
 
-	/* without the permission there is no camera: nothing could be opened */
 	static synchronized List<Camera> list() {
-		if (!permitted())
+		boolean permitted = permitted();
+		if (!permitted && !PORTAL)
 			return Collections.emptyList();
-		long now = System.nanoTime();
-		if (enumeratedAt != 0 && now - enumeratedAt < CACHE_NS)
+		if (enumeratedAt != 0 && enumeratedGranted == permitted && System.nanoTime() - enumeratedAt < CACHE_NS)
 			return cameras;
 		try {
-			cameras = describe(AtlCameraNative.nativeEnumerate());
+			if (permitted)
+				cameras = describe(AtlCameraNative.nativeEnumerate(PORTAL));
+			else
+				cameras = describe(AtlCameraNative.nativePortalPresent() ? GUESSED : null);
 		} catch (UnsatisfiedLinkError e) {
 			System.err.println("ATL: no camera support: " + e.getMessage());
 			cameras = Collections.emptyList();
 		}
 		enumeratedAt = System.nanoTime();
+		enumeratedGranted = permitted;
 		return cameras;
 	}
 
@@ -122,7 +169,7 @@ public final class AtlCameras {
 			Camera camera = found.get(i);
 			camera.id = Integer.toString(i);
 			camera.characteristics = characteristics(camera);
-			System.out.println("ATL: camera " + camera.id + ": " + camera.name + ", facing " + camera.facing
+			System.out.println("ATL: camera " + camera.id + ": " + (camera.name.isEmpty() ? "guessed until granted" : camera.name) + ", facing " + camera.facing
 			                   + ", orientation " + camera.orientation + ", up to " + camera.largest);
 		}
 		return Collections.unmodifiableList(found);

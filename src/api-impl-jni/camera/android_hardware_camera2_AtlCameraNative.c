@@ -9,10 +9,10 @@
 
 #define NATIVE(type, name) JNIEXPORT type JNICALL Java_android_hardware_camera2_AtlCameraNative_##name
 
-NATIVE(jobjectArray, nativeEnumerate)(JNIEnv *env, jclass clazz)
+NATIVE(jobjectArray, nativeEnumerate)(JNIEnv *env, jclass clazz, jboolean portal)
 {
 	enum { FIELDS = 7 };
-	GPtrArray *cameras = atl_camera_enumerate();
+	GPtrArray *cameras = atl_camera_enumerate(portal);
 	jclass string_class = (*env)->FindClass(env, "java/lang/String");
 	jobjectArray result = (*env)->NewObjectArray(env, cameras->len * FIELDS, string_class, NULL);
 	for (guint i = 0; i < cameras->len; i++) {
@@ -31,11 +31,11 @@ NATIVE(jobjectArray, nativeEnumerate)(JNIEnv *env, jclass clazz)
 	return result;
 }
 
-NATIVE(jlong, nativeOpen)(JNIEnv *env, jclass clazz, jstring serial_jstr, jstring name_jstr, jint width, jint height)
+NATIVE(jlong, nativeOpen)(JNIEnv *env, jclass clazz, jstring serial_jstr, jstring name_jstr, jint width, jint height, jboolean portal)
 {
 	const char *serial = (*env)->GetStringUTFChars(env, serial_jstr, NULL);
 	const char *name = (*env)->GetStringUTFChars(env, name_jstr, NULL);
-	struct atl_camera_stream *stream = atl_camera_stream_new(serial, name, width, height);
+	struct atl_camera_stream *stream = atl_camera_stream_new(serial, name, width, height, portal);
 	(*env)->ReleaseStringUTFChars(env, serial_jstr, serial);
 	(*env)->ReleaseStringUTFChars(env, name_jstr, name);
 	return _INTPTR(stream);
@@ -229,4 +229,19 @@ NATIVE(jbyteArray, nativeJpeg)(JNIEnv *env, jclass clazz, jlong sample, jint wid
 	(*env)->SetByteArrayRegion(env, result, 0, size, data);
 	g_bytes_unref(jpeg);
 	return result;
+}
+
+NATIVE(jboolean, nativePortalPresent)(JNIEnv *env, jclass clazz)
+{
+	return atl_camera_portal_present();
+}
+
+NATIVE(jboolean, nativePortalGranted)(JNIEnv *env, jclass clazz)
+{
+	return atl_camera_portal_granted();
+}
+
+NATIVE(void, nativePortalRequest)(JNIEnv *env, jclass clazz)
+{
+	atl_camera_portal_request();
 }

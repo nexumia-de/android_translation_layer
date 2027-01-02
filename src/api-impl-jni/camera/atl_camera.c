@@ -1,7 +1,9 @@
 #include "atl_camera.h"
 
+#include <libportal/portal.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
 static void ensure_gst(void)
 {
@@ -14,6 +16,86 @@ static void ensure_gst(void)
 		}
 		g_once_init_leave(&initialized, 1);
 	}
+}
+
+static XdpPortal *portal(void)
+{
+	static XdpPortal *instance;
+	static gsize initialized = 0;
+	if (g_once_init_enter(&initialized)) {
+		GError *error = NULL;
+		instance = xdp_portal_initable_new(&error);
+		if (!instance) {
+			fprintf(stderr, "ATL: camera: no portal: %s\n", error->message);
+			g_error_free(error);
+		}
+		g_once_init_leave(&initialized, 1);
+	}
+	return instance;
+}
+
+/* a new PipeWire connection from the portal, -1 without the user's grant */
+static int portal_remote(void)
+{
+	return portal() ? xdp_portal_open_pipewire_remote_for_camera(portal()) : -1;
+}
+
+gboolean atl_camera_portal_present(void)
+{
+	return portal() && xdp_portal_is_camera_present(portal());
+}
+
+gboolean atl_camera_portal_granted(void)
+{
+	/* the portal has no question for this; it refuses the connection without asking */
+	int fd = portal_remote();
+	if (fd < 0)
+		return FALSE;
+	close(fd);
+	return TRUE;
+}
+
+struct access_request {
+	GMutex lock;
+	GCond answered;
+	gboolean done;
+};
+
+static void access_answered(GObject *source, GAsyncResult *result, gpointer data)
+{
+	struct access_request *request = data;
+	GError *error = NULL;
+	if (!xdp_portal_access_camera_finish(XDP_PORTAL(source), result, &error)) {
+		fprintf(stderr, "ATL: camera: access: %s\n", error ? error->message : "refused");
+		g_clear_error(&error);
+	}
+	g_mutex_lock(&request->lock);
+	request->done = TRUE;
+	g_cond_signal(&request->answered);
+	g_mutex_unlock(&request->lock);
+}
+
+/* libportal answers in the main context it was called from */
+static gboolean access_on_main(gpointer data)
+{
+	xdp_portal_access_camera(portal(), NULL, XDP_CAMERA_FLAG_NONE, NULL, access_answered, data);
+	return G_SOURCE_REMOVE;
+}
+
+void atl_camera_portal_request(void)
+{
+	if (!portal())
+		return;
+	struct access_request request = {0};
+	g_mutex_init(&request.lock);
+	g_cond_init(&request.answered);
+	g_main_context_invoke(NULL, access_on_main, &request);
+	g_mutex_lock(&request.lock);
+	while (!request.done)
+		g_cond_wait(&request.answered, &request.lock);
+	g_mutex_unlock(&request.lock);
+	g_mutex_clear(&request.lock);
+	g_cond_clear(&request.answered);
 }
 
 static void info_free(gpointer data)
@@ -58,7 +140,7 @@ static void largest_size(GstCaps *caps, int *width, int *height)
 	}
 }
 
-GPtrArray *atl_camera_enumerate(void)
+GPtrArray *atl_camera_enumerate(gboolean use_portal)
 {
 	ensure_gst();
 	GPtrArray *cameras = g_ptr_array_new_with_free_func(info_free);
@@ -67,8 +149,21 @@ GPtrArray *atl_camera_enumerate(void)
 		fprintf(stderr, "ATL: camera: GStreamer's PipeWire plugin is missing\n");
 		return cameras;
 	}
+	int fd = use_portal ? portal_remote() : -1;
+	if (use_portal && fd < 0) {
+		gst_object_unref(provider);
+		return cameras;
+	}
+	/* there is one provider for the process, and it connects anew for each list */
+	static GMutex provider_lock;
+	g_mutex_lock(&provider_lock);
+	g_object_set(provider, "fd", fd, NULL);
 	/* asks PipeWire once; without a connection the list is empty */
 	GList *devices = gst_device_provider_get_devices(provider);
+	g_object_set(provider, "fd", -1, NULL);
+	g_mutex_unlock(&provider_lock);
+	if (fd >= 0)
+		close(fd);
 	for (GList *l = devices; l; l = l->next) {
 		GstDevice *device = l->data;
 		if (!gst_device_has_classes(device, "Video/Source"))
@@ -108,9 +203,14 @@ struct atl_camera_stream {
 	gboolean failed;
 };
 
-struct atl_camera_stream *atl_camera_stream_new(const char *serial, const char *name, int width, int height)
+struct atl_camera_stream *atl_camera_stream_new(const char *serial, const char *name, int width, int height, gboolean use_portal)
 {
 	ensure_gst();
+	int fd = use_portal ? portal_remote() : -1;
+	if (use_portal && fd < 0) {
+		fprintf(stderr, "ATL: camera: the portal gives no PipeWire connection\n");
+		return NULL;
+	}
 	GError *error = NULL;
 	/*
 	 * decodebin: raw frames pass, a webcam's JPEG is decoded.
@@ -124,6 +224,8 @@ struct atl_camera_stream *atl_camera_stream_new(const char *serial, const char *
 		g_clear_error(&error);
 		if (pipeline)
 			gst_object_unref(pipeline);
+		if (fd >= 0)
+			close(fd);
 		return NULL;
 	}
 	GstElement *source = gst_bin_get_by_name(GST_BIN(pipeline), "source");
@@ -136,6 +238,8 @@ struct atl_camera_stream *atl_camera_stream_new(const char *serial, const char *
 	g_object_set(source, "target-object", serial, "client-name", "atl-camera", "stream-properties", properties, NULL);
 	gst_structure_free(properties);
 	g_free(node_name);
+	if (fd >= 0)
+		g_object_set(source, "fd", fd, NULL);
 
 	/* the asked size where the camera has it, else what it offers */
 	char *wanted = g_strdup_printf("video/x-raw,width=%d,height=%d; video/x-raw; image/jpeg", width, height);
@@ -150,7 +254,11 @@ struct atl_camera_stream *atl_camera_stream_new(const char *serial, const char *
 	stream->pipeline = pipeline;
 	stream->sink = gst_bin_get_by_name(GST_BIN(pipeline), "sink");
 	stream->bus = gst_element_get_bus(pipeline);
-	if (gst_element_set_state(pipeline, GST_STATE_PLAYING) == GST_STATE_CHANGE_FAILURE) {
+	GstStateChangeReturn state = gst_element_set_state(pipeline, GST_STATE_PLAYING);
+	/* the source has connected with a copy of it */
+	if (fd >= 0)
+		close(fd);
+	if (state == GST_STATE_CHANGE_FAILURE) {
 		atl_camera_stream_failed(stream); /* prints why */
 		atl_camera_stream_free(stream);
 		return NULL;
