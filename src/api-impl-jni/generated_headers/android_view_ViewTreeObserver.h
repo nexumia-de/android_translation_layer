@@ -23,6 +23,14 @@ JNIEXPORT void JNICALL Java_android_view_ViewTreeObserver_native_1set_1have_1glo
 JNIEXPORT void JNICALL Java_android_view_ViewTreeObserver_native_1set_1have_1predraw_1listeners
   (JNIEnv *, jobject, jboolean);
 
+/*
+ * Class:     android_view_ViewTreeObserver
+ * Method:    native_request_frame
+ * Signature: ()V
+ */
+JNIEXPORT void JNICALL Java_android_view_ViewTreeObserver_native_1request_1frame
+  (JNIEnv *, jobject);
+
 #ifdef __cplusplus
 }
 #endif

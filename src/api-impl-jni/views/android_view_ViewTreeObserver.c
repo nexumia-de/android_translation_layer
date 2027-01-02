@@ -32,8 +32,6 @@ static GdkFrameClock *observer_frame_clock(GtkWidget *widget)
 	GdkFrameClock *clock = gtk_widget_get_frame_clock(widget);
 	if (!clock && window)
 		clock = gtk_widget_get_frame_clock(window);
-	if (!clock)
-		fprintf(stderr, "ViewTreeObserver: no frame clock yet\n");
 	return clock;
 }
 
@@ -43,10 +41,9 @@ JNIEXPORT void JNICALL Java_android_view_ViewTreeObserver_native_1set_1have_1glo
 {
 	GtkWidget *window = _PTR(_GET_LONG_FIELD(this, "window"));
 
-	if (!window) {
-		fprintf(stderr, "Java_android_view_ViewTreeObserver_native_1set_1have_1global_1layout_1listeners: no window\n");
+	/* the observer of views that are in no window yet; View merges it into the window's */
+	if (!window)
 		return;
-	}
 
 	gulong signal_handle = _GET_LONG_FIELD(this, "onGlobalLayout_signal_handle");
 	GdkFrameClock *clock = observer_frame_clock(window);
@@ -67,10 +64,9 @@ JNIEXPORT void JNICALL Java_android_view_ViewTreeObserver_native_1set_1have_1pre
 {
 	GtkWidget *window = _PTR(_GET_LONG_FIELD(this, "window"));
 
-	if (!window) {
-		fprintf(stderr, "Java_android_view_ViewTreeObserver_native_1set_1have_1predraw_1listeners: no window\n");
+	/* the observer of views that are in no window yet; View merges it into the window's */
+	if (!window)
 		return;
-	}
 
 	gulong signal_handle = _GET_LONG_FIELD(this, "onPreDraw_signal_handle");
 	GdkFrameClock *clock = observer_frame_clock(window);
@@ -87,4 +83,15 @@ JNIEXPORT void JNICALL Java_android_view_ViewTreeObserver_native_1set_1have_1pre
 		g_signal_handler_disconnect(G_OBJECT(clock), signal_handle);
 		_SET_LONG_FIELD(this, "onPreDraw_signal_handle", 0);
 	} /* else nothing to change: already connected, or nothing to disconnect */
+}
+
+/* a frame with a paint phase, so that pre-draw listeners run although nothing asked to draw */
+JNIEXPORT void JNICALL Java_android_view_ViewTreeObserver_native_1request_1frame(JNIEnv *env, jobject this)
+{
+	GtkWidget *window = _PTR(_GET_LONG_FIELD(this, "window"));
+	if (!window)
+		return;
+	GdkFrameClock *clock = observer_frame_clock(window);
+	if (clock)
+		gdk_frame_clock_request_phase(clock, GDK_FRAME_CLOCK_PHASE_PAINT);
 }

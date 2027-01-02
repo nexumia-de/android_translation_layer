@@ -361,6 +361,7 @@ public final class ViewTreeObserver {
 			} else {
 				mOnPreDrawListeners = observer.mOnPreDrawListeners;
 			}
+			native_request_frame();
 		}
 
 		if (observer.mOnTouchModeChangeListeners != null) {
@@ -563,15 +564,16 @@ public final class ViewTreeObserver {
 			mOnPreDrawListeners = new CopyOnWriteArray<OnPreDrawListener>();
 		}
 
-		if (mOnPreDrawListeners.size() == 0) {
-			native_set_have_predraw_listeners(true);
-		}
+		/* every time: the window may have had no frame clock yet when the first one was added */
+		native_set_have_predraw_listeners(true);
 
 		mOnPreDrawListeners.add(listener);
 
-		// FIXME haxx
-
-		listener.onPreDraw();
+		/* Upstream called the listener right here. A listener that waits for a laid out view
+		 * adds itself again until it is (ING: StackOverflowError on its investment and
+		 * service tabs). As on Android it is called before the next frame is drawn, so ask
+		 * for one; an observer of views in no window keeps it until they are attached. */
+		native_request_frame();
 	}
 
 	/**
@@ -1063,6 +1065,7 @@ public final class ViewTreeObserver {
 
 	private native void native_set_have_global_layout_listeners(boolean have_listeners);
 	private native void native_set_have_predraw_listeners(boolean have_listeners);
+	private native void native_request_frame();
 
 	/* API 29: after the next frame; ATL draws the frame in the main loop's next iteration */
 	public void registerFrameCommitCallback(Runnable callback) {
