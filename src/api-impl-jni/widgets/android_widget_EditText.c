@@ -19,6 +19,42 @@ static void changed_cb(GtkEditable *self)
 		atl_callback_exception(env);
 }
 
+static int chars_to_utf16_index(const char *text, int chars);
+
+/* Typed, pasted or committed text on its way into the field: the app's InputFilters
+ * (TextView.setFilters) may change or drop it, as on Android. ING's amount field keeps its
+ * cursor position from inside its filter and crashed when the filter was never called. */
+static void insert_text_cb(GtkEditable *editable, const char *text, int length, int *position, gpointer data)
+{
+	GtkWidget *parent = gtk_widget_get_parent(GTK_WIDGET(editable));
+	if (!parent || !WRAPPER_IS_WIDGET(parent) || !WRAPPER_WIDGET(parent)->jobj)
+		return;
+	JNIEnv *env = get_jni_env();
+	const char *current = gtk_editable_get_text(editable);
+	char *typed = g_strndup(text, length < 0 ? strlen(text) : length);
+	int at = chars_to_utf16_index(current, *position);
+	jstring current_jstr = _JSTRING(current);
+	jstring typed_jstr = _JSTRING(typed);
+	g_free(typed);
+	jstring out = J__TextView__filterTyped(env, WRAPPER_WIDGET(parent)->jobj, current_jstr, typed_jstr, at, at);
+	(*env)->DeleteLocalRef(env, current_jstr);
+	(*env)->DeleteLocalRef(env, typed_jstr);
+	if ((*env)->ExceptionCheck(env)) {
+		atl_callback_exception(env);
+		return;
+	}
+	if (!out)
+		return;
+	const char *replacement = (*env)->GetStringUTFChars(env, out, NULL);
+	g_signal_handlers_block_by_func(editable, insert_text_cb, data);
+	if (*replacement)
+		gtk_editable_insert_text(editable, replacement, -1, position);
+	g_signal_handlers_unblock_by_func(editable, insert_text_cb, data);
+	(*env)->ReleaseStringUTFChars(env, out, replacement);
+	(*env)->DeleteLocalRef(env, out);
+	g_signal_stop_emission_by_name(editable, "insert-text");
+}
+
 static void on_activate(GtkText *gtk_text)
 {
 	WrapperWidget *wrapper = WRAPPER_WIDGET(gtk_widget_get_parent(GTK_WIDGET(gtk_text)));
@@ -63,6 +99,7 @@ JNIEXPORT jlong JNICALL Java_android_widget_EditText_native_1constructor(JNIEnv 
 	wrapper_widget_set_jobject(WRAPPER_WIDGET(wrapper), env, this);
 	wrapper_widget_register_invalidation_listener(WRAPPER_WIDGET(wrapper));
 	g_signal_connect(gtk_text, "changed", G_CALLBACK(changed_cb), NULL);
+	g_signal_connect(gtk_text, "insert-text", G_CALLBACK(insert_text_cb), NULL);
 	g_signal_connect(gtk_text, "activate", G_CALLBACK(on_activate), NULL);
 	GtkEventController *keys = gtk_event_controller_key_new();
 	g_signal_connect(keys, "key-pressed", G_CALLBACK(on_text_key_pressed), gtk_text);
