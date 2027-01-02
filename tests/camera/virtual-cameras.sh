@@ -1,7 +1,7 @@
 # Sourced: two virtual PipeWire cameras with the properties of libcamera's, for tests without
 # hardware (tests/camera/run.sh, tools/ci-smoke/camera.sh).
 #
-# virtual_cameras LOGDIR: in XDG_RUNTIME_DIR, start PipeWire, a back camera (sensor orientation
+# virtual_cameras LOGDIR: in PIPEWIRE_RUNTIME_DIR (else XDG_RUNTIME_DIR), start PipeWire, a back camera (sensor orientation
 # 90) and a front one (270) and, in place of a session manager, link the streams ATL opens to
 # them with pw-link. The processes' ids are added to $pids.
 virtual_camera() { # logdir, name, description, location, rotation
@@ -25,7 +25,7 @@ virtual_cameras() {
 	XDG_CONFIG_HOME="$1/pipewire-config" pipewire >"$1/pipewire.log" 2>&1 &
 	pids="$pids $!"
 	for _ in $(seq 50); do
-		[ -S "$XDG_RUNTIME_DIR/pipewire-0" ] && break
+		[ -S "${PIPEWIRE_RUNTIME_DIR:-$XDG_RUNTIME_DIR}/pipewire-0" ] && break
 		sleep 0.1
 	done
 	virtual_camera "$1" atl-test-front "Test Front Camera" front 90

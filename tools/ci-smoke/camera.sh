@@ -1,8 +1,8 @@
 #!/bin/sh
 # CameraX in ATL, for CI: run tests/camerax-app with the installed engine Flatpak against virtual
 # PipeWire cameras in an own headless sway, once with its default preview and once with a
-# TextureView, and require its "camerax: done" (docs/camera.md#tests). The sandbox gets the test's
-# PipeWire socket and ATL_UGLY_ENABLE_CAMERA: the portal is not part of this.
+# TextureView, and require its "camerax: done" (docs/camera.md#tests). The sandbox gets the directory
+# of the test's PipeWire socket and ATL_UGLY_ENABLE_CAMERA: the portal is not part of this.
 #
 # usage: tools/ci-smoke/camera.sh [-o OUT] CAMERAX_APK
 set -u
@@ -28,6 +28,9 @@ for mode in surface texture; do
 		sh -c 'out=$1 mode=$2 cameras=$3; shift 3
 			pids=
 			. "$cameras"
+			# a directory of its own: Flatpak passes no bare socket file into the sandbox
+			export PIPEWIRE_RUNTIME_DIR="$XDG_RUNTIME_DIR/atl-pipewire"
+			mkdir -p "$PIPEWIRE_RUNTIME_DIR"
 			virtual_cameras "$out"
 			echo "$pids" >"$out/$mode.pids"
 			# what PipeWire has, and what of it a sandbox with the same socket sees
@@ -35,14 +38,15 @@ for mode in surface texture; do
 			{
 				echo "--- host"; ls -l "$XDG_RUNTIME_DIR"; pw-cli ls Node
 				echo "--- sandbox"
-				timeout 30 flatpak run --user --filesystem=xdg-run/pipewire-0 --env=PIPEWIRE_DEBUG=3 \
+				timeout 30 flatpak run --user --filesystem=xdg-run/atl-pipewire --env=PIPEWIRE_RUNTIME_DIR=/run/user/$(id -u)/atl-pipewire \
 					--command=sh de.nexumia.atl.BaseApp -c \
-					"ls -l \$XDG_RUNTIME_DIR; pw-cli ls Node; gst-device-monitor-1.0 Video/Source"
+					"ls -l \$PIPEWIRE_RUNTIME_DIR; pw-cli ls Node; gst-device-monitor-1.0 Video/Source"
 			} >"$out/$mode.diagnostics" 2>&1
 			("$@" >"$out/$mode.log" 2>&1; echo "ATL ENDED" >>"$out/$mode.log") &
 			exec sleep 600' sh "$out" "$mode" "$tools/../tests/camera/virtual-cameras.sh" \
 		flatpak run --user --socket=wayland --share=ipc --device=dri --unshare=network \
-		--filesystem=xdg-run/pipewire-0 --filesystem="$(dirname "$apk"):ro" \
+		--filesystem=xdg-run/atl-pipewire --env=PIPEWIRE_RUNTIME_DIR="/run/user/$(id -u)/atl-pipewire" \
+		--filesystem="$(dirname "$apk"):ro" \
 		--env=ATL_UGLY_ENABLE_CAMERA=1 --env=ATL_DISABLE_WINDOW_DECORATIONS=1 \
 		"$engine" -w 360 -h 720 --sdk-int 34 "$apk" -e "mode=$mode" || failed=1
 	flatpak kill "$engine" 2>/dev/null
