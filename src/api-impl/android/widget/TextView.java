@@ -516,7 +516,44 @@ public class TextView extends View {
 			setTransformationMethod(null);
 	}
 
-	public void setFilters(InputFilter[] filters) {}
+	private InputFilter[] filters = new InputFilter[0];
+
+	public void setFilters(InputFilter[] filters) {
+		if (filters == null)
+			throw new IllegalArgumentException();
+		this.filters = filters;
+	}
+
+	/* AOSP's setText: every filter sees the new text as an insertion into an empty text */
+	final CharSequence filterNewText(CharSequence text) {
+		Spanned empty = new SpannableStringBuilder("");
+		for (InputFilter filter : filters) {
+			CharSequence out = filter.filter(text, 0, text.length(), empty, 0, 0);
+			if (out != null)
+				text = out;
+		}
+		return text;
+	}
+
+	/* Typed or pasted text before the widget takes it: what the filters make of it, null when
+	 * they leave it alone (or while setText replaces the text, which was filtered already).
+	 * QUIRK: deletions are not shown to the filters; on Android a filter can refuse them. */
+	@Export
+	final String filterTyped(String dest, String source, int dstart, int dend) {
+		if (replacingText || filters.length == 0)
+			return null;
+		Spanned current = new SpannableStringBuilder(dest);
+		CharSequence text = source;
+		boolean changed = false;
+		for (InputFilter filter : filters) {
+			CharSequence out = filter.filter(text, 0, text.length(), current, dstart, dend);
+			if (out != null) {
+				text = out;
+				changed = true;
+			}
+		}
+		return changed ? text.toString() : null;
+	}
 	public void setCursorVisible(boolean visible) {}
 	public void setImeOptions(int imeOptions) {}
 
@@ -805,7 +842,7 @@ public class TextView extends View {
 	/* for EditText, whose text is held by a GTK widget */
 	void onTransformationMethodChanged() {}
 
-	public InputFilter[] getFilters() { return new InputFilter[0]; }
+	public InputFilter[] getFilters() { return filters; }
 
 
 	public void setCompoundDrawablesRelative(Drawable start, Drawable top, Drawable end, Drawable bottom) {

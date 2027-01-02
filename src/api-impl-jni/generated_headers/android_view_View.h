@@ -491,6 +491,22 @@ JNIEXPORT jboolean JNICALL Java_android_view_View_native_1getMatrix
 
 /*
  * Class:     android_view_View
+ * Method:    nativeClearFocus
+ * Signature: (J)V
+ */
+JNIEXPORT void JNICALL Java_android_view_View_nativeClearFocus
+  (JNIEnv *, jclass, jlong);
+
+/*
+ * Class:     android_view_View
+ * Method:    nativeWatchFocus
+ * Signature: (J)V
+ */
+JNIEXPORT void JNICALL Java_android_view_View_nativeWatchFocus
+  (JNIEnv *, jclass, jlong);
+
+/*
+ * Class:     android_view_View
  * Method:    nativeIsAttachedToWindow
  * Signature: (J)Z
  */

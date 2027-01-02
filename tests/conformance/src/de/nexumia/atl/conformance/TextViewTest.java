@@ -88,6 +88,40 @@ public class TextViewTest extends AndroidTestCase {
 		assertEquals(3f, r[4], 0.01f);
 	}
 
+	/* setFilters: setText runs the new text through the filters, each one called with an
+	 * empty destination; a view's focus listener is kept */
+	public void testSetTextGoesThroughFilters() throws Exception {
+		float[] r = onMainThread(new TextViewAction() {
+			@Override
+			public float[] run(TextView unused) {
+				android.widget.EditText edit = new android.widget.EditText(getContext());
+				final int[] calls = {0, -1};
+				android.text.InputFilter counting = new android.text.InputFilter() {
+					@Override
+					public CharSequence filter(CharSequence source, int start, int end, android.text.Spanned dest, int dstart, int dend) {
+						calls[0]++;
+						calls[1] = dest.length() + dstart + dend;
+						return null;
+					}
+				};
+				edit.setFilters(new android.text.InputFilter[] {new android.text.InputFilter.AllCaps(), new android.text.InputFilter.LengthFilter(4), counting});
+				edit.setText("abcdef");
+				android.view.View.OnFocusChangeListener listener = new android.view.View.OnFocusChangeListener() {
+					@Override
+					public void onFocusChange(android.view.View v, boolean hasFocus) {}
+				};
+				edit.setOnFocusChangeListener(listener);
+				return new float[] {"ABCD".equals(edit.getText().toString()) ? 1 : 0, edit.getFilters().length, calls[0], calls[1],
+				                    edit.getOnFocusChangeListener() == listener ? 1 : 0};
+			}
+		});
+		assertEquals(1f, r[0]);
+		assertEquals(3f, r[1]);
+		assertEquals(1f, r[2]);
+		assertEquals(0f, r[3]);
+		assertEquals(1f, r[4]);
+	}
+
 	/* InputFilter.AllCaps: null when nothing changes, else the upper case text */
 	public void testAllCapsFilter() {
 		android.text.InputFilter filter = new android.text.InputFilter.AllCaps();
