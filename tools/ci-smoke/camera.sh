@@ -15,6 +15,10 @@ apk=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
 failed=0
+# Where the test's PipeWire listens: a plain directory, which the sandbox can be handed at the same
+# path (xdg-run/ did not get there from headless-shot.sh's temporary XDG_RUNTIME_DIR), and short
+# enough for a socket name.
+export PIPEWIRE_RUNTIME_DIR="$HOME/atl-ci-pipewire"
 
 for mode in surface texture; do
 	echo "::group::camerax $mode"
@@ -22,30 +26,29 @@ for mode in surface texture; do
 	rm -rf "$HOME/.var/app/$engine"
 	: >"$out/$mode.log"
 	: >"$out/$mode.pids"
+	rm -rf "$PIPEWIRE_RUNTIME_DIR"
+	mkdir -p "$PIPEWIRE_RUNTIME_DIR"
 	# headless-shot.sh wants a running app: sleep, and wait in a step for the app's last line
 	WLR_RENDERER=pixman "$tools/headless-shot.sh" -c sway -d 5 -w 1 -o "$out/$mode.png" \
 		-x "i=0; until grep -a -q -E 'camerax: (done|failed)|^ATL ENDED' '$out/$mode.log' || [ \$i -ge 90 ]; do i=\$((i + 1)); sleep 1; done" -- \
 		sh -c 'out=$1 mode=$2 cameras=$3; shift 3
 			pids=
 			. "$cameras"
-			# a directory of its own: Flatpak passes no bare socket file into the sandbox
-			export PIPEWIRE_RUNTIME_DIR="$XDG_RUNTIME_DIR/atl-pipewire"
-			mkdir -p "$PIPEWIRE_RUNTIME_DIR"
 			virtual_cameras "$out"
 			echo "$pids" >"$out/$mode.pids"
 			# what PipeWire has, and what of it a sandbox with the same socket sees
 			sleep 1
 			{
-				echo "--- host"; ls -l "$XDG_RUNTIME_DIR"; pw-cli ls Node
+				echo "--- host"; ls -l "$PIPEWIRE_RUNTIME_DIR"; pw-cli ls Node
 				echo "--- sandbox"
-				timeout 30 flatpak run --user --filesystem=xdg-run/atl-pipewire --env=PIPEWIRE_RUNTIME_DIR=/run/user/$(id -u)/atl-pipewire \
+				timeout 30 flatpak run --user --filesystem="$PIPEWIRE_RUNTIME_DIR" --env=PIPEWIRE_RUNTIME_DIR="$PIPEWIRE_RUNTIME_DIR" \
 					--command=sh de.nexumia.atl.BaseApp -c \
 					"ls -l \$PIPEWIRE_RUNTIME_DIR; pw-cli ls Node; gst-device-monitor-1.0 Video/Source"
 			} >"$out/$mode.diagnostics" 2>&1
 			("$@" >"$out/$mode.log" 2>&1; echo "ATL ENDED" >>"$out/$mode.log") &
 			exec sleep 600' sh "$out" "$mode" "$tools/../tests/camera/virtual-cameras.sh" \
 		flatpak run --user --socket=wayland --share=ipc --device=dri --unshare=network \
-		--filesystem=xdg-run/atl-pipewire --env=PIPEWIRE_RUNTIME_DIR="/run/user/$(id -u)/atl-pipewire" \
+		--filesystem="$PIPEWIRE_RUNTIME_DIR" --env=PIPEWIRE_RUNTIME_DIR="$PIPEWIRE_RUNTIME_DIR" \
 		--filesystem="$(dirname "$apk"):ro" \
 		--env=ATL_UGLY_ENABLE_CAMERA=1 --env=ATL_DISABLE_WINDOW_DECORATIONS=1 \
 		"$engine" -w 360 -h 720 --sdk-int 34 "$apk" -e "mode=$mode" || failed=1
