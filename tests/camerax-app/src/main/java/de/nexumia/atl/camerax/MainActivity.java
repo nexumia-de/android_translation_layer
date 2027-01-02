@@ -17,6 +17,7 @@ import androidx.camera.lifecycle.ProcessCameraProvider;
 import androidx.camera.view.PreviewView;
 import com.google.common.util.concurrent.ListenableFuture;
 import java.nio.ByteBuffer;
+import java.util.Map;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
@@ -48,6 +49,7 @@ public class MainActivity extends ComponentActivity {
 	@Override
 	protected void onCreate(Bundle state) {
 		super.onCreate(state);
+		watch();
 		preview = new PreviewView(this);
 		if ("texture".equals(getIntent().getStringExtra("mode")))
 			preview.setImplementationMode(PreviewView.ImplementationMode.COMPATIBLE);
@@ -63,6 +65,28 @@ public class MainActivity extends ComponentActivity {
 			start();
 		else
 			requestPermissions(new String[] {Manifest.permission.CAMERA}, 1);
+	}
+
+	/* a run that hangs says where: every thread's stack, well before the test gives up */
+	private void watch() {
+		Thread watchdog = new Thread(() -> {
+			try {
+				Thread.sleep(45000);
+			} catch (InterruptedException e) {
+				return;
+			}
+			if (analysed && captured && streaming)
+				return;
+			say("not done after 45 s: analysed " + analysed + ", captured " + captured + ", streaming " + streaming);
+			for (Map.Entry<Thread, StackTraceElement[]> thread : Thread.getAllStackTraces().entrySet()) {
+				StringBuilder stack = new StringBuilder("thread \"" + thread.getKey().getName() + "\" " + thread.getKey().getState());
+				for (StackTraceElement frame : thread.getValue())
+					stack.append("\ncamerax:   at ").append(frame);
+				say(stack.toString());
+			}
+		}, "watchdog");
+		watchdog.setDaemon(true);
+		watchdog.start();
 	}
 
 	@Override
