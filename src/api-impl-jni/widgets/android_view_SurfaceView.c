@@ -142,6 +142,11 @@ GtkWidget *surface_view_widget_new(void)
  */
 void surface_view_widget_get_buffer_size(SurfaceViewWidget *surface_view_widget, int *width, int *height)
 {
+	if (surface_view_widget->fixed_width > 0 && surface_view_widget->fixed_height > 0) {
+		*width = surface_view_widget->fixed_width;
+		*height = surface_view_widget->fixed_height;
+		return;
+	}
 	double pixels = (double)*width * *height;
 	if (surface_view_widget->max_pixels <= 0 || pixels <= surface_view_widget->max_pixels)
 		return;
@@ -390,6 +395,13 @@ static void surface_view_update_format(GtkWidget *graphics_offload)
 	gboolean on_top = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(graphics_offload), "atl-on-top"));
 	gtk_graphics_offload_set_black_background(GTK_GRAPHICS_OFFLOAD(graphics_offload), translucent && !on_top);
 #endif
+}
+
+JNIEXPORT void JNICALL Java_android_view_SurfaceView_native_1setFixedSize(JNIEnv *env, jclass class, jlong widget, jint width, jint height)
+{
+	SurfaceViewWidget *surface_view_widget = SURFACE_VIEW_WIDGET(gtk_widget_get_first_child(GTK_WIDGET(_PTR(widget))));
+	surface_view_widget->fixed_width = width;
+	surface_view_widget->fixed_height = height;
 }
 
 JNIEXPORT void JNICALL Java_android_view_SurfaceView_native_1setTranslucent(JNIEnv *env, jclass class, jlong widget, jboolean translucent)

@@ -4,18 +4,28 @@ public class CaptureFailure {
 	public static final int REASON_ERROR = 0;
 	public static final int REASON_FLUSHED = 1;
 
-	CaptureFailure() {}
+	private final CaptureRequest request;
+	private final int reason;
+	private final int sequenceId;
+	private final long frameNumber;
+
+	CaptureFailure(CaptureRequest request, int reason, int sequenceId, long frameNumber) {
+		this.request = request;
+		this.reason = reason;
+		this.sequenceId = sequenceId;
+		this.frameNumber = frameNumber;
+	}
 
 	public CaptureRequest getRequest() {
-		return null;
+		return request;
 	}
 
 	public long getFrameNumber() {
-		return 0;
+		return frameNumber;
 	}
 
 	public int getReason() {
-		return REASON_ERROR;
+		return reason;
 	}
 
 	public boolean wasImageCaptured() {
@@ -23,6 +33,10 @@ public class CaptureFailure {
 	}
 
 	public int getSequenceId() {
-		return 0;
+		return sequenceId;
+	}
+
+	public String getPhysicalCameraId() {
+		return null;
 	}
 }

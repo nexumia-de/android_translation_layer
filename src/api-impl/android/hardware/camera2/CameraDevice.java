@@ -1,11 +1,13 @@
 package android.hardware.camera2;
 
+import android.hardware.camera2.params.InputConfiguration;
+import android.hardware.camera2.params.OutputConfiguration;
 import android.hardware.camera2.params.SessionConfiguration;
 import android.os.Handler;
 import android.view.Surface;
 import java.util.List;
+import java.util.Set;
 
-/* never handed out: ATL has no camera */
 public abstract class CameraDevice implements AutoCloseable {
 	public static final int TEMPLATE_PREVIEW = 1;
 	public static final int TEMPLATE_STILL_CAPTURE = 2;
@@ -14,15 +16,45 @@ public abstract class CameraDevice implements AutoCloseable {
 	public static final int TEMPLATE_ZERO_SHUTTER_LAG = 5;
 	public static final int TEMPLATE_MANUAL = 6;
 
+	public static final int AUDIO_RESTRICTION_NONE = 0;
+	public static final int AUDIO_RESTRICTION_VIBRATION = 1;
+	public static final int AUDIO_RESTRICTION_VIBRATION_SOUND = 3;
+
 	public abstract String getId();
 
 	public abstract CaptureRequest.Builder createCaptureRequest(int templateType) throws CameraAccessException;
 
+	public CaptureRequest.Builder createCaptureRequest(int templateType, Set<String> physicalCameraIdSet) throws CameraAccessException {
+		return createCaptureRequest(templateType);
+	}
+
+	public CaptureRequest.Builder createReprocessCaptureRequest(TotalCaptureResult inputResult) throws CameraAccessException {
+		throw new IllegalArgumentException("no reprocessing");
+	}
+
 	public abstract void createCaptureSession(List<Surface> outputs, CameraCaptureSession.StateCallback callback, Handler handler) throws CameraAccessException;
 
-	public void createCaptureSession(SessionConfiguration config) throws CameraAccessException {
-		throw new UnsupportedOperationException();
+	public abstract void createCaptureSessionByOutputConfigurations(List<OutputConfiguration> outputConfigurations, CameraCaptureSession.StateCallback callback, Handler handler) throws CameraAccessException;
+
+	public abstract void createCaptureSession(SessionConfiguration config) throws CameraAccessException;
+
+	public void createReprocessableCaptureSession(InputConfiguration inputConfig, List<Surface> outputs, CameraCaptureSession.StateCallback callback, Handler handler) throws CameraAccessException {
+		throw new IllegalArgumentException("no reprocessing");
 	}
+
+	public void createConstrainedHighSpeedCaptureSession(List<Surface> outputs, CameraCaptureSession.StateCallback callback, Handler handler) throws CameraAccessException {
+		throw new IllegalArgumentException("no high speed capture");
+	}
+
+	public boolean isSessionConfigurationSupported(SessionConfiguration sessionConfig) throws CameraAccessException {
+		return sessionConfig.getSessionType() == SessionConfiguration.SESSION_REGULAR;
+	}
+
+	public int getCameraAudioRestriction() throws CameraAccessException {
+		return AUDIO_RESTRICTION_NONE;
+	}
+
+	public void setCameraAudioRestriction(int mode) throws CameraAccessException {}
 
 	@Override
 	public abstract void close();

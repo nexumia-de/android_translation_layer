@@ -62,16 +62,18 @@ where no portal answers (tests), ATL connects to the session's PipeWire.
 | `SENSOR_ORIENTATION` | `(360 - api.libcamera.rotation) % 360`, as libcamera's Android HAL does; without the property: 90 back, 270 front, 0 external |
 | `INFO_SUPPORTED_HARDWARE_LEVEL` | `LIMITED` (`EXTERNAL` for an external camera) |
 | `SCALER_STREAM_CONFIGURATION_MAP` | the camera's largest size and the common sizes below it; ATL scales and crops, so each size is offered for every output |
-| `CameraDevice` + `CameraCaptureSession` | one pipeline `pipewiresrc ! (decodebin) ! appsink`, started with the session |
+| `CameraDevice` + `CameraCaptureSession` | one pipeline `pipewiresrc ! decodebin ! appsink` that runs only while the session has a request |
 | `CaptureRequest` targets | each frame is converted for each target (`GstVideoConverter`: centre crop, scale, format) |
 | `Surface` of a `SurfaceView` or `TextureView` | the frame as the widget's texture, turned by the sensor orientation, mirrored for the front camera, as Android's preview surfaces are |
 | `ImageReader` `YUV_420_888` | planes in direct `ByteBuffer`s, in sensor orientation |
-| `ImageReader` `JPEG` | `jpegenc`, in sensor orientation, `JPEG_ORIENTATION` written as Exif |
+| `ImageReader` `JPEG` | not yet (the capture reports a lost buffer); planned: `jpegenc`, in sensor orientation, `JPEG_ORIENTATION` written as Exif |
 | `SurfaceTexture` of the app's own GL context | frames are dropped (see below) |
 
-Without `DevicePolicyManager.getCameraDisabled` answering, CameraX does
-not start; with an answer and **no** camera it must end its start with
-an error, not hang (ING waits for it on the main thread, #407).
+CameraX (`camera2.pipe`) asks `DevicePolicyManager.getCameraDisabled`
+first. Without the service its start fails at once; with an answer and
+**no** camera it never ended, and ING, which waits for it on the main
+thread, froze. So `getSystemService("device_policy")` answers only when
+there is a camera, and is `null` otherwise.
 
 # Threading
 
@@ -89,24 +91,36 @@ an error, not hang (ING waits for it on the main thread, #407).
 
 # Resolution
 
-The camera runs at the smallest mode that covers the largest target of
-the repeating request. A still capture with a larger JPEG target
-restarts the stream at that size for the shot, since running the
-software ISP at full size all the time costs too much.
+The camera runs at the mode nearest to the largest target of the
+repeating request (`AtlCaptureSession.streamSize`). Planned with JPEG: a
+still capture with a larger target restarts the stream at that size for
+the shot, since running the software ISP at full size all the time costs
+too much.
+
+Buffers are copied out of PipeWire (`pipewiresrc always-copy=true`):
+without it, reading a held sample crashed with the memory unmapped.
 
 # Permission
 
-`android.permission.CAMERA` follows the portal's answer:
-`requestPermissions` asks it, and the grant is what
-`checkSelfPermission` reports. Without a portal (host build, tests) only
-`ATL_UGLY_ENABLE_CAMERA=1` grants it, like location and microphone.
+Today only `ATL_UGLY_ENABLE_CAMERA=1` grants
+`android.permission.CAMERA`, like location and microphone. Without it the
+camera list is empty, `openCamera` throws `SecurityException` and the
+camera features are not reported.
+
+Planned: the portal's answer to `requestPermissions` is what
+`checkSelfPermission` reports, and the variable is left for use without a
+portal. Until then an app Flatpak sees no camera: it has no PipeWire
+socket.
 
 # Tests
 
-There is no camera in CI or in a cloud session. The tests start an own
-PipeWire with a `videotestsrc` node that has the same properties as a
-libcamera camera, so the app's code path is the same; only the portal is
-bypassed. A `pw-link` loop stands in for the session manager
+There is no camera in CI or in a cloud session. `tests/camera/` (suite
+`camera` of `meson test`, skipped without cage or PipeWire) starts an own
+PipeWire with two `videotestsrc` nodes that have the properties of
+libcamera cameras, and runs an instrumentation APK in ATL: camera list,
+`ImageReader` frames, single captures, a `TextureView` preview turned by
+the sensor orientation, and a `SurfaceView`. The app's code path is the
+same as with a real camera; only the portal is bypassed. A `pw-link` loop stands in for the session manager
 (Ubuntu 24.04's WirePlumber 0.4 did not link video streams in the
 container). Behaviour that needs no permission is also tested in the
 conformance tests, which run on Android too.
