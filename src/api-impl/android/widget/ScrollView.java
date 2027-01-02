@@ -313,12 +313,22 @@ public class ScrollView extends FrameLayout {
 		if (getChildCount() > 0) {
 			View child = getChildAt(0);
 			ViewGroup.LayoutParams lp = child.getLayoutParams();
-			int childWidthMeasureSpec = getChildMeasureSpec(widthMeasureSpec, 0, lp.width);
+			/* AOSP (measureChildWithMargins): the child's width is what the padding and its
+			 * margins leave. With the full width, ING's log-in form (a padded ScrollView)
+			 * was wider than the window and cut at the right edge. */
+			int widthUsed = getPaddingLeft() + getPaddingRight();
+			int heightUsed = getPaddingTop() + getPaddingBottom();
+			if (lp instanceof ViewGroup.MarginLayoutParams) {
+				ViewGroup.MarginLayoutParams mlp = (ViewGroup.MarginLayoutParams)lp;
+				widthUsed += mlp.leftMargin + mlp.rightMargin;
+				heightUsed += mlp.topMargin + mlp.bottomMargin;
+			}
+			int childWidthMeasureSpec = getChildMeasureSpec(widthMeasureSpec, widthUsed, lp.width);
 			/* AOSP: the child's height is unbounded, whatever its layout params say */
 			int childHeightMeasureSpec = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
 			child.measure(childWidthMeasureSpec, childHeightMeasureSpec);
-			width = child.getMeasuredWidth();
-			height = child.getMeasuredHeight();
+			width = child.getMeasuredWidth() + widthUsed;
+			height = child.getMeasuredHeight() + heightUsed;
 		}
 		setMeasuredDimension(resolveSize(width, widthMeasureSpec), resolveSize(height, heightMeasureSpec));
 
