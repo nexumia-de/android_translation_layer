@@ -1974,6 +1974,8 @@ public class PackageManager {
 			case "android.permission.ACCESS_FINE_LOCATION":
 			case "android.permission.ACCESS_COARSE_LOCATION":
 				return android.location.LocationManager.atlLocationAllowed() ? PERMISSION_GRANTED : PERMISSION_DENIED;
+			case "android.permission.CAMERA":
+				return android.hardware.camera2.AtlCameras.permitted() ? PERMISSION_GRANTED : PERMISSION_DENIED;
 			case "android.permission.RECORD_AUDIO":
 				if (System.getenv("ATL_UGLY_ENABLE_MICROPHONE") != null)
 					return PERMISSION_GRANTED;
@@ -2327,6 +2329,11 @@ public class PackageManager {
 			case FEATURE_NFC:
 				/* NFC through pcscd: the phone's reader, or any PC/SC reader */
 				return android.nfc.NfcAdapter.getDefaultAdapter(null) != null;
+			case FEATURE_CAMERA:
+			case FEATURE_CAMERA_FRONT:
+			case FEATURE_CAMERA_ANY:
+			case "android.hardware.camera.external":
+				return android.hardware.camera2.AtlCameras.hasFeature(name);
 			default:
 				if (unknownFeaturesLogged.add(name))
 					Slog.e(TAG, "!!!!!!! hasSystemFeature: case >" + name + "< is not implemented yet");

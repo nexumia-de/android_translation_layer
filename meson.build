@@ -180,6 +180,9 @@ upcalls_header = declare_dependency(sources: upcalls_header_tgt)
 # conformance.apk and the test that runs it in ATL (docs/conformance-tests.md)
 subdir('tests/conformance')
 
+# camera2 against virtual PipeWire cameras (docs/camera.md#tests)
+subdir('tests/camera')
+
 # android.atl.AppDefaults on a plain JVM, and res/app-defaults.txt itself
 test('app-defaults', find_program('tests/app-defaults/run.sh'), args: [meson.current_build_dir() / 'app-defaults-test'], suite: 'tools')
 # android.nfc.Type2Tag (NDEF from a Type 2 tag) on a plain JVM
@@ -405,6 +408,24 @@ test('sound', executable('sound-test', ['tests/sound/test.c', 'src/api-impl-jni/
 # the player called from a second thread around the end of the playback (tests/sound/player-test.c)
 test('player', executable('player-test', ['tests/sound/player-test.c', 'src/api-impl-jni/audio/atl_mixer.c', 'src/api-impl-jni/audio/atl_player.c', 'src/api-impl-jni/audio/atl_sound.c'],
                           dependencies: media_deps + [ dependency('gstreamer-1.0') ], link_args: [ '-lasound' ], build_by_default: false), suite: 'tools', timeout: 120)
+
+# camera2 on PipeWire in its own library: AtlCameraNative.java loads it on first use
+shared_library('translation_layer_camera', [
+                                           	'src/api-impl-jni/camera/android_hardware_camera2_AtlCameraNative.c',
+                                           	'src/api-impl-jni/camera/atl_camera.c',
+                                           ],
+                                           include_directories: shared_includes_dir,
+                                           install: true,
+                                           install_dir : get_option('libdir') / 'java/dex/android_translation_layer/natives',
+                                           install_rpath: '$ORIGIN/:' + get_option('prefix') / get_option('libdir') / 'art',
+                                           dependencies: [
+                                           	dependency('glib-2.0'), dependency('gtk4', version: '>=4.14'), dependency('jni'),
+                                           	dependency('gstreamer-1.0'), dependency('gstreamer-video-1.0'), upcalls_header,
+                                           ],
+                                           link_with: [ libtranslationlayer_so ],
+                                           c_args: [
+                                           	'-D_LARGEFILE64_SOURCE',
+                                           ])
 
 atl_webkit_extension_dir = get_option('libdir') / 'android_translation_layer/webkit-extension'
 

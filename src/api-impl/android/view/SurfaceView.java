@@ -1,5 +1,7 @@
 package android.view;
 
+import android.util.Size;
+
 import android.graphics.PixelFormat;
 
 import android.atl.GskCanvas;
@@ -42,8 +44,37 @@ public class SurfaceView extends View {
 	private int surfaceWidth = -1;
 	private int surfaceHeight = -1;
 
+	/* SurfaceHolder.setFixedSize(): the buffers' size instead of the view's, 0 x 0: none */
+	private int fixedWidth;
+	private int fixedHeight;
+	private int surfaceFormat = PixelFormat.RGB_565;
+
+	private void setFixedSurfaceSize(int width, int height) {
+		if (width < 0 || height < 0 || width == fixedWidth && height == fixedHeight)
+			return;
+		fixedWidth = width;
+		fixedHeight = height;
+		mSurface.atlSetFixedSize(width > 0 && height > 0 ? new Size(width, height) : null);
+		native_setFixedSize(widget, width, height);
+		if (surfaceExists && surfaceWidth >= 0) {
+			/* like Android, which reports the new size after the call returns */
+			post(new Runnable() {
+				@Override
+				public void run() {
+					if (surfaceExists)
+						surfaceChanged(surfaceFormat, getWidth(), getHeight());
+				}
+			});
+		}
+	}
+
 	@Export
 	private void surfaceChanged(int format, int width, int height) {
+		surfaceFormat = format;
+		if (fixedWidth > 0 && fixedHeight > 0) {
+			width = fixedWidth;
+			height = fixedHeight;
+		}
 		surfaceWidth = width;
 		surfaceHeight = height;
 		for (SurfaceHolder.Callback c : getCallbacks()) {
@@ -92,6 +123,7 @@ public class SurfaceView extends View {
 
 	protected native long native_createSnapshot();
 	protected native void native_postSnapshot(long surfaceView, long snapshot);
+	private static native void native_setFixedSize(long widget, int width, int height);
 	private static native void native_setTranslucent(long widget, boolean translucent);
 	private static native void native_setZOrderOnTop(long widget, boolean onTop);
 
@@ -128,19 +160,12 @@ public class SurfaceView extends View {
 
 		@Override
 		public void setFixedSize(int width, int height) {
-			/*		if (mRequestedWidth != width || mRequestedHeight != height) {
-					mRequestedWidth = width;
-					mRequestedHeight = height;
-					requestLayout();
-					}*/
+			setFixedSurfaceSize(width, height);
 		}
 
 		@Override
 		public void setSizeFromLayout() {
-			/*		if (mRequestedWidth != -1 || mRequestedHeight != -1) {
-					mRequestedWidth = mRequestedHeight = -1;
-					requestLayout();
-					}*/
+			setFixedSurfaceSize(0, 0);
 		}
 
 		/* the surface is opaque (Android's default, PixelFormat.OPAQUE) unless the format has alpha */

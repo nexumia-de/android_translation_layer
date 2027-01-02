@@ -1,6 +1,7 @@
 package android.hardware.camera2.params;
 
 import android.hardware.camera2.CameraCaptureSession;
+import android.hardware.camera2.CaptureRequest;
 import java.util.List;
 import java.util.concurrent.Executor;
 
@@ -12,6 +13,7 @@ public final class SessionConfiguration {
 	private final List<OutputConfiguration> outputs;
 	private final Executor executor;
 	private final CameraCaptureSession.StateCallback callback;
+	private CaptureRequest sessionParameters;
 
 	public SessionConfiguration(int sessionType, List<OutputConfiguration> outputs, Executor executor, CameraCaptureSession.StateCallback callback) {
 		this.sessionType = sessionType;
@@ -34,5 +36,21 @@ public final class SessionConfiguration {
 
 	public CameraCaptureSession.StateCallback getStateCallback() {
 		return callback;
+	}
+
+	public void setSessionParameters(CaptureRequest params) {
+		sessionParameters = params;
+	}
+
+	public CaptureRequest getSessionParameters() {
+		return sessionParameters;
+	}
+
+	public void setInputConfiguration(InputConfiguration input) {
+		throw new UnsupportedOperationException("no reprocessing");
+	}
+
+	public InputConfiguration getInputConfiguration() {
+		return null;
 	}
 }

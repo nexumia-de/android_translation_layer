@@ -38,6 +38,12 @@ id>` or `flatpak run --env=NAME=value <app id>`.
 | `ATL_UNIFIEDPUSH_DISTRIBUTOR=<name>` | UnifiedPush distributor to use when several are installed | the first found | [Push messages](push.md) |
 | `ATL_WIDEVINE_CDM=<file>` | Path of `libwidevinecdm.so` | `~/.local/share/widevine/libwidevinecdm.so` | [Widevine](widevine.md) |
 
+# Camera
+
+| Variable | Effect | Default | Details |
+|---|---|---|---|
+| `ATL_UGLY_ENABLE_CAMERA=1` | Grant `android.permission.CAMERA` and offer the PipeWire cameras the process can reach | off: no camera | [Camera](camera.md#permission) |
+
 # Environment disguise
 
 Off by default, per app, on the owner's decision
