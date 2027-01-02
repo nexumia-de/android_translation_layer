@@ -109,6 +109,28 @@ public class ScrollViewTest extends AndroidTestCase {
 		});
 	}
 
+	/* a pre-draw listener runs before a frame, not inside addOnPreDrawListener: one that
+	 * adds itself again until its view is laid out overflowed the stack (ING's tabs) */
+	public void testPreDrawListenerIsNotCalledWhenAdded() throws Exception {
+		onMainThread(new Body() {
+			public void run() {
+				final View view = new View(getContext());
+				final int[] calls = {0};
+				view.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
+					@Override
+					public boolean onPreDraw() {
+						calls[0]++;
+						view.getViewTreeObserver().removeOnPreDrawListener(this);
+						if (view.getWidth() == 0)
+							view.getViewTreeObserver().addOnPreDrawListener(this);
+						return true;
+					}
+				});
+				assertEquals(0, calls[0]);
+			}
+		});
+	}
+
 	public void testScrollToClampsAndReports() throws Exception {
 		onMainThread(new Body() {
 			public void run() {
