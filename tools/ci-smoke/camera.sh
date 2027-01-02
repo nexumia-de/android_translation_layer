@@ -30,6 +30,15 @@ for mode in surface texture; do
 			. "$cameras"
 			virtual_cameras "$out"
 			echo "$pids" >"$out/$mode.pids"
+			# what PipeWire has, and what of it a sandbox with the same socket sees
+			sleep 1
+			{
+				echo "--- host"; ls -l "$XDG_RUNTIME_DIR"; pw-cli ls Node
+				echo "--- sandbox"
+				timeout 30 flatpak run --user --filesystem=xdg-run/pipewire-0 --env=PIPEWIRE_DEBUG=3 \
+					--command=sh de.nexumia.atl.BaseApp -c \
+					"ls -l \$XDG_RUNTIME_DIR; pw-cli ls Node; gst-device-monitor-1.0 Video/Source"
+			} >"$out/$mode.diagnostics" 2>&1
 			("$@" >"$out/$mode.log" 2>&1; echo "ATL ENDED" >>"$out/$mode.log") &
 			exec sleep 600' sh "$out" "$mode" "$tools/../tests/camera/virtual-cameras.sh" \
 		flatpak run --user --socket=wayland --share=ipc --device=dri --unshare=network \
@@ -40,7 +49,7 @@ for mode in surface texture; do
 	# shellcheck disable=SC2046
 	kill $(cat "$out/$mode.pids") 2>/dev/null
 	tr -d '\000' <"$out/$mode.log" | grep -a -E '^ATL: camera|camerax|Exception|FATAL|Fatal signal|^\s+at ' | head -80
-	tr -d '\000' <"$out/$mode.log" | grep -a -q 'camerax: done' || { failed=1; echo "camerax $mode: not done"; tail -n 60 "$out/$mode.log"; cat "$out/pipewire.log" "$out"/atl-test-*.log; }
+	tr -d '\000' <"$out/$mode.log" | grep -a -q 'camerax: done' || { failed=1; echo "camerax $mode: not done"; tail -n 60 "$out/$mode.log"; grep -a -v -E '^\[[DT]\]' "$out/$mode.diagnostics" | head -150; cat "$out/pipewire.log" "$out"/atl-test-*.log; }
 	echo "::endgroup::"
 done
 exit $failed
