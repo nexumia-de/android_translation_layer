@@ -71,8 +71,6 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
-class WindowId {}
-
 public class View implements Drawable.Callback {
 	private static final AtomicLong nextDrawingId = new AtomicLong(1);
 	private final long uniqueDrawingId = nextDrawingId.getAndIncrement();
@@ -3195,7 +3193,16 @@ public class View implements Drawable.Callback {
 
 	public String getTransitionName() { return transitionName; }
 
-	public WindowId getWindowId() { return null; }
+	/* one per view tree, null while the view is in none (androidx.transition compares them) */
+	private WindowId windowId;
+	public WindowId getWindowId() {
+		if (!isAttachedToWindow())
+			return null;
+		View root = getRootView();
+		if (root.windowId == null)
+			root.windowId = new WindowId();
+		return root.windowId;
+	}
 
 	public boolean isInLayout() {
 		return false; // FIXME

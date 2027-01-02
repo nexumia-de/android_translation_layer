@@ -33,4 +33,33 @@ public interface InputFilter {
 			return mMax;
 		}
 	}
+
+	/* upper case for every lower case character typed (ING's field for an IBAN) */
+	public static class AllCaps implements InputFilter {
+		private final java.util.Locale mLocale;
+
+		public AllCaps() {
+			mLocale = null;
+		}
+
+		public AllCaps(java.util.Locale locale) {
+			mLocale = locale;
+		}
+
+		public CharSequence filter(CharSequence source, int start, int end, Spanned dest, int dstart, int dend) {
+			boolean lower = false;
+			for (int i = start; i < end; i++) {
+				char c = source.charAt(i);
+				if (Character.isLowerCase(c) || Character.isTitleCase(c)) {
+					lower = true;
+					break;
+				}
+			}
+			if (!lower)
+				return null; // keep original
+			String part = source.subSequence(start, end).toString();
+			String upper = mLocale != null ? part.toUpperCase(mLocale) : part.toUpperCase();
+			return upper;
+		}
+	}
 }
