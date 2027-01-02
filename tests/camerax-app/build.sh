@@ -1,10 +1,10 @@
 #!/bin/sh
-# Builds the CameraX test app of the CI camera test with the same pinned Gradle as the smoke app. Needs JDK 17, an Android SDK
+# Builds the CameraX test app of the CI camera test with a pinned Gradle. Needs JDK 17, an Android SDK
 # (ANDROID_HOME) and network (Gradle's distribution, Google's Maven repository, Maven Central).
 # usage: tests/camerax-app/build.sh OUTDIR
 set -eu
-GRADLE_VERSION=8.10.2
-GRADLE_SHA256=31c55713e40233a8303827ceb42ca48a47267a0ad4bab9177123121e71524c26
+GRADLE_VERSION=8.11.1
+GRADLE_SHA256=f397b287023acdba1e9f6fc5ea72d22dd63669d59ed4a289a29b1a76eee151c6
 here=$(cd "$(dirname "$0")" && pwd)
 out=$(mkdir -p "$1" && cd "$1" && pwd)
 work=${WORK:-$here/work}

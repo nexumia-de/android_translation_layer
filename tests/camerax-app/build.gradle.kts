@@ -1,6 +1,6 @@
 // Test app of the CI camera test (tools/ci-smoke/camera.sh): CameraX preview, analysis and capture.
 plugins {
-	id("com.android.application") version "8.7.3"
+	id("com.android.application") version "8.9.1"
 }
 
 android {
